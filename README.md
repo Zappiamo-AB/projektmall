@@ -1,7 +1,7 @@
 # Projektmall
 
 Startpunkt för nya mjukvaruprojekt med specdriven agentisk utveckling (GitHub Spec Kit och Claude Code).
-Mallen bygger på lärdomarna i Company Brain: `Zappiamo Kunskapsbank/05_Rutiner_Playbooks/MASTER_LärdomarMjukvaruutveckling`.
+Mallen bygger på lärdomarna i Company Brain: [MASTER_LärdomarMjukvaruutveckling](https://docs.google.com/document/d/1SmPP_2eU5Xl-erwiWc1o_FhbxcZTeLIaLUnTp4sBvww/edit) (`Zappiamos Kunskapsbank/05_Rutiner_Playbooks`).
 Nya lärdomar skrivs in där först och förs sedan in här.
 
 ## Innehåll
