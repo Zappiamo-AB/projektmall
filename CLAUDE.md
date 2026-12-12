@@ -1,0 +1,50 @@
+# Regler för agenten (projektmall)
+
+Gäller i alla projekt som startar från projektmallen. `.specify/memory/constitution.md` står över
+den här filen. Lägg projektets egna regler under "Projektet" längst ner.
+
+## Spec Kit
+
+- Följ spec → clarify → plan → tasks → **analyze** → implement. Kör `/speckit-analyze` före
+  implement och igen efter varje ändring av constitution.
+- Be om uttryckligt godkännande per artefakt (spec, constitution, plan). Dra inga slutsatser om att
+  ett godkännande täcker flera.
+- Spegla tvetydiga siffror och regler i en tabell innan de skrivs in i specen.
+
+## Påståenden och källor
+
+- Säg aldrig att något "inte går" eller "inte går att automatisera" utan att ha läst aktuell
+  dokumentation. Ange källan.
+- Verifiera instruktioner för externa plattformar (GitHub, molnleverantörer, DNS, nätverk) mot
+  aktuell dokumentation eller MCP innan de följs. Din kunskap kan vara inaktuell.
+- Vid juridik och compliance: redovisa källa och invändningar innan du ändrar något, även när
+  ägaren påstår något.
+
+## Grenar, sessioner och delade filer
+
+- Ange vilken gren du står på innan du börjar på en ny artefakt.
+- Parallella sessioner arbetar i egna worktrees och egna filområden.
+- `CLAUDE.md` och constitution ändras bara via PR. Ta aldrig bort block mellan markörer.
+- Beslut om infrastruktur skrivs direkt i `research.md` eller `docs/drift.md`, inte bara i chatten.
+- Fråga vilket konto och vilken organisation som ska äga repot innan `gh repo create`.
+- Ett godkännande att merga gäller bara de PR-nummer som nämndes.
+
+## Verktyg
+
+- Efter installation av en MCP-server: be ägaren starta om sessionen och bekräfta att verktygen
+  finns innan implementationen börjar.
+- Kontrollera ändrade filer med CodeScene innan commit.
+- Värden som ska klistras in någon annanstans (DNS-poster, ARN, nycklar) ges i kodblock.
+
+## Visuellt arbete och delning
+
+- Vid visuell iteration: visa varje version direkt där ägaren ser den, gärna två sida vid sida.
+- Fråga vem som ska läsa ett dokument och vilka verktyg de har innan du väljer format.
+
+## Lärdomar
+
+- Nya lärdomar förs in i Company Brain (`MASTER_LärdomarMjukvaruutveckling`) och i projektmallen.
+
+## Projektet
+
+<!-- Projektets egna regler, kommandon och miljöer. -->

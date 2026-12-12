@@ -1,0 +1,32 @@
+## Vad och varför
+
+<!-- En eller två meningar. Vilket problem löser PR:en? -->
+
+**Tasks:** <!-- T001, T002 -->
+**Spec:** <!-- specs/<nr>-<namn>/spec.md, berörda US/FR/SC -->
+
+## Bevis per acceptansscenario
+
+<!-- En rad per scenario som PR:en uppfyller. Bilden kommer från testets bevis-skärmbild. -->
+
+| Scenario | Test | Bevis |
+|----------|------|-------|
+| US1-S1 | `test_us1_s1_…` | ![us1_s1](länk) |
+
+## Skärmbilder före och efter
+
+<!-- Dator (1 440 px) och mobil (390 px). Granskningsjobbet fyller i detta automatiskt när det finns.
+     Hoppa över avsnittet om PR:en bara ändrar specar, dokument, infrastruktur eller tester utanför webbläsaren. -->
+
+| Sida | Före | Efter |
+|------|------|-------|
+| | | |
+
+## Kontroller
+
+- [ ] CI är grön (lint, typkontroll, arkitektur, tester)
+- [ ] CodeScene: inget sänkt betyg i ändrade filer
+- [ ] Nya begrepp finns i `docs/doman/ordlista.md`
+- [ ] Tillfälliga lösningar har en uppgift i `tasks.md`
+- [ ] Engångssteg är loggade i `docs/drift.md`
+- [ ] Ändring i constitution: versionen höjd och Sync Impact Report uppdaterad
