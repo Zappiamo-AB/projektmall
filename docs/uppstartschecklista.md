@@ -9,6 +9,8 @@ Bocka av och skriv datum. Manuella och externa steg sorteras efter ledtid och lo
 - [ ] `gh` inloggad med rättigheten `workflow`
 - [ ] Molnkonto och region valda. Plattformens begränsningar (regioner, policyer) lästa och noterade
 - [ ] Domän och DNS-leverantör kända. DNS-poster läggs in innan adressen provas första gången
+- [ ] Ansökningar med handläggningstid inskickade (t.ex. produktionsåtkomst för mejl)
+- [ ] AI-budget: abonnemangets tak, hur många parallella sessioner och om CI-granskningen delar taket
 
 ## B. Första frågerundan till specen
 
@@ -31,3 +33,10 @@ Bocka av och skriv datum. Manuella och externa steg sorteras efter ledtid och lo
 - [ ] Testmiljö planerad (senast när riktiga personuppgifter eller mejl kommer in)
 - [ ] Arkitekturkontroll i CI med ett test som visar att den fångar brott
 - [ ] Granskningsjobb för PR-bilder med `paths-ignore`
+- [ ] Agentgranskning med frisk kontext efter CI, med etikett för att begära ny granskning
+- [ ] CI bockar av "Klara uppgifter" i `tasks.md` efter merge; squash som standard
+- [ ] `.claude/settings.json` med läsande kommandon och projektets verktyg tillåtna (inte python3/node)
+- [ ] Låsta beroenden; `make check` går att köra i en ny worktree
+- [ ] E2E-tester i mobil viewport
+- [ ] CI-tider mätta och cache för tunga steg
+- [ ] Framdriftsvy i det verktyg ägaren tittar i

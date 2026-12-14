@@ -1,5 +1,6 @@
 <!--
-Mall-constitution 1.0.0 (projektmall). Ersätt alla [PROJEKT: …] och stryk principer som inte
+Mall-constitution 1.1.0 (projektmall, 2026-12-14: stoppregel för härdning, prov av skydd,
+granskning med frisk kontext, mobilvy, full kodhälsogranskning, framdrift via CI). Ersätt alla [PROJEKT: …] och stryk principer som inte
 gäller, med motivering i planens tabell för komplexitet. Källa: MASTER_LärdomarMjukvaruutveckling.
 -->
 
@@ -30,10 +31,14 @@ gäller, med motivering i planens tabell för komplexitet. Källa: MASTER_Lärdo
 - Tester skrivs före eller tillsammans med koden och har fallerat minst en gång.
 - Kärnlogiken har [PROJEKT: t.ex. 100 %] grentäckning.
 - Ägaren validerar genom tester och bilder, inte genom att läsa varje rad.
+- Webbläsartester körs även i en mobil viewport från första sidan. Efter driftsättning kontrolleras
+  sajten på en riktig telefon.
 
 ### III. Hög kodhälsa
 
-- CodeScene Code Health ≥ 9 för ny och ändrad kod. En PR får inte sänka betyget i en fil.
+- CodeScene Code Health ≥ 9 för ny och ändrad kod (nya filer 10,0). En PR får inte sänka betyget i
+  en fil. Kör hela kodhälsogranskningen före commit, inte bara poängen: en kritisk regel fäller
+  grinden även vid hög poäng.
 - Lint, formatering och strikt typkontroll utan varningar.
 - Koden skrivs för en granskare som inte är expert i språket: tydliga namn, korta funktioner.
 - Beroenden läggs bara till med motivering i planen.
@@ -86,6 +91,11 @@ gäller, med motivering i planens tabell för komplexitet. Källa: MASTER_Lärdo
 - Publika tjänster har från start: företagsuppgifter (juridisk person, org.nr), integritetssida,
   lista över personuppgiftsbiträden, villkor och momsuppgifter där priser visas.
 - Juridiska bedömningar har en angiven källa.
+- Ett skydd (hook, sandlåda, behörighet) räknas först när ett prov som försöker göra det förbjudna
+  har visat att det håller.
+- Innan något härdas bestäms när det är bra nog. När granskningen bara hittar varianter av samma
+  lucka avrundas arbetet efter en eller två rundor och resten blir en issue. Undantag: hål som når
+  produktion eller hemligheter.
 - Personuppgifter samlas in minimalt och raderas efter en lagringstid som anges i specen.
 - Bilder: vanlig bildbehandling är tillåten, generativ redigering av verkliga motiv är det inte.
   Personer ska inte gå att känna igen utan samtycke, och metadata tas bort. Bildbehandling görs med
@@ -96,7 +106,11 @@ gäller, med motivering i planens tabell för komplexitet. Källa: MASTER_Lärdo
 - `main` ska alltid gå att driftsätta. Korta grenar och PR:er, Conventional Commits.
 - `main` har grenskydd från dag ett: PR och grön CI krävs, även för administratörer. Grenar tas
   bort automatiskt efter merge.
-- Varje PR länkar till sina task-id i `tasks.md`.
+- Varje PR länkar till sina task-id i `tasks.md` och skriver "Klara uppgifter: …" i beskrivningen.
+  CI bockar av i `tasks.md` efter merge, så att parallella PR:er inte krockar i filen.
+- En uppgift har en ägare och markeras som pågående innan arbetet börjar.
+- Varje PR granskas av en ny agentsession med frisk kontext efter att CI gått igenom. Blockerande
+  fynd rättas i PR:en, formuleringsförslag samlas till en senare PR.
 - Varje PR som kan ändra det som syns får visuellt granskningsunderlag: bevis per
   acceptansscenario, före- och efterbilder på dator och mobil och video av huvudflöden. PR:er som
   bara ändrar specar, dokument, infrastruktur eller tester utanför webbläsaren hoppar över det

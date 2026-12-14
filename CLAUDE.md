@@ -28,18 +28,33 @@ den här filen. Lägg projektets egna regler under "Projektet" längst ner.
 - Beslut om infrastruktur skrivs direkt i `research.md` eller `docs/drift.md`, inte bara i chatten.
 - Fråga vilket konto och vilken organisation som ska äga repot innan `gh repo create`.
 - Ett godkännande att merga gäller bara de PR-nummer som nämndes.
+- Paxa uppgiften (assignee eller rad i `tasks.md`) innan du börjar, och ta nya task-id från en
+  gemensam källa. Bocka inte av i `tasks.md` i PR:en, skriv "Klara uppgifter: …" i beskrivningen.
+
+## Efter push och merge
+
+- Efter push: bevaka CI och agentgranskningen, rätta fynden och avsluta med en statusrad:
+  pushad, CI, kodhälsa, granskning åtgärdad ja/nej.
+- Efter merge: säg om det är säkert att köra `/clear` och ge en färdig prompt för nästa uppgift i
+  ett kodblock. En PR per kontext.
 
 ## Verktyg
 
 - Efter installation av en MCP-server: be ägaren starta om sessionen och bekräfta att verktygen
   finns innan implementationen börjar.
-- Kontrollera ändrade filer med CodeScene innan commit.
+- Kör hela kodhälsogranskningen (CodeScene) på ändrade filer innan commit.
+- I en ny worktree: kör `make install` och `make check` och kontrollera att `main` är grön innan
+  du börjar. Använd `npx --no-install`, aldrig `npx` som kan hämta okända paket.
+- Subagenter: uppdraget pekar ut task-id och fil:rad, verktygen följer behovet och svaret börjar
+  med `Status:`. Neka bara det du kan säga vilket misstag det hindrar.
+- Ett skydd du bygger får ett prov som försöker göra det förbjudna.
 - Värden som ska klistras in någon annanstans (DNS-poster, ARN, nycklar) ges i kodblock.
 
 ## Visuellt arbete och delning
 
 - Vid visuell iteration: visa varje version direkt där ägaren ser den, gärna två sida vid sida.
 - Fråga vem som ska läsa ett dokument och vilka verktyg de har innan du väljer format.
+- Bygg framdriftsvyer i det verktyg ägaren faktiskt tittar i.
 
 ## Lärdomar
 

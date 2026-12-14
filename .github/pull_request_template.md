@@ -3,6 +3,7 @@
 <!-- En eller två meningar. Vilket problem löser PR:en? -->
 
 **Tasks:** <!-- T001, T002 -->
+**Klara uppgifter:** <!-- T001 (CI bockar av i tasks.md efter merge) -->
 **Spec:** <!-- specs/<nr>-<namn>/spec.md, berörda US/FR/SC -->
 
 ## Bevis per acceptansscenario
@@ -25,7 +26,9 @@
 ## Kontroller
 
 - [ ] CI är grön (lint, typkontroll, arkitektur, tester)
-- [ ] CodeScene: inget sänkt betyg i ändrade filer
+- [ ] CodeScene: full kodhälsogranskning, inget sänkt betyg i ändrade filer
+- [ ] Mobilvyn kontrollerad (om PR:en ändrar det som syns)
+- [ ] Agentgranskningens fynd åtgärdade
 - [ ] Nya begrepp finns i `docs/doman/ordlista.md`
 - [ ] Tillfälliga lösningar har en uppgift i `tasks.md`
 - [ ] Engångssteg är loggade i `docs/drift.md`
