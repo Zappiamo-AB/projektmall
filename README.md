@@ -24,4 +24,4 @@ Nya lärdomar skrivs in där först och förs sedan in här.
 
 ## Ursprung
 
-Version 1.2.0, 2026-12-20 (constitution 2.7.0 i DJ Piggvar). 1.1.0 kom 2026-12-14. Bygger på DJ Piggvar (constitution 2.6.0). 1.0.0 kom 2026-12-12 (constitution 2.3.1).
+Version 1.2.0, 2026-12-20. Bygger på DJ Piggvar (constitution 2.7.0). Tidigare: 1.1.0 (2026-12-14, constitution 2.6.0) och 1.0.0 (2026-12-12, constitution 2.3.1).
