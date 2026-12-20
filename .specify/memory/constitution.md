@@ -1,5 +1,7 @@
 <!--
-Mall-constitution 1.1.0 (projektmall, 2026-12-14: stoppregel för härdning, prov av skydd,
+Mall-constitution 1.2.0 (projektmall, 2026-12-20: vertikala skivor, arkitekturgrind med baslinje,
+täckning i PR, demo med användare, regler som blir kontroller, beroenden i projektet.
+1.1.0, 2026-12-14: stoppregel för härdning, prov av skydd,
 granskning med frisk kontext, mobilvy, full kodhälsogranskning, framdrift via CI). Ersätt alla [PROJEKT: …] och stryk principer som inte
 gäller, med motivering i planens tabell för komplexitet. Källa: MASTER_LärdomarMjukvaruutveckling.
 -->
@@ -16,6 +18,10 @@ gäller, med motivering i planens tabell för komplexitet. Källa: MASTER_Lärdo
 - Spec, constitution och plan godkänns var för sig, med uttryckligt godkännande per artefakt.
 - Ändrat beteende börjar som en ändring i specen, inte i koden.
 - Funktioner levereras som små vertikala skivor. Varje arbetspass slutar med något som fungerar.
+  En PR är en skiva: när den är mergad fungerar minst ett acceptansscenario hela vägen, med bevis.
+- Varje user story som når produktion demonstreras för riktiga användare med ett riktigt flöde
+  innan nästa story påbörjas.
+- Krav på arbetssättet hålls i en egen spec, skild från domänens specar.
 - Specen innehåller konkreta exempel med värden (t.ex. belopp) som blir testfall. Tvetydiga
   siffror speglas tillbaka till ägaren innan de skrivs in.
 - Varje success criterion har minst ett test eller en uppgift i `tasks.md` som mäter det.
@@ -29,7 +35,11 @@ gäller, med motivering i planens tabell för komplexitet. Källa: MASTER_Lärdo
 - Varje acceptansscenario har ett automatiserat test som refererar till scenariots id
   (`test_us1_s3_…`). Webbläsartester sparar en skärmbild av slutläget som bevis.
 - Tester skrivs före eller tillsammans med koden och har fallerat minst en gång.
-- Kärnlogiken har [PROJEKT: t.ex. 100 %] grentäckning.
+- Kärnlogiken har [PROJEKT: t.ex. 100 %] grentäckning. Täckning mäts på alla testnivåer
+  (enhet, integration, e2e, frontend), och varje acceptansscenario är kopplat till ett test med en
+  märkning (t.ex. `@pytest.mark.scenario`).
+- Ett test som är grönt direkt visas rött mot den gamla koden eller en enkel mutation.
+- Varje testkörning har en total tidsgräns.
 - Ägaren validerar genom tester och bilder, inte genom att läsa varje rad.
 - Webbläsartester körs även i en mobil viewport från första sidan. Efter driftsättning kontrolleras
   sajten på en riktig telefon.
@@ -56,6 +66,9 @@ gäller, med motivering i planens tabell för komplexitet. Källa: MASTER_Lärdo
   i planen.
 - En automatisk arkitekturkontroll i CI (t.ex. import-linter) underkänner brott, och ett test visar
   att kontrollen fångar ett brott.
+- En deterministisk arkitekturgrind (t.ex. grimp för cykler, jscpd för dubbletter, filer som ändras
+  ihop i gitloggen) jämför mot en skyddad baslinje som bara får bli bättre. Den införs innan
+  funktionerna växer, och det provas att den inte går att kringgå.
 
 ### V. Pragmatisk utveckling (The Pragmatic Programmer)
 
@@ -84,6 +97,10 @@ gäller, med motivering i planens tabell för komplexitet. Källa: MASTER_Lärdo
 - Plattformens begränsningar (regioner, policyer, kontotyp) läses in och skrivs in här innan
   infrastrukturen designas. [PROJEKT: t.ex. AWS-region och undantag.]
 - Kostnadsmål: [PROJEKT: belopp per månad]. Ett budgetlarm finns från dag ett.
+- Beroenden installeras i projektet med låsta versioner (`make install`). Det som måste installeras
+  utanför projektet motiveras och har en angiven version.
+- En extern tjänst (mejl, larm, SMS) kopplas in först när varje mottagaradress har provats utifrån.
+  Efter varje driftsättning går ett röktest i testmiljön genom hela kedjan.
 
 ## Säkerhet, integritet och juridik
 
@@ -116,6 +133,12 @@ gäller, med motivering i planens tabell för komplexitet. Källa: MASTER_Lärdo
   bara ändrar specar, dokument, infrastruktur eller tester utanför webbläsaren hoppar över det
   (`paths-ignore`). Granskningsjobbet är därför inte ett obligatoriskt krav i grenskyddet.
 - Ett godkännande att merga gäller de PR-nummer som nämns.
+- Varje PR visar testtäckning och arkitekturmått med skillnaden mot `main`.
+- Dokumentation och formalia rättas i den PR som pågår.
+- En regel i `CLAUDE.md` som bryts en andra gång görs om till en hook, en CI-kontroll eller ett
+  obligatoriskt fält i PR-mallen.
+- En autonom session stannar vid frågor och öppnar alltid PR:en som utkast. Frågor om säkerhet,
+  krav, arbetssätt och avvikelser från constitution besvaras av ägaren. Dialogen dokumenteras i PR:en.
 
 ## Governance
 

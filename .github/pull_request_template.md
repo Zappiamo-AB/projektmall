@@ -23,12 +23,22 @@
 |------|------|-------|
 | | | |
 
+## Täckning och arkitektur
+
+<!-- Fylls i av CI: täckning per testnivå och arkitekturmått, med skillnaden mot main. -->
+
+## Agentgranskningen
+
+<!-- Fynd och hur de åtgärdades. Formuleringar och dokumentation rättas i den här PR:en. -->
+
 ## Kontroller
 
 - [ ] CI är grön (lint, typkontroll, arkitektur, tester)
 - [ ] CodeScene: full kodhälsogranskning, inget sänkt betyg i ändrade filer
 - [ ] Mobilvyn kontrollerad (om PR:en ändrar det som syns)
 - [ ] Agentgranskningens fynd åtgärdade
+- [ ] Minst ett acceptansscenario fungerar hela vägen efter merge
+- [ ] Tester som var gröna direkt har visats röda mot den gamla koden
 - [ ] Nya begrepp finns i `docs/doman/ordlista.md`
 - [ ] Tillfälliga lösningar har en uppgift i `tasks.md`
 - [ ] Engångssteg är loggade i `docs/drift.md`

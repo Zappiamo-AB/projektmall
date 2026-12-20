@@ -11,6 +11,14 @@ den här filen. Lägg projektets egna regler under "Projektet" längst ner.
   ett godkännande täcker flera.
 - Spegla tvetydiga siffror och regler i en tabell innan de skrivs in i specen.
 
+## Ägarens önskemål
+
+- Ett önskemål som kommer mitt i annat arbete kvitteras i samma svar och blir en uppgift eller
+  issue innan du fortsätter.
+- Utgå från en interaktiv session. Starta en autonom session bara när ägaren ber om det.
+- Före en autonom körning: lista de kravfrågor du kan förutse och låt ägarens svar mergas som ett
+  beslut innan starten.
+
 ## Påståenden och källor
 
 - Säg aldrig att något "inte går" eller "inte går att automatisera" utan att ha läst aktuell
@@ -35,6 +43,8 @@ den här filen. Lägg projektets egna regler under "Projektet" längst ner.
 
 - Efter push: bevaka CI och agentgranskningen, rätta fynden och avsluta med en statusrad:
   pushad, CI, kodhälsa, granskning åtgärdad ja/nej.
+- Efter merge: vänta på driftsättningen och kontrollera det driftsatta (sida, konfiguration) innan
+  du ber ägaren testa.
 - Efter merge: säg om det är säkert att köra `/clear` och ge en färdig prompt för nästa uppgift i
   ett kodblock. En PR per kontext.
 
@@ -48,6 +58,10 @@ den här filen. Lägg projektets egna regler under "Projektet" längst ner.
 - Subagenter: uppdraget pekar ut task-id och fil:rad, verktygen följer behovet och svaret börjar
   med `Status:`. Neka bara det du kan säga vilket misstag det hindrar.
 - Ett skydd du bygger får ett prov som försöker göra det förbjudna.
+- Verktyg du skapar åt ägaren läggs i repot (`scripts/`, `Makefile`) eller förtecknas här.
+- Committa och pusha ofta. Ta bort en worktree först när `git status` är tom, allt är pushat och
+  PR:en är mergad.
+- Prestandaarbete har en tidsgräns som bestäms i förväg. En tillfällig avvikelse blir en uppgift.
 - Värden som ska klistras in någon annanstans (DNS-poster, ARN, nycklar) ges i kodblock.
 
 ## Visuellt arbete och delning
@@ -61,5 +75,7 @@ den här filen. Lägg projektets egna regler under "Projektet" längst ner.
 - Nya lärdomar förs in i Company Brain (`MASTER_LärdomarMjukvaruutveckling`) och i projektmallen.
 
 ## Projektet
+
+- Ägarens skal och operativsystem: [PROJEKT: t.ex. fish på macOS]. Ge kommandon för det skalet.
 
 <!-- Projektets egna regler, kommandon och miljöer. -->

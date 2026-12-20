@@ -14,6 +14,8 @@ Bocka av och skriv datum. Manuella och externa steg sorteras efter ledtid och lo
 
 ## B. Första frågerundan till specen
 
+- [ ] Teknikstack vald utifrån domänen: samma logik i webbläsare och server? kall start? tjänster? kostnad?
+- [ ] Arbetssättet i en egen spec, skild från domänens
 - [ ] Vem redigerar innehållet, hur ofta, och behövs CMS eller admin?
 - [ ] Juridik: juridisk person, integritet, personuppgiftsbiträden, villkor, moms
 - [ ] Miljöer: local, test, prod, och hur test skiljer sig från prod
@@ -40,3 +42,11 @@ Bocka av och skriv datum. Manuella och externa steg sorteras efter ledtid och lo
 - [ ] E2E-tester i mobil viewport
 - [ ] CI-tider mätta och cache för tunga steg
 - [ ] Framdriftsvy i det verktyg ägaren tittar i
+- [ ] Ett beslut per fil (research/ med index) och task-id från en gemensam källa
+- [ ] Arkitekturgrind med baslinje (cykler, dubbletter, filer som ändras ihop)
+- [ ] Täckning på alla testnivåer och scenariomärkning av tester
+- [ ] Tidsgräns på varje testkommando
+- [ ] Alla worktrees under en gemensam katalog som sessionerna har behörighet till
+- [ ] Ägarens skal och operativsystem i CLAUDE.md
+- [ ] Röktest i testmiljön genom hela kedjan, och provmejl till varje mottagaradress
+- [ ] Plan för demo med riktiga användare efter första storyn
