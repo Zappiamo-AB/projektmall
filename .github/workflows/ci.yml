@@ -1,0 +1,59 @@
+# Kvalitetsgrindar för varje PR (constitution: Arbetsflöde och kvalitetsgrindar).
+#
+# Två jobb med fasta namn, så att rulesetet kan kräva dem:
+# - "Arbetssättets verktyg" kör proven för hookarna och skripten i scripts/ med Python, oavsett
+#   projektets språk (beslut R1). Proven kontrollerar också att uppgifts-id:na är unika i alla
+#   specs/*/tasks.md (beslut R5).
+# - "Projektets kontroller" kör `make check`, som är projektets gemensamma gränssnitt för lint,
+#   typkontroll, arkitektur och tester. Mallen har ingen Makefile, så jobbet säger det och är grönt.
+#   Ett projekt ska ha en Makefile med målet check innan första PR:en med kod.
+#
+# Utcheckningarna sparar inte jobbets token i .git/config, där koden som jobbet kör kan läsa den.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verktyg:
+    name: Arbetssättets verktyg
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          version: "0.14.0"
+      - name: Proven för hookarna och skripten
+        run: >-
+          uv run --no-project --with pytest==8.4.2 --with pyyaml==6.0.4
+          python -m pytest -q -p no:cacheprovider tests/unit
+
+  projekt:
+    name: Projektets kontroller
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # [PROJEKT: installera språkets verktyg här, till exempel actions/setup-go eller
+      # dtolnay/rust-toolchain, fäst med commitens SHA och taggen i en kommentar.]
+      - name: make check
+        run: |
+          if [ -f Makefile ] && grep -q '^check:' Makefile; then
+            make check
+          else
+            echo "::notice::Ingen Makefile med målet check. Lägg till den innan första PR:en med kod."
+          fi

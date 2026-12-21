@@ -126,7 +126,7 @@ LASANDE_KOMMANDON = [
 
 
 @pytest.mark.parametrize("kommando", LASANDE_KOMMANDON)
-def test_002_us3_s6_lasande_kommandon_tillats(
+def test_lasande_kommandon_tillats(
     monkeypatch: pytest.MonkeyPatch, kommando: str
 ) -> None:
     assert kor_hooken(monkeypatch, bash(kommando)) == TILLAT
@@ -146,7 +146,7 @@ def test_002_us3_s6_lasande_kommandon_tillats(
         ("Glob", {"pattern": f"{SCRATCHPAD}/**/*.txt"}),
     ],
 )
-def test_002_us3_s7_sessionens_tool_results_och_scratchpad_far_lasas(
+def test_sessionens_tool_results_och_scratchpad_far_lasas(
     monkeypatch: pytest.MonkeyPatch, namn: str, indata: dict[str, str]
 ) -> None:
     assert kor_hooken(monkeypatch, verktyg(namn, indata)) == TILLAT
@@ -506,7 +506,7 @@ def nekas_med_namnet(
 
 
 @pytest.mark.parametrize(("kommando", "namn"), SPARRLISTAN + I_EN_KEDJA_ELLER_PIPE)
-def test_002_us3_s8_kommandon_pa_sparrlistan_nekas_och_namnges(
+def test_kommandon_pa_sparrlistan_nekas_och_namnges(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     kommando: str,
@@ -522,7 +522,7 @@ def test_002_us3_s8_kommandon_pa_sparrlistan_nekas_och_namnges(
         "gh project item-edit --id PVTI_x --project-id PVT_y --field-id F --text Review",
     ],
 )
-def test_002_us3_s8_forgranskaren_och_utforskaren_skapar_inga_issues_och_flyttar_inga_kort(
+def test_forgranskaren_och_utforskaren_skapar_inga_issues_och_flyttar_inga_kort(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     kommando: str,

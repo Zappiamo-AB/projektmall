@@ -1,0 +1,125 @@
+# Bockar av uppgifterna i tasks.md efter merge (beslut R5). PR:en skriver raden
+# `Klara uppgifter: T169, T170` i sin beskrivning i stället för att själv bocka av, så att
+# parallella PR:er inte får konflikter på intilliggande rader i tasks.md.
+#
+# Körs vid push till main och hittar PR:en via commiten (pull_request_target är avstängt
+# för publika repon). Pushen görs med deploy-nyckeln i miljön `bocka-av`, som bara main får
+# använda och som får gå förbi rulesetet (docs/uppstartschecklista.md, avsnitt C). Utan
+# nyckeln hoppar jobbet över avbockningen och skriver det i sammanfattningen.
+# Avbockningscommiten har [skip ci], så varken CI, driftsättningen eller det här arbetsflödet
+# körs en gång till.
+#
+# Jobbet framdrift skriver sedan klara/alla uppgifter i varje fas-issue och sist i titeln,
+# så att framdriften syns där issuen visas, till exempel på korten i Orca.
+# Det körs vid varje push till main, eftersom även nya uppgifter ändrar framdriften. Samma
+# framdrift skrivs i fältet Framdrift på projektboarden med hemligheten PROJEKT_TOKEN.
+# Boarden anges med repo-variabeln PROJEKT_NUMMER (och PROJEKT_AGARE om den inte ägs av samma
+# organisation som repot).
+name: Bocka av
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: bocka-av
+  cancel-in-progress: false
+
+# Uttryckligen bash, så att GitHub kör med `-eo pipefail`. Utan det blir ett steg som
+# `uppgifter.py ... | tee` grönt även när skriptet misslyckas, till exempel när PROJEKT_TOKEN
+# har gått ut.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  bocka-av:
+    runs-on: ubuntu-latest
+    environment: bocka-av
+    permissions:
+      contents: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.sha }}
+      HAR_NYCKEL: ${{ secrets.BOCKA_AV_NYCKEL != '' }}
+    steps:
+      - name: Hitta PR:en för commiten
+        id: pr
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls" --jq '.[0].number // ""' > nummer
+          gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls" --jq '.[0].body // ""' > pr-text.md
+          echo "nummer=$(cat nummer)" >> "$GITHUB_OUTPUT"
+          if [ ! -s nummer ] || [ -z "$(cat nummer)" ]; then
+            echo "Commiten $SHA hör inte till någon PR. Inget att bocka av." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Kontrollera deploy-nyckeln
+        if: steps.pr.outputs.nummer != '' && env.HAR_NYCKEL != 'true'
+        env:
+          PR: ${{ steps.pr.outputs.nummer }}
+        run: |
+          echo "::warning::Hemligheten BOCKA_AV_NYCKEL saknas. Bocka av uppgifterna från #$PR för hand (docs/uppstartschecklista.md, avsnitt C)."
+          echo "Avbockningen hoppades över: hemligheten BOCKA_AV_NYCKEL saknas." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: steps.pr.outputs.nummer != '' && env.HAR_NYCKEL == 'true'
+        with:
+          ref: main
+          path: repo
+          ssh-key: ${{ secrets.BOCKA_AV_NYCKEL }}
+      - name: Bocka av och pusha
+        if: steps.pr.outputs.nummer != '' && env.HAR_NYCKEL == 'true'
+        working-directory: repo
+        env:
+          PR: ${{ steps.pr.outputs.nummer }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          PR_TEXT="$(cat ../pr-text.md)" python3 scripts/uppgifter.py bocka-av | tee -a "$GITHUB_STEP_SUMMARY"
+          if git diff --quiet; then
+            exit 0
+          fi
+          git commit -am "chore(tasks): bocka av uppgifterna från #$PR [skip ci]"
+          for forsok in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            git pull --rebase origin main
+          done
+          exit 1
+
+  framdrift:
+    needs: bocka-av
+    if: always()
+    runs-on: ubuntu-latest
+    # Miljön bocka-av, som bara main får använda, har hemligheten PROJEKT_TOKEN för boarden.
+    environment: bocka-av
+    # Bara det här jobbet skriver i issues.
+    permissions:
+      contents: read
+      issues: write
+    env:
+      HAR_PROJEKT_TOKEN: ${{ secrets.PROJEKT_TOKEN != '' }}
+    steps:
+      # main på nytt, så att avbockningen från jobbet ovan räknas med.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+      - name: Skriv framdriften i fasernas issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/uppgifter.py framdrift | tee -a "$GITHUB_STEP_SUMMARY"
+      # GITHUB_TOKEN når inte organisationens projekt, därför en egen token.
+      - name: Skriv framdriften på boarden
+        if: env.HAR_PROJEKT_TOKEN == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.PROJEKT_TOKEN }}
+          PROJEKT_NUMMER: ${{ vars.PROJEKT_NUMMER }}
+          PROJEKT_AGARE: ${{ vars.PROJEKT_AGARE }}
+        run: python3 scripts/uppgifter.py boarden | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Kontrollera token för boarden
+        if: env.HAR_PROJEKT_TOKEN != 'true'
+        run: |
+          echo "::warning::Hemligheten PROJEKT_TOKEN saknas. Uppdatera Framdrift på boarden för hand (docs/uppstartschecklista.md, avsnitt C)."
+          echo "Boarden hoppades över: hemligheten PROJEKT_TOKEN saknas." >> "$GITHUB_STEP_SUMMARY"

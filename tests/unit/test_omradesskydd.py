@@ -770,7 +770,7 @@ def namnges(namn: str, text: str) -> bool:
         "python3 scripts/uppgifter.py nasta",
     ],
 )
-def test_002_us3_s6_efterarbetaren_far_kora_lasande_kommandon(
+def test_efterarbetaren_far_kora_lasande_kommandon(
     monkeypatch: pytest.MonkeyPatch, kommando: str
 ) -> None:
     assert kor_hooken(monkeypatch, EFTERARBETARE, bash(kommando)) == TILLAT
@@ -847,7 +847,7 @@ def test_efterarbetarens_read_provar_inga_sokvagar(
         ("gh pr view $(gh pr merge 107)", "gh pr merge"),
     ],
 )
-def test_002_us3_s8_efterarbetaren_nekas_kommandon_pa_sparrlistan_med_namnet(
+def test_efterarbetaren_nekas_kommandon_pa_sparrlistan_med_namnet(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     kommando: str,

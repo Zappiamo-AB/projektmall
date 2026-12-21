@@ -39,10 +39,13 @@ den här filen. Lägg projektets egna regler under "Projektet" längst ner.
 - Beslut om infrastruktur skrivs direkt i `research.md` eller `docs/drift.md`, inte bara i chatten.
 - Fråga vilket konto och vilken organisation som ska äga repot innan `gh repo create`.
 - Ett godkännande att merga gäller bara de PR-nummer som nämndes.
-- Paxa uppgiften (assignee eller rad i `tasks.md`) innan du börjar, och ta nya task-id från en
-  gemensam källa. Det gäller alla löpnummer (beslut, krav, scenarier). Kontrollera öppna grenar
+- Paxa uppgiften (assignee eller rad i `tasks.md`) innan du börjar, och ta nya task-id med
+  `python3 scripts/uppgifter.py nasta`. Det gäller alla löpnummer (beslut, krav, scenarier),
+  och de som verktyget inte räknar tas för hand efter samma kontroll. Kontrollera öppna grenar
   och PR:er efter dina id innan du börjar. Bocka inte av i `tasks.md` i PR:en, skriv
-  "Klara uppgifter: …" i beskrivningen.
+  "Klara uppgifter: …" i beskrivningen. Etiketten `konflikt` betyder att CI inte körs förrän
+  grenen är ombaserad på `main`, eller att PR:ens nya uppgifts-id har tagits på `main`: ta då
+  ett nytt id med `nasta`.
 
 ## Efter push och merge
 
