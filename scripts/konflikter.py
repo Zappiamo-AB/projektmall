@@ -1,0 +1,245 @@
+"""Märker öppna PR:er som har konflikt med `main` eller en id-krock mot `main` (research R33).
+
+När en PR har konflikt kör GitHub inte arbetsflödena för `pull_request`. PR:en ser då bara ut att
+sakna kontroller. Skriptet sätter etiketten `konflikt` och skriver en kommentar som förklarar
+varför och vad som ska göras.
+
+Samma etikett sätts vid en id-krock (T231): PR:en lägger till ett uppgifts-id i en `tasks.md`
+som redan finns i någon `specs/*/tasks.md` på `main`, eftersom id:na är unika i hela repot
+(research R37 punkt 4, T238). Det ger ingen textkonflikt, och testet för unika id körs
+när PR:en pushas, inte när den mergas, så två gröna PR:er kan ge en röd `main`. Kommentaren
+namnger då id:na. Etiketten varnar men spärrar inte merge. En tillagd rad som ordagrant finns
+på `main`, bortsett från bockrutan, är ingen krock: en staplad PR vars bas har squash-mergats
+har kvar basens rader i sin diff tills den ombaseras med `--onto`.
+
+Etiketten tas bort först när PR:en varken har textkonflikt eller id-krock. Kommentaren skrivs
+bara när etiketten sätts.
+Körs av `.github/workflows/konflikter.yml`, som checkar ut `main`. Filerna `specs/*/tasks.md` i
+arbetskatalogen är därför de på `main`:
+
+    python3 scripts/konflikter.py          # efter push till main: alla öppna PR:er
+    python3 scripts/konflikter.py 51       # när PR #51 uppdateras: bara den PR:en
+
+En PR med konflikt startar inga `pull_request`-körningar, så PR:ens egen körning behövs bara för
+att ta bort etiketten. Att den bara rör sin egen PR gör att två samtidiga körningar inte märker
+samma PR och postar kommentaren två gånger (T192).
+
+Skriptet använder bara standardbiblioteket och `scripts/uppgifter.py`, så att arbetsflödet kan
+köra det utan `uv sync`.
+"""
+
+import dataclasses
+import enum
+import json
+import re
+import subprocess
+import sys
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+from uppgifter import (
+    borttagna_uppgifter_i_diff,
+    tasks_filer_i_diff,
+    tillagda_rader_i_diff,
+    uppgifter_i_text,
+)
+
+BOCKRUTA = re.compile(r"^- \[[ Xx]\] ")
+ETIKETT = "konflikt"
+FARG = "d93f0b"
+BESKRIVNING = "Konflikt med main (CI körs inte) eller uppgifts-id som redan finns på main"
+FORSOK = 6  # GitHub räknar ut konflikterna i efterhand, så läget kan vara UNKNOWN en stund
+VANTAN_SEKUNDER = 10
+KOMMENTAR = """\
+**Konflikt med `main`.** GitHub kör inte CI-arbetsflödena för en PR som har konflikt, så
+kontrollerna saknas tills grenen är ombaserad:
+
+```sh
+git fetch origin && git rebase origin/main
+# lös konflikterna; i tasks.md behåller du båda sidornas rader
+uv run pytest tests/unit/test_uppgifter.py   # fångar dubbla uppgifts-id
+git push --force-with-lease
+```
+
+**Byggde grenen på en annan PR som nu är squash-mergad?** Då har `main` den PR:en som en enda
+ny commit, och grenen har kvar de gamla commitarna. Flytta bara grenens egna commitar, annars
+blir det onödiga konflikter:
+
+```sh
+git fetch origin
+git rebase --onto origin/main <den-mergade-grenen>   # eller den mergade PR:ens sista commit
+```
+
+Etiketten `konflikt` tas bort automatiskt när konflikten är löst (research R33).
+"""
+ID_KROCK = """\
+**Uppgifts-id som redan finns på `main`: {id_lista}.** PR:en lägger till uppgifter med id som en
+annan PR har hunnit ta. Mergas PR:en så här får `main` dubbla id, och testet för unika id
+fallerar där. Ta ett nytt id för varje uppgift och byt det i PR:en, också i PR-beskrivningen:
+
+```sh
+git fetch origin && git rebase origin/main
+uv run python scripts/uppgifter.py nasta              # ett nytt id i taget
+uv run pytest tests/unit/test_uppgifter.py            # fångar dubbla uppgifts-id
+git push --force-with-lease
+```
+
+Etiketten `konflikt` varnar men spärrar inte merge. Den tas bort automatiskt när PR:en varken
+har konflikt med `main` eller id som finns på `main` (research R33).
+"""
+
+
+class Atgard(enum.Enum):
+    MARK = "markera"
+    AVMARK = "avmarkera"
+    INGEN = "ingen"
+
+
+@dataclass(frozen=True)
+class Pr:
+    nummer: int
+    mergeable: str  # MERGEABLE, CONFLICTING eller UNKNOWN
+    etiketter: frozenset[str]
+    id_krockar: tuple[str, ...] = ()  # uppgifts-id som PR:en lägger till och som finns på main
+
+
+def _ska_ha_etikett(pr: Pr) -> bool:
+    return pr.mergeable == "CONFLICTING" or bool(pr.id_krockar)
+
+
+def _ar_utan_fel(pr: Pr) -> bool:
+    """Varken textkonflikt eller id-krock. UNKNOWN räknas inte, för då vet GitHub inte än."""
+    return pr.mergeable == "MERGEABLE" and not pr.id_krockar
+
+
+def atgard(pr: Pr) -> Atgard:
+    markerad = ETIKETT in pr.etiketter
+    if _ska_ha_etikett(pr) and not markerad:
+        return Atgard.MARK
+    if _ar_utan_fel(pr) and markerad:
+        return Atgard.AVMARK
+    return Atgard.INGEN
+
+
+def _utan_bockruta(rad: str) -> str:
+    """Raden med bockrutan som öppen, så att en avbockning inte räknas som en skillnad."""
+    return BOCKRUTA.sub("- [ ] ", rad, count=1)
+
+
+def _nya_rader(diff: str, fil: str, rader_pa_main: set[str]) -> list[str]:
+    """Raderna som diffen lägger till i `fil` och som inte redan finns ordagrant på `main`."""
+    tillagda = tillagda_rader_i_diff(diff, fil)
+    return [rad for rad in tillagda if _utan_bockruta(rad) not in rader_pa_main]
+
+
+def _tillagda_id(diff: str, filer: list[str], rader_pa_main: set[str]) -> set[str]:
+    """Id:n på nya rader i någon av `filer`, utan de id som diffen också tar bort."""
+    nya: set[str] = set()
+    borttagna: set[str] = set()
+    for fil in filer:
+        nya |= uppgifter_i_text("\n".join(_nya_rader(diff, fil, rader_pa_main)))
+        borttagna |= borttagna_uppgifter_i_diff(diff, fil)
+    return nya - borttagna
+
+
+def krockande_id(diff: str, pa_main: dict[str, str]) -> list[str]:
+    """Id:n som diffen lägger till i en `tasks.md` och som finns i någon `tasks.md` på `main`.
+
+    Uppgifts-id är unika i hela repot, så samma id i en annan spec är också en krock (research
+    R37 punkt 4, T238). `pa_main` är texten i varje `tasks.md` på `main`, med sökvägen från
+    roten som nyckel. En rad som bara formuleras om eller flyttas, också till en annan spec
+    (samma id tas bort och läggs till), räknas inte. En tillagd rad som ordagrant finns i någon
+    `tasks.md` på `main`, bortsett från bockrutan, räknas inte heller: en staplad PR vars bas
+    har squash-mergats har kvar basens rader i sin diff.
+    """
+    text_pa_main = "\n".join(pa_main.values())
+    rader_pa_main = {_utan_bockruta(rad) for rad in text_pa_main.splitlines()}
+    filer = sorted(set(pa_main) | set(tasks_filer_i_diff(diff)))
+    krockar = _tillagda_id(diff, filer, rader_pa_main) & uppgifter_i_text(text_pa_main)
+    return sorted(krockar, key=lambda id_: int(id_[1:]))
+
+
+def kommentar(pr: Pr) -> str:
+    """Den enda kommentaren som skrivs när etiketten sätts."""
+    if not pr.id_krockar:
+        return KOMMENTAR
+    om_id_krock = ID_KROCK.format(id_lista=", ".join(pr.id_krockar))
+    if pr.mergeable == "CONFLICTING":
+        return f"{KOMMENTAR}\n{om_id_krock}"
+    return om_id_krock
+
+
+def las_pr(data: str) -> list[Pr]:
+    return [
+        Pr(
+            nummer=pr["number"],
+            mergeable=pr["mergeable"],
+            etiketter=frozenset(etikett["name"] for etikett in pr["labels"]),
+        )
+        for pr in json.loads(data)
+    ]
+
+
+def valj_pr(pr_lista: list[Pr], nummer: int | None) -> list[Pr]:
+    """Alla PR:er, eller bara den med numret när körningen gäller en enda PR."""
+    if nummer is None:
+        return pr_lista
+    return [pr for pr in pr_lista if pr.nummer == nummer]
+
+
+def las_nummer(argument: list[str]) -> int | None:
+    return int(argument[0]) if argument and argument[0] else None
+
+
+def _gh(*argument: str) -> str:
+    return subprocess.run(("gh", *argument), check=True, capture_output=True, text=True).stdout
+
+
+def _hamta_pr() -> list[Pr]:
+    """Öppna PR:er. Försöker igen så länge någon har läget UNKNOWN, högst FORSOK gånger."""
+    for _ in range(FORSOK):
+        pr_lista = las_pr(_gh("pr", "list", "--state", "open", "--json", "number,mergeable,labels"))
+        if all(pr.mergeable != "UNKNOWN" for pr in pr_lista):
+            break
+        time.sleep(VANTAN_SEKUNDER)
+    return pr_lista
+
+
+def _uppgifter_pa_main() -> dict[str, str]:
+    """Texten i varje `specs/*/tasks.md`. Arbetsflödet har checkat ut `main`."""
+    filer = sorted(Path("specs").glob("*/tasks.md"))
+    return {fil.as_posix(): fil.read_text() for fil in filer}
+
+
+def _med_id_krockar(pr: Pr, pa_main: dict[str, str]) -> Pr:
+    """PR:en med id-krockarna ur dess diff. Går diffen inte att hämta räknas den som utan krock."""
+    try:
+        diff = _gh("pr", "diff", str(pr.nummer))
+    except subprocess.CalledProcessError as fel:
+        print(f"Varning: #{pr.nummer}: diffen gick inte att hämta: {fel.stderr}", file=sys.stderr)
+        return pr
+    return dataclasses.replace(pr, id_krockar=tuple(krockande_id(diff, pa_main)))
+
+
+def _utfor(pr: Pr, vad: Atgard) -> None:
+    nummer = str(pr.nummer)
+    if vad is Atgard.MARK:
+        _gh("pr", "edit", nummer, "--add-label", ETIKETT)
+        _gh("pr", "comment", nummer, "--body", kommentar(pr))
+    elif vad is Atgard.AVMARK:
+        _gh("pr", "edit", nummer, "--remove-label", ETIKETT)
+    id_krockar = ", ".join(pr.id_krockar) or "inga"
+    print(f"#{nummer}: {pr.mergeable}, id-krockar: {id_krockar}, {vad.value}")
+
+
+def main() -> None:
+    _gh("label", "create", ETIKETT, "--color", FARG, "--force", "--description", BESKRIVNING)
+    pa_main = _uppgifter_pa_main()
+    for pr in valj_pr(_hamta_pr(), las_nummer(sys.argv[1:])):
+        med_krockar = _med_id_krockar(pr, pa_main)
+        _utfor(med_krockar, atgard(med_krockar))
+
+
+if __name__ == "__main__":
+    main()

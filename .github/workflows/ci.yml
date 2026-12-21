@@ -1,0 +1,289 @@
+# Kvalitetsgrindar för varje PR (constitution: Arbetsflöde och kvalitetsgrindar).
+# Utcheckningarna sparar inte jobbets token i .git/config, där koden som jobbet kör kan läsa
+# den (persist-credentials: false, T314, research R46 punkt 3).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kvalitet:
+    name: Lint, typkontroll, arkitektur och tester
+    runs-on: ubuntu-latest
+    timeout-minutes: 20  # yttre gräns om pytest själv hänger (T255, research R39 punkt 5)
+    steps:
+      # Hela gitloggen, eftersom arkitekturgrindens historik läser den (T274, research R42 punkt 13).
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          version: "0.14.0"  # samma som required-version i pyproject.toml (R44)
+          enable-cache: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: uv sync --locked
+      - run: npm ci
+      - name: ruff
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      # Nästan hela mypys tid går till typerna för aws_cdk. Cachen sparas bara från main, så att
+      # varje PR inte lägger en egen kopia, och PR:er återställer den senaste (T167).
+      - name: Återställ mypy-cachen
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .mypy_cache
+          key: mypy-${{ runner.os }}-${{ hashFiles('uv.lock', 'pyproject.toml') }}-${{ github.sha }}
+          restore-keys: |
+            mypy-${{ runner.os }}-${{ hashFiles('uv.lock', 'pyproject.toml') }}-
+            mypy-${{ runner.os }}-
+      - name: mypy --strict
+        run: uv run mypy
+      - name: Spara mypy-cachen
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .mypy_cache
+          key: mypy-${{ runner.os }}-${{ hashFiles('uv.lock', 'pyproject.toml') }}-${{ github.sha }}
+      - name: TypeScript och Biome
+        run: |
+          npx --no-install tsc -p frontend/tsconfig.json --noEmit
+          npx --no-install biome check frontend/src
+      - name: Arkitekturkontroll (import-linter)
+        run: uv run lint-imports
+      - name: Arkitekturgrind
+        run: make arkitekturgrind
+      - name: Validera prisregler, företagsuppgifter och text-id (T047)
+        run: uv run python -m djpiggvar.ingangar.validera
+      # Täckningen per testnivå i .tackning/, som make test (research R43 punkt 1). Jobbet
+      # tackning slår ihop datan med sajtjobbets (punkt 11).
+      - name: Tester med grentäckning per testnivå
+        env:
+          MED_TACKNING: --cov --cov-context=test --cov-report=
+        run: |
+          mkdir -p .tackning
+          COVERAGE_FILE=.tackning/unit.coverage uv run pytest tests/unit $MED_TACKNING
+          COVERAGE_FILE=.tackning/integration.coverage uv run pytest tests/integration $MED_TACKNING
+          COVERAGE_FILE=.tackning/arkitektur.coverage uv run pytest tests/arkitektur $MED_TACKNING
+          COVERAGE_FILE=.tackning/infra.coverage uv run pytest tests/infra $MED_TACKNING
+          COVERAGE_FILE=.tackning/innehall.coverage uv run pytest tests/innehall $MED_TACKNING
+      - name: 100 % grentäckning för prisdomänen (constitution II, T165)
+        run: |
+          uv run coverage combine --keep --data-file=.coverage .tackning/unit.coverage \
+            .tackning/integration.coverage .tackning/arkitektur.coverage \
+            .tackning/infra.coverage .tackning/innehall.coverage
+          uv run coverage report --data-file=.coverage
+          uv run coverage report --data-file=.coverage --include='src/djpiggvar/prissattning/doman/*' --fail-under=100
+      - name: Spara täckningsdatan för jobbet tackning
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: tackning-kvalitet
+          path: .tackning/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  sajt:
+    name: Bygge, sajttester och end-to-end
+    runs-on: ubuntu-latest
+    timeout-minutes: 40  # e2e i Chromium och Firefox; yttre gräns om pytest hänger (T255)
+    steps:
+      # En PR som bara ändrar sådant som inte påverkar sajten (listan i granskning.yml) hoppar över
+      # stegen. Jobbet blir ändå grönt, så att grenskyddet godtar PR:en (T191). Utcheckningen av en
+      # PR är merge-commiten, så HEAD^1 är main och diffen är PR:ens ändringar. --no-renames tar med
+      # både det gamla och det nya namnet på en flyttad fil.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Kan PR:en ändra sajten?
+        id: andring
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "sajt=true" >> "$GITHUB_OUTPUT"
+          else
+            git diff --name-only --no-renames HEAD^1 HEAD | python3 scripts/sajtandring.py >> "$GITHUB_OUTPUT"
+          fi
+          grep -q "sajt=true" "$GITHUB_OUTPUT" \
+            || echo "::notice::Bara filer som inte påverkar sajten. Bygge och end-to-end hoppas över."
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        if: steps.andring.outputs.sajt == 'true'
+        with:
+          version: "0.14.0"  # samma som required-version i pyproject.toml (R44)
+          enable-cache: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.andring.outputs.sajt == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - run: uv sync --locked
+        if: steps.andring.outputs.sajt == 'true'
+      - run: npm ci
+        if: steps.andring.outputs.sajt == 'true'
+      - uses: ./.github/actions/playwright
+        if: steps.andring.outputs.sajt == 'true'
+      - name: Bygg dist/ från ögonblicksbilden
+        if: steps.andring.outputs.sajt == 'true'
+        # Fiktiva företagsuppgifter tills config/foretag.toml är ifylld (T098)
+        env:
+          DJPIGGVAR_FORETAG: tests/data/foretag.toml
+        run: uv run python -m djpiggvar.ingangar.bygg --innehall ogonblicksbild
+      # Täckningen i .tackning/, som make sajttest och make e2e (research R43 punkt 1).
+      - name: Sajttester
+        if: steps.andring.outputs.sajt == 'true'
+        env:
+          MED_TACKNING: --cov --cov-context=test --cov-report=
+        run: |
+          mkdir -p .tackning
+          COVERAGE_FILE=.tackning/sajt.coverage uv run pytest tests/sajt $MED_TACKNING
+      - name: End-to-end
+        if: steps.andring.outputs.sajt == 'true'
+        env:
+          MED_TACKNING: --cov --cov-context=test --cov-report=
+        run: COVERAGE_FILE=.tackning/e2e.coverage uv run pytest tests/e2e $MED_TACKNING
+      - name: Spara täckningsdatan för jobbet tackning
+        if: steps.andring.outputs.sajt == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: tackning-sajt
+          path: .tackning/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  # Täckningen, kravmatrisen och arkitekturens mått för hela PR:en (T288, T289, T292, research
+  # R43 punkt 11–13). Datan från kvalitet och sajt slås ihop, grinden jämför totalen med
+  # baslinjen och rapporterna står i jobbets sammanfattning. På en PR skrivs måtten i en
+  # kommentar, som en ny push uppdaterar i stället för att skriva en ny. Måtten sparas som
+  # artefakten matt, som Bocka av lägger till i docs/matt/historik.json efter merge.
+  tackning:
+    name: Täckning, kravmatris och måtten i PR:en
+    needs: [kvalitet, sajt]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Bara det här jobbet får skriva kommentarer på PR:en.
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      # Hela gitloggen, eftersom arkitekturmåtten läser historiken (research R42 punkt 13).
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          version: "0.14.0"  # samma som required-version i pyproject.toml (R44)
+          enable-cache: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: uv sync --locked
+      - run: npm ci
+      - name: Hämta täckningsdatan från kvalitet och sajt
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: tackning-*
+          merge-multiple: true
+          path: .tackning
+      # När sajtjobbet hoppade över bygget (T191) saknas sajttesternas täckning, som grinden
+      # behöver. Den mäts då här, och e2e står som "saknas" i kommentaren.
+      - name: Sajttester när sajtjobbet hoppade över dem
+        env:
+          DJPIGGVAR_FORETAG: tests/data/foretag.toml
+        run: |
+          if [ ! -f .tackning/sajt.coverage ]; then
+            make sajttest
+          fi
+      - name: Rapporterna i sammanfattningen
+        run: |
+          {
+            echo "## Täckningen per testnivå"
+            echo '```'
+            make --no-print-directory tackning
+            echo '```'
+            echo "## Kravmatrisen"
+            echo '```'
+            make --no-print-directory kravmatris
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Måtten
+        run: |
+          uv run python scripts/matt_insamling.py > matt.json
+          cat matt.json
+      - name: Spara måtten för historiken
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: matt
+          path: matt.json
+          if-no-files-found: error
+      # Inte vid push till main, inte från en fork och inte på Dependabots PR:er, där token
+      # bara får läsa (research R45 punkt 2).
+      - name: Skriv eller uppdatera kommentaren på PR:en
+        if: >-
+          github.event_name == 'pull_request'
+          && github.event.pull_request.head.repo.full_name == github.repository
+          && github.actor != 'dependabot[bot]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # Med pipefail fäller en misslyckad sökning steget, i stället för att ett tomt id ger
+          # en ny kommentar (T294).
+          set -o pipefail
+          LANKEN="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          uv run python scripts/matt.py kommentar --matten matt.json --lanken "$LANKEN" > kommentar.md
+          ID=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+            --jq '.[] | {id, body, user: {login: .user.login}}' \
+            | uv run python scripts/matt.py kommentar-id)
+          if [ -n "$ID" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$ID" -F body=@kommentar.md > /dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@kommentar.md > /dev/null
+          fi
+      # Sist, så att kommentaren visar måtten också när grinden fallerar.
+      - name: Täckningsgrind
+        run: make tackningsgrind
+      # Också när täckningsgrinden fallerar, så att båda fynden syns (research R43 punkt 19).
+      - name: Kravmatrisgrind
+        if: ${{ !cancelled() }}
+        run: make kravmatrisgrind
+
+  infra:
+    name: Syntes av infrastrukturen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          version: "0.14.0"  # samma som required-version i pyproject.toml (R44)
+          enable-cache: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: uv sync --locked
+      # CDK-klienten är låst i package-lock.json. Med --no-install hämtar npx den aldrig från
+      # registret (T313, research R46 punkt 2).
+      - run: npm ci
+      - name: Paketera Lambda
+        run: scripts/paketera_lambda.sh
+      - name: cdk synth
+        working-directory: infra
+        run: npx --no-install cdk synth --app "uv run python app.py" --quiet
