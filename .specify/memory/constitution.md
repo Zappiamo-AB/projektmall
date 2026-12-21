@@ -1,5 +1,7 @@
 <!--
-Mall-constitution 1.4.0 (projektmall, 2026-12-21: domänkodens språk skilt från arbetssättets
+Mall-constitution 1.5.0 (projektmall, 2026-12-21: ruleset i stället för klassiskt grenskydd,
+så att avbockningen i CI kan pusha till main.
+1.4.0, 2026-12-21: domänkodens språk skilt från arbetssättets
 verktyg i Python, Makefile som gemensamt gränssnitt.
 1.3.0, 2026-12-21: säkerhetsbaslinje för alla repon och tillägg för
 publika, drift utan nyckelfiler, innehållsriktlinje, inget halvfärdigt når användarna, alla löpnummer
@@ -147,8 +149,8 @@ gäller, med motivering i planens tabell för komplexitet. Källa: MASTER_Lärdo
 ## Arbetsflöde och kvalitetsgrindar
 
 - `main` ska alltid gå att driftsätta. Korta grenar och PR:er, Conventional Commits.
-- `main` har grenskydd från dag ett: PR och grön CI krävs, även för administratörer. Grenar tas
-  bort automatiskt efter merge.
+- `main` har ett ruleset från dag ett: PR och grön CI krävs, även för administratörer. Bara
+  avbockningens deploy-nyckel får gå förbi. Grenar tas bort automatiskt efter merge.
 - Varje PR länkar till sina task-id i `tasks.md` och skriver "Klara uppgifter: …" i beskrivningen.
   CI bockar av i `tasks.md` efter merge, så att parallella PR:er inte krockar i filen.
 - En uppgift har en ägare och markeras som pågående innan arbetet börjar.

@@ -1,5 +1,4 @@
-"""Agentgranskningens utcheckning sparar inte jobbets token (T295, research R34,
-*Genomgången av issue #85*).
+"""Agentgranskningens utcheckning sparar inte jobbets token.
 
 `actions/checkout` skriver annars jobbets token i `.git/config`, som granskaren kan läsa.
 Prövas på riktigt vid första agentgranskningen efter merge.

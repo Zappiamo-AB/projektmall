@@ -1,4 +1,4 @@
-"""Skriptet som delar ut uppgifts-id och bockar av uppgifter efter merge (R33, T169, T170)."""
+"""Skriptet som delar ut uppgifts-id och bockar av uppgifter efter merge (beslut R5)."""
 
 import os
 import subprocess
@@ -101,7 +101,7 @@ def _filer_per_id(filer: list[Path]) -> dict[str, list[str]]:
 
 
 def _kontrollera_unika_id(filer: list[Path]) -> None:
-    """Varje id får stå på en enda uppgiftsrad, i alla `tasks.md` tillsammans (research R37)."""
+    """Varje id får stå på en enda uppgiftsrad, i alla `tasks.md` tillsammans (beslut R5)."""
     dubbletter = [
         f"{id_} i {' och '.join(platser)}"
         for id_, platser in sorted(_filer_per_id(filer).items())
@@ -115,7 +115,6 @@ def test_uppgifts_id_ar_unika_i_alla_specar() -> None:
     _kontrollera_unika_id(sorted((ROT / "specs").glob("*/tasks.md")))
 
 
-@pytest.mark.scenario("002", "us3_s4")
 def test_002_us3_s4_samma_id_i_tva_specar_namnger_id_och_bada_filerna(tmp_path: Path) -> None:
     forsta = tmp_path / "001-webbplats-pris-bokning" / "tasks.md"
     andra = tmp_path / "002-arbetssatt" / "tasks.md"
@@ -139,11 +138,11 @@ def test_samma_id_tva_ganger_i_en_spec_namnger_id_och_filen(tmp_path: Path) -> N
 
 TASKS_FIL = "specs/001-webbplats/tasks.md"
 
-WORKTREE_LISTA = """worktree /Users/agare/dj-piggvar
+WORKTREE_LISTA = """worktree /Users/agare/projekt
 HEAD b933bc68c6c77cb5f2b24844543ac0adada64d66
 branch refs/heads/main
 
-worktree /Users/agare/orca/dj piggvar/issue-94
+worktree /Users/agare/orca/mitt projekt/issue-94
 HEAD f7630d168072e186a0c25754ce21601681f57dd8
 branch refs/heads/issue-94
 
@@ -163,8 +162,8 @@ def _worktree_med_uppgifter(katalog: Path, text: str) -> Path:
 
 def test_worktree_kataloger_tolkar_listan_fran_git() -> None:
     assert skript.worktree_kataloger(WORKTREE_LISTA) == [
-        Path("/Users/agare/dj-piggvar"),
-        Path("/Users/agare/orca/dj piggvar/issue-94"),
+        Path("/Users/agare/projekt"),
+        Path("/Users/agare/orca/mitt projekt/issue-94"),
         Path("/private/tmp/sandlada/t201"),
     ]
 
@@ -219,12 +218,12 @@ def test_worktree_som_inte_gar_att_lasa_hoppas_over_med_varning_pa_stderr(
 
 def test_absolut_sokvag_till_tasks_blir_relativ_fran_repots_rot() -> None:
     """Annars läser `nasta` samma absoluta fil i varje worktree och missar de andra (T230)."""
-    rot = Path("/Users/agare/orca/dj piggvar/issue-94")
+    rot = Path("/Users/agare/orca/mitt projekt/issue-94")
     assert skript.sokvag_fran_roten(str(rot / TASKS_FIL), rot) == TASKS_FIL
 
 
 def test_relativ_sokvag_till_tasks_ar_oforandrad() -> None:
-    assert skript.sokvag_fran_roten(TASKS_FIL, Path("/Users/agare/dj-piggvar")) == TASKS_FIL
+    assert skript.sokvag_fran_roten(TASKS_FIL, Path("/Users/agare/projekt")) == TASKS_FIL
 
 
 def test_nasta_id_far_ett_id_aven_nar_ingen_worktree_gar_att_lasa(tmp_path: Path) -> None:
@@ -370,7 +369,7 @@ def test_kort_pa_boarden_utan_faltet_framdrift_ger_ett_tydligt_fel() -> None:
         skript.kort_pa_boarden(svar)
 
 
-# `nasta` med två specar (spec 002 US3, research R37 punkt 4). Testerna kör skriptet i ett
+# `nasta` med två specar (beslut R5). Testerna kör skriptet i ett
 # riktigt git-repo under `tmp_path`, med en egen `origin` och ett falskt `gh` först i PATH.
 
 SKRIPT = ROT / "scripts" / "uppgifter.py"
@@ -459,13 +458,11 @@ def _ny_uppgift_i_spec_001(id_: str) -> str:
     return f"{TASKS_001}- [ ] {id_} Ny uppgift i spec 001\n"
 
 
-@pytest.mark.scenario("002", "us3_s1")
 def test_002_us3_s1_nasta_med_sokvag_raknar_med_alla_specars_tasks(repo: Repo) -> None:
     svar = _nasta(repo, SPEC_002)
     assert (svar.stdout.strip(), svar.returncode) == ("T241", 0), svar.stderr
 
 
-@pytest.mark.scenario("002", "us3_s2")
 def test_002_us3_s2_nasta_utan_sokvag_raknar_med_alla_specars_tasks(repo: Repo) -> None:
     svar = _nasta(repo)
     assert (svar.stdout.strip(), svar.returncode) == ("T241", 0), svar.stderr
@@ -515,14 +512,14 @@ def _t250_i_arbetskopian(repo: Repo) -> None:
 def test_nasta_raknar_med_id_i_en_annan_specs_tasks(
     repo: Repo, lagg_till_t250: Callable[[Repo], None]
 ) -> None:
-    """`nasta` räknar med alla `specs/*/tasks.md` i varje källa (research R37 punkt 4, T237)."""
+    """`nasta` räknar med alla `specs/*/tasks.md` i varje källa (beslut R5)."""
     lagg_till_t250(repo)
     svar = _nasta(repo, SPEC_002)
     assert (svar.stdout.strip(), svar.returncode) == ("T251", 0), svar.stderr
 
 
 def test_worktree_som_saknar_en_specs_tasks_hoppas_over_med_varning(repo: Repo) -> None:
-    """Spec 002, edge case: en `tasks.md` som saknas i en worktree hoppas över (T230)."""
+    """En `tasks.md` som saknas i en worktree hoppas över."""
     gammal = repo.rot.parent / "gammal-worktree"
     _git(repo.rot, repo.miljo, "worktree", "add", "--quiet", "-b", "gammal", str(gammal))
     (gammal / SPEC_002).unlink()

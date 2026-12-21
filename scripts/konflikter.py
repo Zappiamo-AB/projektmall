@@ -1,12 +1,12 @@
-"""Märker öppna PR:er som har konflikt med `main` eller en id-krock mot `main` (research R33).
+"""Märker öppna PR:er som har konflikt med `main` eller en id-krock mot `main` (beslut R5).
 
 När en PR har konflikt kör GitHub inte arbetsflödena för `pull_request`. PR:en ser då bara ut att
 sakna kontroller. Skriptet sätter etiketten `konflikt` och skriver en kommentar som förklarar
 varför och vad som ska göras.
 
-Samma etikett sätts vid en id-krock (T231): PR:en lägger till ett uppgifts-id i en `tasks.md`
+Samma etikett sätts vid en id-krock: PR:en lägger till ett uppgifts-id i en `tasks.md`
 som redan finns i någon `specs/*/tasks.md` på `main`, eftersom id:na är unika i hela repot
-(research R37 punkt 4, T238). Det ger ingen textkonflikt, och testet för unika id körs
+(beslut R5). Det ger ingen textkonflikt, och testet för unika id körs
 när PR:en pushas, inte när den mergas, så två gröna PR:er kan ge en röd `main`. Kommentaren
 namnger då id:na. Etiketten varnar men spärrar inte merge. En tillagd rad som ordagrant finns
 på `main`, bortsett från bockrutan, är ingen krock: en staplad PR vars bas har squash-mergats
@@ -22,7 +22,7 @@ arbetskatalogen är därför de på `main`:
 
 En PR med konflikt startar inga `pull_request`-körningar, så PR:ens egen körning behövs bara för
 att ta bort etiketten. Att den bara rör sin egen PR gör att två samtidiga körningar inte märker
-samma PR och postar kommentaren två gånger (T192).
+samma PR och postar kommentaren två gånger.
 
 Skriptet använder bara standardbiblioteket och `scripts/uppgifter.py`, så att arbetsflödet kan
 köra det utan `uv sync`.
@@ -71,7 +71,7 @@ git fetch origin
 git rebase --onto origin/main <den-mergade-grenen>   # eller den mergade PR:ens sista commit
 ```
 
-Etiketten `konflikt` tas bort automatiskt när konflikten är löst (research R33).
+Etiketten `konflikt` tas bort automatiskt när konflikten är löst (beslut R5).
 """
 ID_KROCK = """\
 **Uppgifts-id som redan finns på `main`: {id_lista}.** PR:en lägger till uppgifter med id som en
@@ -86,7 +86,7 @@ git push --force-with-lease
 ```
 
 Etiketten `konflikt` varnar men spärrar inte merge. Den tas bort automatiskt när PR:en varken
-har konflikt med `main` eller id som finns på `main` (research R33).
+har konflikt med `main` eller id som finns på `main` (beslut R5).
 """
 
 
@@ -146,8 +146,8 @@ def _tillagda_id(diff: str, filer: list[str], rader_pa_main: set[str]) -> set[st
 def krockande_id(diff: str, pa_main: dict[str, str]) -> list[str]:
     """Id:n som diffen lägger till i en `tasks.md` och som finns i någon `tasks.md` på `main`.
 
-    Uppgifts-id är unika i hela repot, så samma id i en annan spec är också en krock (research
-    R37 punkt 4, T238). `pa_main` är texten i varje `tasks.md` på `main`, med sökvägen från
+    Uppgifts-id är unika i hela repot, så samma id i en annan spec är också en krock (beslut
+    R5). `pa_main` är texten i varje `tasks.md` på `main`, med sökvägen från
     roten som nyckel. En rad som bara formuleras om eller flyttas, också till en annan spec
     (samma id tas bort och läggs till), räknas inte. En tillagd rad som ordagrant finns i någon
     `tasks.md` på `main`, bortsett från bockrutan, räknas inte heller: en staplad PR vars bas

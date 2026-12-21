@@ -1,13 +1,13 @@
-# Agentgranskning med frisk kontext (constitution 2.4.0: Arbetsflöde, research R32).
+# Agentgranskning med frisk kontext (constitution: Arbetsflöde, beslut R4).
 # En ny Claude Code-session granskar PR:en enligt .claude/skills/granska-pr/SKILL.md och skriver
-# fynden som kommentarer. Granskningen startar direkt och körs parallellt med CI (T209).
+# fynden som kommentarer. Granskningen startar direkt och körs parallellt med CI.
 # Granskaren läser kontrollernas läge sist och skriver det i kommentaren. Granskningen körs när
-# PR:en öppnas eller blir klar för granskning, inte vid varje push (T176). Ny granskning begärs
+# PR:en öppnas eller blir klar för granskning, inte vid varje push. Ny granskning begärs
 # med etiketten `granska-igen`, som tas bort när granskningen har körts. Rådgivande: inget krav i
 # grenskyddet. Ägarens Claude-abonnemang via hemligheten CLAUDE_CODE_OAUTH_TOKEN
 # (`claude setup-token`). Granskaren arbetar med jobbets token, inte med Claude GitHub App:
 # blocket permissions nedan avgör vad dess gh får göra, och granskningen postas av
-# github-actions[bot] (T312, research R46 punkt 1).
+# github-actions[bot].
 name: Agentgranskning
 
 on:
@@ -15,7 +15,7 @@ on:
     types: [opened, reopened, ready_for_review, labeled]
 
 # Läsning, och skrivrätt bara till PR:ens kommentarer. Ingen id-token: med den byter action:en
-# jobbets OIDC-token mot Claude-appens token, som har appens rätter i repot (T312).
+# jobbets OIDC-token mot Claude-appens token, som har appens rätter i repot.
 permissions:
   contents: read
   pull-requests: write
@@ -34,24 +34,24 @@ jobs:
       github.event.pull_request.draft == false &&
       (github.event.action != 'labeled' || github.event.label.name == 'granska-igen')
     runs-on: ubuntu-latest
-    timeout-minutes: 20  # bara granskningen, ingen väntan på CI (T209)
+    timeout-minutes: 20  # bara granskningen, ingen väntan på CI
     env:
       HAR_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
       # Granskarens underprocesser (gh och git) får en miljö utan inloggningen till Claude.
       # Jobbets token (github_token nedan) är kvar, så att gh pr comment fungerar, med de
-      # rätter som står i permissions ovan (T312). Action:en sätter bara variabeln
-      # själv för allowed_non_write_users, inte för allowed_bots (research R34, T205).
+      # rätter som står i permissions ovan. Action:en sätter bara variabeln
+      # själv för allowed_non_write_users, inte för allowed_bots.
       CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: 1
     steps:
       - name: Hoppa över om inloggningen saknas
         if: env.HAR_TOKEN != 'true'
-        run: echo "::notice::CLAUDE_CODE_OAUTH_TOKEN saknas, ingen agentgranskning (docs/drift.md §3)."
+        run: echo "::notice::CLAUDE_CODE_OAUTH_TOKEN saknas, ingen agentgranskning (docs/uppstartschecklista.md, avsnitt C)."
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: env.HAR_TOKEN == 'true'
         with:
           fetch-depth: 0
-          # Jobbets token sparas inte i .git/config, som granskaren kan läsa (T295, R34).
+          # Jobbets token sparas inte i .git/config, som granskaren kan läsa.
           persist-credentials: false
 
       # Med bubblewrap kör Claude Code underprocesserna i ett eget PID-namnrum, så att de inte
@@ -76,26 +76,27 @@ jobs:
       - name: Hoppa över appens PR om isoleringen saknas
         if: >-
           env.HAR_TOKEN == 'true' && steps.isolering.outcome != 'success' &&
-          github.event.pull_request.user.login == 'dj-piggvar-agent[bot]'
-        run: echo "::warning::bubblewrap gick inte att installera, ingen agentgranskning av appens PR (research R34, T205)."
+          vars.AGENT_APP != '' && github.event.pull_request.user.login == format('{0}[bot]', vars.AGENT_APP)
+        run: echo "::warning::bubblewrap gick inte att installera, ingen agentgranskning av appens PR."
 
       - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
         if: >-
           env.HAR_TOKEN == 'true' &&
           (steps.isolering.outcome == 'success' ||
-          github.event.pull_request.user.login != 'dj-piggvar-agent[bot]')
+          github.event.pull_request.user.login != format('{0}[bot]', vars.AGENT_APP))
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # Jobbets token i stället för Claude-appens, så att permissions ovan gäller
-          # granskarens gh (T312, research R46 punkt 1).
+          # granskarens gh.
           github_token: ${{ github.token }}
-          # Autonoma sessioner öppnar sina PR:er som GitHub-appen dj-piggvar-agent (R34).
+          # Autonoma sessioner öppnar sina PR:er som projektets GitHub-app, vars namn står i
+          # repo-variabeln AGENT_APP. Utan variabeln släpps ingen app in.
           # Utan den här raden nekar action:en körningar som en app har startat. Bara den
           # appen släpps in, inte alla. Skyddet mot text från appens gren är listorna i
           # --allowedTools och --disallowedTools nedan, den rensade miljön ovan och att
           # .claude/ läses från main. Action:ens spärrlista (restrict_untrusted_prs) gäller
           # kommandon som ändå inte är tillåtna här.
-          allowed_bots: dj-piggvar-agent
+          allowed_bots: ${{ vars.AGENT_APP }}
           # Klassningen av radkommentarer kräver en API-nyckel. Granskaren bekräftar sina egna.
           classify_inline_comments: false
           prompt: |
@@ -103,8 +104,8 @@ jobs:
             commit ${{ github.event.pull_request.head.sha }}. PR:en är utcheckad i arbetskatalogen.
             CI och CodeScene körs samtidigt som du granskar. Läs deras läge med
             `gh pr checks` sist, precis innan du postar, och skriv det i sammanfattningen.
-            Statusen Ägarens godkännande är röd på PR:er från dj-piggvar-agent tills ägaren
-            har godkänt dem. Det är väntat och inget fynd.
+            Statusen Ägarens godkännande, om den finns, är röd på PR:er från agentens app tills
+            ägaren har godkänt dem. Det är väntat och inget fynd.
             Läs .claude/skills/granska-pr/SKILL.md och följ den exakt. Du kör i CI: posta
             sammanfattningen med `gh pr comment` och svara inte med granskningen som meddelande.
           # Bara läsning och kommentarer. --permission-mode default gör listan strikt.
@@ -114,7 +115,7 @@ jobs:
           # inloggningar i hemkatalogen nekas var för sig. Hela hemkatalogen går inte att
           # neka: utcheckningen ligger i den, och Claude Code sparar långa verktygssvar i
           # ~/.claude och läser dem därifrån. git --output skriver en fil var som helst, och
-          # git diff --no-index läser två filer var som helst (R34, T205).
+          # git diff --no-index läser två filer var som helst.
           claude_args: |
             --model claude-opus-5-5
             --max-turns 80

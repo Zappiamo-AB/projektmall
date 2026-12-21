@@ -34,7 +34,16 @@ Bocka av och skriv datum. Manuella och externa steg sorteras efter ledtid och lo
 - [ ] Hemligheter: rotationsrutin provad och nästa rotation i kalendern
 - [ ] Innehållsriktlinje, om projektet har texter (tilltal, längd, inga påhittade fakta)
 - [ ] Constitution anpassad från mallen och godkänd
-- [ ] Grenskydd på `main` (PR och grön CI, även för administratörer)
+- [ ] Ruleset `main` på standardgrenen: PR krävs, kontrollerna "Arbetssättets verktyg" och
+      "Projektets kontroller" krävs, ingen force-push och ingen borttagning, för alla. Bara
+      deploy-nycklar får gå förbi, så att avbockningen kan pusha (klassiskt grenskydd kan inte
+      göra det undantaget)
+- [ ] Miljön `bocka-av`, som bara `main` får använda, med hemligheterna `BOCKA_AV_NYCKEL` (privat
+      del av en deploy-nyckel med skrivrätt) och `PROJEKT_TOKEN` (token med skrivrätt till
+      projektboarden), och repo-variabeln `PROJEKT_NUMMER` (boardens nummer)
+- [ ] Hemligheten `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`) för agentgranskningen, och
+      etiketterna `granska-igen` och `konflikt`
+- [ ] Repo-variabeln `AGENT_APP` med GitHub-appens namn, om autonoma sessioner ska öppna PR:er
 - [ ] Automatisk borttagning av grenar efter merge
 - [ ] CodeScene kopplat, MCP installerad och sessionen omstartad. Kontrollera att CodeScene stöder projektets språk
 - [ ] `Makefile` med `install`, `check`, `test` och `e2e`, oavsett språk
@@ -47,8 +56,9 @@ Bocka av och skriv datum. Manuella och externa steg sorteras efter ledtid och lo
 - [ ] Testmiljö planerad (senast när riktiga personuppgifter eller mejl kommer in)
 - [ ] Arkitekturkontroll i CI med ett test som visar att den fångar brott
 - [ ] Granskningsjobb för PR-bilder med `paths-ignore`
-- [ ] Agentgranskning med frisk kontext efter CI, med etikett för att begära ny granskning
-- [ ] CI bockar av "Klara uppgifter" i `tasks.md` efter merge; squash som standard
+- [ ] Första PR:n har fått en agentgranskning i CI, och `konflikter.yml` har kört utan fel
+- [ ] Första mergen med "Klara uppgifter" har bockats av i `tasks.md` och fått framdriften på
+      boarden; squash som standard
 - [ ] `.claude/settings.json` med läsande kommandon och projektets verktyg tillåtna (inte python3/node)
 - [ ] Låsta beroenden; `make check` går att köra i en ny worktree
 - [ ] E2E-tester i mobil viewport

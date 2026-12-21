@@ -1,4 +1,4 @@
-"""Skriptet som märker PR:er med konflikt mot main (research R33, T171)."""
+"""Skriptet som märker PR:er med konflikt mot main (beslut R5)."""
 
 import sys
 from pathlib import Path
@@ -139,9 +139,8 @@ diff --git a/{ANNAN_TASKS_FIL} b/{ANNAN_TASKS_FIL}
 ANNAN_SPEC_PA_MAIN = _tasks("- [ ] T236 Oförändrad uppgift")
 
 
-@pytest.mark.scenario("002", "us3_s3")
 def test_002_us3_s3_samma_id_i_en_annan_specs_tasks_ar_en_krock() -> None:
-    """Uppgifts-id är unika i hela repot (research R37 punkt 4, T238)."""
+    """Uppgifts-id är unika i hela repot (beslut R5)."""
     pa_main = {TASKS_FIL: _tasks(ANNAN_SESSIONS_T223), ANNAN_TASKS_FIL: ANNAN_SPEC_PA_MAIN}
     krockar = skript.krockande_id(DIFF_I_ANNAN_SPEC, pa_main)
     assert krockar == ["T223"]
@@ -151,7 +150,7 @@ def test_002_us3_s3_samma_id_i_en_annan_specs_tasks_ar_en_krock() -> None:
 
 
 def test_rad_som_finns_ordagrant_i_en_annan_spec_pa_main_ar_ingen_krock() -> None:
-    """Spec 002, edge case: R33 punkt 6 gäller oförändrat mellan specar."""
+    """Id-krocken gäller oförändrat mellan specar (beslut R5)."""
     pa_main = {
         TASKS_FIL: _tasks("- [X] T223 Ny uppgift i en annan spec"),
         ANNAN_TASKS_FIL: ANNAN_SPEC_PA_MAIN,
@@ -160,7 +159,7 @@ def test_rad_som_finns_ordagrant_i_en_annan_spec_pa_main_ar_ingen_krock() -> Non
 
 
 def test_uppgift_som_flyttas_till_en_annan_spec_ar_ingen_krock() -> None:
-    """Spec 002, edge case: en uppgift som formuleras om är ingen krock, också mellan specar."""
+    """En uppgift som formuleras om är ingen krock, också mellan specar."""
     pa_main = {
         TASKS_FIL: _tasks("- [X] T192 Oförändrad uppgift", "- [ ] T223 Gammal formulering"),
         ANNAN_TASKS_FIL: ANNAN_SPEC_PA_MAIN,
@@ -169,13 +168,13 @@ def test_uppgift_som_flyttas_till_en_annan_spec_ar_ingen_krock() -> None:
 
 
 def test_tillagd_rad_som_redan_finns_ordagrant_pa_main_ar_ingen_krock() -> None:
-    """En staplad PR vars bas har squash-mergats har kvar basens rader i diffen (R33 punkt 6)."""
+    """En staplad PR vars bas har squash-mergats har kvar basens rader i diffen (beslut R5)."""
     pa_main = {TASKS_FIL: _tasks("- [ ] T223 Ny uppgift", "- [ ] T224 Ny uppgift till")}
     assert skript.krockande_id(DIFF_MED_NYA_ID, pa_main) == []
 
 
 def test_tillagd_rad_som_ar_avbockad_pa_main_med_samma_text_ar_ingen_krock() -> None:
-    """*Bocka av* kan ha bockat av basens rader efter merge (R33 punkt 6)."""
+    """*Bocka av* kan ha bockat av basens rader efter merge (beslut R5)."""
     pa_main = {TASKS_FIL: _tasks("- [X] T223 Ny uppgift", "- [x] T224 Ny uppgift till")}
     assert skript.krockande_id(DIFF_MED_NYA_ID, pa_main) == []
 

@@ -1,9 +1,9 @@
-"""Uppgifterna i `tasks.md` när flera sessioner arbetar parallellt (research R33).
+"""Uppgifterna i `tasks.md` när flera sessioner arbetar parallellt (beslut R5).
 
-`nasta` skriver ut nästa lediga id. Uppgifts-id är unika i hela repot (research R37 punkt 4,
-T237), så den räknar med alla `specs/*/tasks.md`: på `main`, i arbetskopian, de uppgifter som
+`nasta` skriver ut nästa lediga id. Uppgifts-id är unika i hela repot (beslut R5),
+så den räknar med alla `specs/*/tasks.md`: på `main`, i arbetskopian, de uppgifter som
 öppna PR:er lägger till och i alla lokala worktrees (`git worktree list --porcelain`), också det
-som inte är committat (T230). Då tar två sessioner inte samma nummer, inte heller innan någon av
+som inte är committat. Då tar två sessioner inte samma nummer, inte heller innan någon av
 dem har pushat:
 
     uv run python scripts/uppgifter.py nasta
@@ -12,7 +12,7 @@ Sökvägen till en `tasks.md` får stå som argument, som förut, men ändrar in
 från repots rot, och en absolut sökväg utanför repot ger ett fel.
 En worktree som saknar en av filerna eller inte går att läsa hoppas över för den filen, med en
 varning på stderr. `nasta` skriver ändå ut ett id, och `scripts/konflikter.py` märker en krock
-efter merge (T231).
+efter merge.
 
 `bocka-av` körs av `.github/workflows/bocka-av.yml` efter merge. Den läser raden
 `Klara uppgifter: T169, T170` i PR-texten (miljövariabeln `PR_TEXT`) och bockar av uppgifterna
@@ -20,14 +20,14 @@ i `specs/*/tasks.md`. Bara arbetsflödet skriver avbockningar, så de kan inte g
 
     PR_TEXT="Klara uppgifter: T169" python3 scripts/uppgifter.py bocka-av
 
-`framdrift` skriver klara/alla uppgifter i fasens issue (T178) och sist i titeln, till exempel
-`[001] US1: Pris · 13/25` (T180), så att framdriften syns där issuen visas, till exempel på
+`framdrift` skriver klara/alla uppgifter i fasens issue och sist i titeln, till exempel
+`[001] US1: Pris · 13/25`, så att framdriften syns där issuen visas, till exempel på
 korten i Orca. Fas-issuen heter `[NNN] ...` och hänvisar till sitt avsnitt
 med `avsnittet "Phase 3: User Story 1"`. Körs också av `bocka-av.yml`:
 
     python3 scripts/uppgifter.py framdrift
 
-`boarden` skriver samma framdrift i fältet Framdrift på projektboarden (T173). `GITHUB_TOKEN`
+`boarden` skriver samma framdrift i fältet Framdrift på projektboarden. `GITHUB_TOKEN`
 når inte organisationens projekt, så arbetsflödet kör den med hemligheten `PROJEKT_TOKEN`:
 
     GH_TOKEN=<token med skrivrätt till projektet> python3 scripts/uppgifter.py boarden
@@ -42,6 +42,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from collections.abc import Mapping
 from typing import Any
 
 UPPGIFTSRAD = re.compile(r"^- \[[ Xx]\] (T\d+)\b", re.MULTILINE)
@@ -59,10 +60,9 @@ FRAMDRIFT_BLOCK = re.compile(
     "\n*" + re.escape(FRAMDRIFT_START) + ".*?" + re.escape(FRAMDRIFT_SLUT), re.DOTALL
 )
 
-# Projektboarden "dj-piggvar spec-kit" och kortens fält Framdrift (T173). Boarden har färre än
-# 100 kort; fler kräver att frågan hämtar korten i flera omgångar.
-PROJEKT_AGARE = "Zappiamo-AB"
-PROJEKT_NUMMER = 1
+# Projektboarden och kortens fält Framdrift. Boardens ägare och nummer läses från miljön
+# (`boardens_adress`). Boarden har färre än 100 kort; fler kräver att frågan hämtar korten i
+# flera omgångar.
 BOARDEN = """
 query($agare: String!, $nummer: Int!) {
   organization(login: $agare) {
@@ -89,6 +89,19 @@ Kort = dict[str, str | None]
 
 class OtydligtId(Exception):
     """Ett id finns som öppen uppgift i flera specar, så det går inte att veta vilken som avses."""
+
+
+class BoardenSaknas(Exception):
+    """Miljön anger ingen board: PROJEKT_NUMMER saknas, eller ägaren går inte att avgöra."""
+
+
+def boardens_adress(miljo: Mapping[str, str]) -> tuple[str, int]:
+    """Boardens ägare och nummer ur `PROJEKT_AGARE` (annars repots ägare) och `PROJEKT_NUMMER`."""
+    agare = miljo.get("PROJEKT_AGARE") or miljo.get("GITHUB_REPOSITORY_OWNER", "")
+    nummer = miljo.get("PROJEKT_NUMMER", "")
+    if not agare or not nummer.isdigit():
+        raise BoardenSaknas("ange boardens nummer i repo-variabeln PROJEKT_NUMMER")
+    return agare, int(nummer)
 
 
 class FaltetSaknas(Exception):
@@ -163,7 +176,7 @@ def worktree_kataloger(utskrift: str) -> list[Path]:
 
 
 def uppgifter_i_worktrees(kataloger: list[Path], fil: str) -> set[str]:
-    """Id:n i `fil` i varje worktree. En fil som inte går att läsa hoppas över (T230)."""
+    """Id:n i `fil` i varje worktree. En fil som inte går att läsa hoppas över."""
     funna: set[str] = set()
     for katalog in kataloger:
         try:
@@ -179,7 +192,7 @@ def tasks_filer_i_katalog(katalog: Path) -> set[str]:
 
 
 def uppgifter_i_alla_worktrees(kataloger: list[Path], filer: set[str]) -> set[str]:
-    """Id:n i varje fil i `filer`, i varje worktree (research R37 punkt 4)."""
+    """Id:n i varje fil i `filer`, i varje worktree (beslut R5)."""
     funna: set[str] = set()
     for fil in sorted(filer):
         funna |= uppgifter_i_worktrees(kataloger, fil)
@@ -410,10 +423,11 @@ def _framdrift() -> None:
 
 
 def _boarden() -> None:
+    agare, nummer = boardens_adress(os.environ)
     svar = json.loads(
         _kor(
             "gh", "api", "graphql", "-f", f"query={BOARDEN}",
-            "-f", f"agare={PROJEKT_AGARE}", "-F", f"nummer={PROJEKT_NUMMER}",
+            "-f", f"agare={agare}", "-F", f"nummer={nummer}",
         )
     )  # fmt: skip
     projekt_id, falt_id, kort = kort_pa_boarden(svar)
@@ -446,6 +460,8 @@ def main() -> None:
         sys.exit(f"Fel: {fel}. Skriv avbockningen för hand.")
     except FaltetSaknas as fel:
         sys.exit(f"Fel: {fel}. Döp tillbaka fältet eller ändra BOARDEN i scripts/uppgifter.py.")
+    except BoardenSaknas as fel:
+        sys.exit(f"Fel: {fel}.")
     except UtanforRepot as fel:
         sys.exit(f"Fel: {fel}. Kör nasta i repot, utan sökväg eller med en från roten.")
 
