@@ -34,6 +34,8 @@ Bocka av och skriv datum. Manuella och externa steg sorteras efter ledtid och lo
 - [ ] Hemligheter: rotationsrutin provad och nästa rotation i kalendern
 - [ ] Innehållsriktlinje, om projektet har texter (tilltal, längd, inga påhittade fakta)
 - [ ] Constitution anpassad från mallen och godkänd
+- [ ] Repot skapat från mallen (`gh repo create --template`), mallens constitution återställd
+      efter `specify init`, och `README.md` och `SECURITY.md` beskriver projektet, inte mallen
 - [ ] Ruleset `main` på standardgrenen: PR krävs, kontrollerna "Arbetssättets verktyg" och
       "Projektets kontroller" krävs, ingen force-push och ingen borttagning, för alla. Bara
       deploy-nycklar får gå förbi, så att avbockningen kan pusha (klassiskt grenskydd kan inte

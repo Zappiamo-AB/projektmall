@@ -30,15 +30,29 @@ Nya lärdomar skrivs in där först och förs sedan in här.
 
 ## Starta ett nytt projekt
 
+Repot är en mall på GitHub. Ett nytt projekt är en kopia utan gemensam historik, och sessionen
+körs i det nya repot, aldrig här.
+
 1. Gå igenom `docs/uppstartschecklista.md`, avsnitt A (innan repot skapas).
-2. Skapa repot och kör `specify init --ai claude`.
-3. Kopiera `.gitignore`, `CLAUDE.md`, `.claude/`, `.github/`, `agent/`, `docs/`, `scripts/`, `specs/`,
-   `tests/` och `.specify/memory/constitution.md` från mallen. Fyll i `namn` och `repo` i
-   `agent/projekt.json`, och resten när sandlådan ska användas (`docs/autonomt.md`).
-4. Välj teknikstacken med ägaren och skriv beslutet i `specs/001-arbetssatt/research/R1-teknikstack.md`.
+2. Skapa repot från mallen och klona det:
+
+   ```sh
+   gh repo create Zappiamo-AB/<namn> --template Zappiamo-AB/projektmall --private --clone
+   ```
+
+3. Lägg till repot som projekt i Orca och starta en Claude Code-session där.
+4. Kör `specify init --here --ai claude`. Kontrollera sedan med `git status` vilka av mallens filer
+   den har ändrat, och återställ dem med `git checkout -- <fil>`. Det gäller alltid
+   `.specify/memory/constitution.md`, som init skriver över. Behåll de filer som init har lagt till.
+5. Byt ut det som beskriver mallen själv: skriv om `README.md` för projektet, och skriv om
+   `SECURITY.md` om repot är publikt eller ta bort den om det är privat.
+6. Fyll i `namn` och `repo` i `agent/projekt.json`, och resten när sandlådan ska användas
+   (`docs/autonomt.md`).
+7. Välj teknikstacken med ägaren och skriv beslutet i `specs/001-arbetssatt/research/R1-teknikstack.md`.
    Mallen är oberoende av domänkodens språk. Arbetssättets verktyg kräver `python3`.
-5. Kör `/speckit-constitution` och fyll i alla `[PROJEKT: …]`-platshållare.
-6. Fortsätt med checklistans avsnitt B och C.
+8. Kör `/speckit-constitution` och fyll i alla `[PROJEKT: …]`-platshållare.
+9. Fortsätt med checklistans avsnitt B och C. En kopia från mallen får inte med rulesetet,
+   etiketterna, hemligheterna, variablerna eller miljöerna. De står i avsnitt C.
 
 ## Mallen och projekten
 
@@ -57,4 +71,4 @@ Varje projekt äger sina kopior och tar själv initiativ till att pröva nyheter
 
 ## Ursprung
 
-Version 1.6.0, 2026-12-21. Sandlådan för autonoma sessioner från DJ Piggvar, med projektets inställningar i `agent/projekt.json`, och kontrollen *Ägarens godkännande*. Tidigare: 1.5.0 (2026-12-21, kontrollerna i CI), 1.4.0 (2026-12-21, roller, granskningsflöde och startspec), 1.3.0 (2026-12-21, säkerhetsanalysen), 1.2.0 (2026-12-20), 1.1.0 (2026-12-14, constitution 2.6.0) och 1.0.0 (2026-12-12, constitution 2.3.1).
+Version 1.6.1, 2026-12-22. Repot är en mall på GitHub, och ett nytt projekt skapas med `gh repo create --template`. Tidigare: 1.6.0 (2026-12-21, sandlådan för autonoma sessioner från DJ Piggvar, med projektets inställningar i `agent/projekt.json`, och kontrollen *Ägarens godkännande*), 1.5.0 (2026-12-21, kontrollerna i CI), 1.4.0 (2026-12-21, roller, granskningsflöde och startspec), 1.3.0 (2026-12-21, säkerhetsanalysen), 1.2.0 (2026-12-20), 1.1.0 (2026-12-14, constitution 2.6.0) och 1.0.0 (2026-12-12, constitution 2.3.1).
