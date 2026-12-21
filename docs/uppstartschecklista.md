@@ -31,9 +31,14 @@ Bocka av och skriv datum. Manuella och externa steg sorteras efter ledtid och lo
 - [ ] Säkerhetsbaslinje: hemlighetsskanning och push-skydd, Dependabot med regler för bot-PR:er,
       SHA-fästa actions, låsta CLI-verktyg i driftsättningen. Publikt repo: även SECURITY.md och
       privat rapportering, innan repot blir publikt
+- [ ] Publikt repo (R7): inga riktiga personuppgifter, användardata, loggar eller miljöns id i
+      repot, inget `pull_request_target`, OIDC låst till repot och `main`, licensfil eller beslut
+      om att all rätt förbehålls. Ett privat repo har sitt skäl i R1
 - [ ] Hemligheter: rotationsrutin provad och nästa rotation i kalendern
 - [ ] Innehållsriktlinje, om projektet har texter (tilltal, längd, inga påhittade fakta)
 - [ ] Constitution anpassad från mallen och godkänd
+- [ ] Repot skapat från mallen (`gh repo create --template`), mallens constitution återställd
+      efter `specify init`, och `README.md` och `SECURITY.md` beskriver projektet, inte mallen
 - [ ] Ruleset `main` på standardgrenen: PR krävs, kontrollerna "Arbetssättets verktyg" och
       "Projektets kontroller" krävs, ingen force-push och ingen borttagning, för alla. Bara
       deploy-nycklar får gå förbi, så att avbockningen kan pusha (klassiskt grenskydd kan inte

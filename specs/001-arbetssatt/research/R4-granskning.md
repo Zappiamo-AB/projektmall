@@ -6,7 +6,8 @@ Del av [research för 001-arbetssatt](../research.md).
 
 1. PR:en öppnas som utkast. När kontrollerna är klara förgranskar `forgranskare` den, med bara
    PR-numret som uppdrag. Fynden rättas av subagenterna och står i PR-beskrivningens avsnitt
-   *Förgranskning*. PR:er som bara ändrar `specs/`, `docs/` och `CLAUDE.md` förgranskas inte.
+   *Förgranskning*. PR:er som bara ändrar `specs/`, `docs/`, `CLAUDE.md`, `README.md` och
+   `.specify/memory/constitution.md` förgranskas inte (ägarens beslut 2026-12-22).
 2. Varje PR granskas av en agent med frisk kontext enligt `.claude/skills/granska-pr/SKILL.md`, i
    CI eller i en ny session, aldrig i sessionen som skrev PR:en. Ny granskning begärs med etiketten
    `granska-igen`.
