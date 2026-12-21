@@ -1,11 +1,11 @@
-"""Håller de läsande subagenterna till att läsa (research R35, R37 punkt 6, T201, T212, T240).
+"""Håller de läsande subagenterna till att läsa (beslut R3).
 
 Subagenterna `forgranskare` och `utforskare` (`.claude/agents/`) ska bara läsa. Fältet `tools`
 kan bara ge eller ta bort hela verktyg, så det här skriptet är en `PreToolUse`-hook i
 agentdefinitionerna och gäller bara dem. Claude Code skickar anropet som JSON på standard in.
 Skriptet svarar 0 för att tillåta och 2 för att neka, med skälet på standard fel.
 
-`Bash` har en spärrlista, inte en tillåtlista (research R37 punkt 6). Läsande kommandon
+`Bash` har en spärrlista, inte en tillåtlista (beslut R3). Läsande kommandon
 tillåts med valfria flaggor, pipes, `&&`, `;`, `$(…)` och citattecken, och sökvägar prövas
 inte. Kommandona på spärrlistan nekas, med ett skäl som namnger kommandot. Hooken prövar det
 första ordet i varje led i en kedja eller pipe och i `$(…)` och backtick. Spärrlistan är
@@ -25,7 +25,7 @@ kommando. Klamrar som `{a,--filter=sh}` delas vid `{`, `,` och `}` när flaggorn
 
 `Read`, `Grep` och `Glob` får läsa i repot, i sessionens `tool-results/` och i sessionens
 scratchpad. Repot är varje worktree som `git worktree list` visar från projektkatalogen
-(`CLAUDE_PROJECT_DIR`), inte bara projektkatalogen (research R36 punkt 13, T246). Går `git`
+(`CLAUDE_PROJECT_DIR`), inte bara projektkatalogen (beslut R3). Går `git`
 inte att köra, eller är projektkatalogen inte en av worktreerna, är bara projektkatalogen
 repot. En relativ sökväg räknas från projektkatalogen. Sessionen känns igen på fälten
 `session_id` och `transcript_path` i anropet: `tool-results/` ligger i
@@ -35,12 +35,12 @@ mappar och filer utanför repots worktrees nekas. `scripts/omradesskydd.py` räk
 samma sätt, med `repots_rotter` härifrån.
 
 `SubagentHandback` släpps igenom. Med det lämnar subagenten sitt svar till sessionen som
-startade den. Det läser och skriver inga filer (issue #74, T212).
+startade den. Det läser och skriver inga filer.
 
-Kända rester (research R37 punkt 6): spärrlistan går att komma runt, till exempel med `| sh`,
+Kända rester (beslut R3): spärrlistan går att komma runt, till exempel med `| sh`,
 ett skript i ett annat språk eller ett kommandonamn som byggs ihop med `$(…)`. Det är
 avsiktligt, eftersom hooken är ett skyddsräcke mot misstag och inte en gräns. `Bash` kan läsa
-filer utanför repot, fast `Read` inte kan det. Efter förgranskningen av #107 finns två till:
+filer utanför repot, fast `Read` inte kan det. Efter en förgranskning i DJ Piggvar finns två till:
 
 - Kommandon som ändrar något men inte står på spärrlistan tillåts, till exempel `git rm`,
   `git restore`, `git clean`, `git pull`, `git add`, `git cherry-pick`, `git branch -D`,
@@ -81,7 +81,7 @@ SKYDDAS_I_DUBBELT_CITAT = '$`"\\\n'
 BACKTICK = "`"
 SUBSTITUTION = "$("
 
-# --- Spärrlistan (research R37 punkt 6) ---
+# --- Spärrlistan (beslut R3) ---
 
 PROGRAM_SOM_ANDRAR_FILER = frozenset({"rm", "mv", "cp", "tee"})
 GITS_SKRIVANDE_UNDERKOMMANDON = frozenset(
@@ -122,7 +122,7 @@ SESSIONS_ID = re.compile(r"[\w-]+")
 # Katalogen som Claude Code lägger scratchpad under, i tempkatalogen: `claude-<uid>`.
 CLAUDES_TEMPKATALOG = re.compile(r"claude-\d+")
 
-# --- Repots worktrees (research R36 punkt 13, T246) ---
+# --- Repots worktrees (beslut R3) ---
 
 # Raden i `git worktree list --porcelain` som har en worktrees rot, och hur många sekunder
 # git får ta på sig innan hookarna räknar med bara projektkatalogen.

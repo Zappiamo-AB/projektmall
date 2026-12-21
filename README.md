@@ -18,13 +18,13 @@ Nya lärdomar skrivs in där först och förs sedan in här.
 | `.claude/agents/` | Subagenterna `utforskare`, `testskrivare`, `implementerare`, `forgranskare` och `efterarbetare` |
 | `.claude/skills/` | `granska-pr`, `kodhalsa`, `acceptanstester` och `lager-och-kontexter` |
 | `scripts/omradesskydd.py`, `scripts/subagentskydd.py` | Hookarna som håller subagenterna till sina områden (Python, bara standardbiblioteket) |
-| `tests/unit/test_*skydd.py` | Proven för hookarna: `uv run --no-project --with pytest python -m pytest tests/unit` |
+| `tests/unit/test_*skydd.py` | Proven för hookarna: `uv run --no-project --with pytest==8.4.2 python -m pytest tests/unit`, eller projektets `make check` |
 
 ## Starta ett nytt projekt
 
 1. Gå igenom `docs/uppstartschecklista.md`, avsnitt A (innan repot skapas).
 2. Skapa repot och kör `specify init --ai claude`.
-3. Kopiera `CLAUDE.md`, `.claude/`, `.github/`, `docs/`, `scripts/`, `specs/`, `tests/` och
+3. Kopiera `.gitignore`, `CLAUDE.md`, `.claude/`, `.github/`, `docs/`, `scripts/`, `specs/`, `tests/` och
    `.specify/memory/constitution.md` från mallen.
 4. Välj teknikstacken med ägaren och skriv beslutet i `specs/001-arbetssatt/research/R1-teknikstack.md`.
    Mallen är oberoende av domänkodens språk. Arbetssättets verktyg kräver `python3`.
@@ -42,8 +42,6 @@ Varje projekt äger sina kopior och tar själv initiativ till att pröva nyheter
   Det passar Python och integrationstester i Rust, men inte Go (`*_test.go` bredvid koden) eller
   enhetstester i Rust (i samma fil som koden). Områdena behöver bli en inställning innan ett
   Go- eller Rust-projekt använder rollerna.
-- Kommentarerna i skripten och testerna hänvisar till DJ Piggvars beslut (research R35–R37) och
-  uppgifter (T2xx) i `Zappiamo-AB/dj-piggvar`, `specs/002-arbetssatt/`.
 - Arbetsflödena för avbockning, agentgranskning i CI och konflikter och reservationsverktyget för
   löpnummer kommer i en senare version.
 

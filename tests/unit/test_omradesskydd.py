@@ -1,10 +1,10 @@
-"""Hooken som håller subagenterna i R36 till sina områden (research R36 punkt 3 och 6, T216).
+"""Hooken som håller subagenterna till sina områden (beslut R3).
 
-Efterarbetarens `Bash` har en spärrlista i stället för en tillåtlista (research R37 punkt 6,
-T240). Testskrivarens och implementerarens regler är oförändrade.
+Efterarbetarens `Bash` har en spärrlista i stället för en tillåtlista (beslut R3).
+Testskrivarens och implementerarens regler är oförändrade.
 
-Sedan T246 räknas varje worktree som `git worktree list` visar som repot (research R36
-punkt 13). De testerna skapar riktiga worktrees i `tmp_path`.
+Varje worktree som `git worktree list` visar räknas som repot (beslut R3). De testerna
+skapar riktiga worktrees i `tmp_path`.
 
 Hooken prövas som helhet: rollen är första argumentet, anropet kommer som JSON på standard in,
 projektkatalogen står i CLAUDE_PROJECT_DIR och svaret är 0 (tillåt) eller 2 (neka).
@@ -301,7 +301,7 @@ def test_implementeraren_nar_inte_ut_ur_repot_genom_en_symbolisk_lank(
     assert kor_hooken(monkeypatch, IMPLEMENTERARE, anrop, projekt) == NEKA
 
 
-# --- repots alla worktrees (research R36 punkt 13, T246) ---
+# --- repots alla worktrees (beslut R3) ---
 
 
 @dataclass(frozen=True)
@@ -492,7 +492,7 @@ def test_bara_projektkatalogen_galler_nar_git_inte_gar_att_kora(
     assert kor_hooken(monkeypatch, TESTSKRIVARE, anrop, worktrees.huvud) == NEKA
 
 
-# --- .git är stängd för implementeraren (research R36 punkt 13, T247) ---
+# --- .git är stängd för implementeraren (beslut R3) ---
 
 
 @pytest.mark.parametrize("verktyg", SKRIVVERKTYG)
@@ -723,7 +723,7 @@ def test_skrivande_roller_nekas_ett_kommando_som_inte_gar_att_tolka(
     assert kor_hooken(monkeypatch, roll, bash(kommando)) == NEKA
 
 
-# --- efterarbetare: Bash med spärrlistan (research R37 punkt 6, T240) ---
+# --- efterarbetare: Bash med spärrlistan (beslut R3) ---
 
 
 def namnges(namn: str, text: str) -> bool:
@@ -787,7 +787,7 @@ def test_002_us3_s6_efterarbetaren_far_kora_lasande_kommandon(
 def test_efterarbetarens_read_provar_inga_sokvagar(
     monkeypatch: pytest.MonkeyPatch, sokvag: str
 ) -> None:
-    """Som förut, till skillnad från förgranskaren och utforskaren (research R37 punkt 6)."""
+    """Som förut, till skillnad från förgranskaren och utforskaren (beslut R3)."""
     anrop = {"tool_name": "Read", "tool_input": {"file_path": sokvag}}
     assert kor_hooken(monkeypatch, EFTERARBETARE, anrop) == TILLAT
 
@@ -1027,7 +1027,7 @@ def test_efterarbetaren_nekas_trasiga_citattecken(monkeypatch: pytest.MonkeyPatc
     assert kor_hooken(monkeypatch, EFTERARBETARE, bash('gh pr view "79')) == NEKA
 
 
-# --- efterarbetare: läsande grep (research R36 punkt 6, T222) ---
+# --- efterarbetare: läsande grep (beslut R3) ---
 
 
 @pytest.mark.parametrize(
@@ -1106,7 +1106,7 @@ def test_efterarbetarens_rg_nekas_pre_eftersom_den_kor_ett_kommando(
 
 
 # --- efterarbetare: grep med valfria flaggor utom de som kör kommandon eller skriver filer
-# (research R37 punkt 6) ---
+# (beslut R3) ---
 
 
 @pytest.mark.parametrize(
@@ -1178,7 +1178,7 @@ def test_efterarbetarens_gh_och_git_far_ha_flaggor(
     assert kor_hooken(monkeypatch, EFTERARBETARE, bash(kommando)) == TILLAT
 
 
-# --- efterarbetare: klamrar och jokertecken (research R37 punkt 6) ---
+# --- efterarbetare: klamrar och jokertecken (beslut R3) ---
 
 
 @pytest.mark.parametrize(
@@ -1283,7 +1283,7 @@ def test_alla_roller_far_lasa_och_lamna_sitt_svar(
 def test_testskrivaren_och_implementeraren_far_kora_kodhalsogranskningen(
     monkeypatch: pytest.MonkeyPatch, roll: str, fil: str
 ) -> None:
-    """De två som skriver filer granskar dem själva (T224, research R36 punkt 3)."""
+    """De två som skriver filer granskar dem själva (beslut R3)."""
     anrop = {"tool_name": KODHALSA, "tool_input": {"file_path": fil}}
     assert kor_hooken(monkeypatch, roll, anrop) == TILLAT
 

@@ -1,4 +1,4 @@
-"""Håller subagenterna i R36 till sina områden (research R36 punkt 3, 6 och 13, R37 punkt 6).
+"""Håller subagenterna till sina områden (beslut R3).
 
 Subagenterna `testskrivare`, `implementerare` och `efterarbetare` (`.claude/agents/`) har var
 sitt område. Det här skriptet är en `PreToolUse`-hook i agentdefinitionerna. Rollen är första
@@ -6,7 +6,7 @@ argumentet, och Claude Code skickar anropet som JSON på standard in. Skriptet s
 tillåta och 2 för att neka, med skälet på standard fel.
 
 - Repot är varje worktree som `git worktree list` visar från projektkatalogen
-  (`CLAUDE_PROJECT_DIR`), inte bara projektkatalogen (research R36 punkt 13, T246). Områdena
+  (`CLAUDE_PROJECT_DIR`), inte bara projektkatalogen (beslut R3). Områdena
   räknas från roten i den worktree där filen ligger. Ligger en worktree inuti en annan, till
   exempel under `.claude/worktrees/`, räknas de från den inre. En sökväg utanför alla
   worktrees nekas. Går `git` inte att köra, eller är projektkatalogen inte en av worktreerna,
@@ -14,11 +14,11 @@ tillåta och 2 för att neka, med skälet på standard fel.
   som förgranskarens och utforskarens hook räknar repot med.
 - `testskrivare` får bara skriva (`Edit`, `Write`) under `tests/`.
 - `implementerare` får skriva i repot, men inte under `tests/`, inte i de styrande
-  dokumenten (`specs/`, `.specify/`, `.claude/` och `CLAUDE.md`) och inte i `.git` (T247).
+  dokumenten (`specs/`, `.specify/`, `.claude/` och `CLAUDE.md`) och inte i `.git`.
   I huvudklonen är `.git` en katalog, och i en länkad worktree är det en fil som pekar på
   huvudklonen. Båda är stängda. Bara ledet `.git` är stängt, så `.gitignore` och `.github/`
   är öppna.
-- De två får köra CodeScenes `code_health_review` (T224), eftersom de skriver filer.
+- De två får köra CodeScenes `code_health_review`, eftersom de skriver filer.
   `efterarbetare` får det inte.
 - Första ledet i sökvägen jämförs utan hänsyn till stora och små bokstäver för båda, så
   `Tests/` är testskrivarens område och `Tests/` och `.GIT/` är stängda för implementeraren.
@@ -29,7 +29,7 @@ tillåta och 2 för att neka, med skälet på standard fel.
   med `#` döljer ingenting: radbrytningen efter den skiljer fortfarande kommandon, och ett
   nekat kommando efter `#` på samma rad nekas också.
 - `efterarbetare` ändrar inga filer. Dess `Bash` har samma spärrlista som förgranskaren och
-  utforskaren (research R37 punkt 6, `skal_att_neka_kommando` i `scripts/subagentskydd.py`):
+  utforskaren (beslut R3, `skal_att_neka_kommando` i `scripts/subagentskydd.py`):
   läsande kommandon tillåts med valfria flaggor, pipes, kedjor och citattecken, och
   kommandona på spärrlistan nekas när de står först i ett led eller i `$(…)` och backtick.
   Spärrlistan är exempel på det som ändrar repot, GitHub eller filer, inte allt. Den nekar
@@ -43,15 +43,15 @@ Känd begränsning: för `testskrivare` och `implementerare` nekas bara de namng
 `Bash` kan skriva filer på andra sätt, till exempel med omdirigering eller ett eget skript, och
 det stoppar inte hooken. Sökvägsreglerna gäller alltså `Edit` och `Write`, inte `Bash`.
 Efterarbetarens spärrlista går också att komma runt, till exempel med `| sh`. Det är
-avsiktligt: hooken är ett skyddsräcke mot misstag, inte en gräns (research R37 punkt 6).
-Spärrlistan har också de två resterna från förgranskningen av #107, som står i
+avsiktligt: hooken är ett skyddsräcke mot misstag, inte en gräns (beslut R3).
+Spärrlistan har också de två resterna från en förgranskning i DJ Piggvar, som står i
 `scripts/subagentskydd.py`: kommandon som ändrar något men inte står på listan tillåts (till
 exempel `git rm` och `touch`), och ett kommando efter ett skalord eller ett omslagskommando
 prövas inte (till exempel `… | xargs rm` och `env git push`). Hooken vet inte heller om en
-annan session arbetar i en worktree. Det är en skriven regel för huvudagenten (research R36
-punkt 13). Hooken litar dessutom på `git worktree list`, och `git worktree add` är inte
+annan session arbetar i en worktree. Det är en skriven regel för huvudagenten (beslut R3).
+Hooken litar dessutom på `git worktree list`, och `git worktree add` är inte
 spärrad, så en testskrivare eller implementerare kan lägga till en worktree och sedan skriva
-där med `Edit` och `Write` (förgranskningen av #114). Det är inte mer än vad som redan går
+där med `Edit` och `Write`. Det är inte mer än vad som redan går
 via `Bash`.
 
 Claude Code nekar bara när hooken svarar 2, så skyddet nekar när det inte kan avgöra: en okänd
@@ -81,7 +81,7 @@ ROLLER = frozenset({TESTSKRIVARE, IMPLEMENTERARE, EFTERARBETARE})
 FRIA_VERKTYG = frozenset({"Read", "Grep", "Glob", "SubagentHandback"})
 SKRIVVERKTYG = frozenset({"Edit", "Write"})
 KODHALSOGRANSKNING = "mcp__codescene__code_health_review"
-# De två som skriver filer granskar dem själva (T224). Efterarbetaren skriver inga filer.
+# De två som skriver filer granskar dem själva. Efterarbetaren skriver inga filer.
 ROLLER_SOM_GRANSKAR_KODHALSA = frozenset({TESTSKRIVARE, IMPLEMENTERARE})
 
 # Första ledet i sökvägen, räknat från roten i filens worktree. Det jämförs med små bokstäver,
@@ -89,7 +89,7 @@ ROLLER_SOM_GRANSKAR_KODHALSA = frozenset({TESTSKRIVARE, IMPLEMENTERARE})
 # små bokstäver, till exempel macOS.
 TESTKATALOG = "tests"
 STYRANDE_DOKUMENT = frozenset({"specs", ".specify", ".claude", "claude.md"})
-# Gits egna filer: en katalog i huvudklonen, en fil i en länkad worktree (T247).
+# Gits egna filer: en katalog i huvudklonen, en fil i en länkad worktree.
 GIT_LEDET = ".git"
 STANGT_FOR_IMPLEMENTERAREN = STYRANDE_DOKUMENT | {TESTKATALOG, GIT_LEDET}
 
@@ -100,7 +100,7 @@ KEDJETECKEN = ";&|\n"
 # Det som skiljer orden i ett kommando. Radbrytningen är inte med, den är ett kedjetecken.
 MELLANRUM = " \t\r"
 
-# Det efterarbetaren får göra på GitHub utöver att läsa (research R37 punkt 6).
+# Det efterarbetaren får göra på GitHub utöver att läsa (beslut R3).
 EFTERARBETARENS_GH_KOMMANDON = frozenset({("issue", "create"), ("project", "item-edit")})
 NEKA = 2
 
@@ -210,7 +210,7 @@ def skal_att_neka_bash(roll: str, kommando: str) -> str | None:
 
 
 def skal_att_neka_kodhalsa(roll: str) -> str | None:
-    """Testskrivaren och implementeraren, som skriver filer, kör kodhälsogranskningen (T224)."""
+    """Testskrivaren och implementeraren, som skriver filer, kör kodhälsogranskningen."""
     if roll in ROLLER_SOM_GRANSKAR_KODHALSA:
         return None
     return "bara testskrivaren och implementeraren kör kodhälsogranskningen"

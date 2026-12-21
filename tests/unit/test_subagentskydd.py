@@ -1,14 +1,14 @@
-"""Hooken som håller förgranskaren och utforskaren till att läsa (research R35, R37 punkt 6).
+"""Hooken som håller förgranskaren och utforskaren till att läsa (beslut R3).
 
 Hooken prövas som helhet: anropet kommer som JSON på standard in, projektkatalogen står i
 CLAUDE_PROJECT_DIR och svaret är 0 (tillåt) eller 2 (neka, med skälet på standard fel).
-`Bash` har en spärrlista (T240): läsande kommandon tillåts, det som ändrar repot, GitHub
+`Bash` har en spärrlista: läsande kommandon tillåts, det som ändrar repot, GitHub
 eller filer nekas. `Read`, `Grep` och `Glob` får läsa i repot och i sessionens
 `tool-results/` och scratchpad, som hooken känner igen ur anropets `session_id` och
 `transcript_path`.
 
-Sedan T246 räknas varje worktree som `git worktree list` visar som repot (research R36
-punkt 13). De testerna skapar riktiga worktrees i `tmp_path`.
+Varje worktree som `git worktree list` visar räknas som repot (beslut R3). De testerna
+skapar riktiga worktrees i `tmp_path`.
 """
 
 import io
@@ -212,7 +212,7 @@ def test_lasning_utanfor_repot_och_sessionen_nekas(
     assert kor_hooken(monkeypatch, verktyg(namn, indata)) == NEKA
 
 
-# --- repots alla worktrees (research R36 punkt 13, T246) ---
+# --- repots alla worktrees (beslut R3) ---
 
 
 @dataclass(frozen=True)
@@ -527,7 +527,7 @@ def test_002_us3_s8_forgranskaren_och_utforskaren_skapar_inga_issues_och_flyttar
     capsys: pytest.CaptureFixture[str],
     kommando: str,
 ) -> None:
-    """Det gör efterarbetaren (research R37 punkt 6)."""
+    """Det gör efterarbetaren (beslut R3)."""
     namn = " ".join(kommando.split()[:3])
     assert namnges(namn, nekas_med_namnet(monkeypatch, capsys, kommando))
 
