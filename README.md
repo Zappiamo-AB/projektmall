@@ -13,6 +13,7 @@ Nya lärdomar skrivs in där först och förs sedan in här.
 | `.github/pull_request_template.md` | PR-mall med task-id, bevis per scenario och skärmbilder |
 | `docs/uppstartschecklista.md` | Det som ska vara klart innan första spec och första merge |
 | `docs/drift.md` | Mall för engångssteg och driftlogg |
+| `SECURITY.md` | Hur säkerhetshål i mallen rapporteras. Repot är publikt |
 
 ## Starta ett nytt projekt
 
