@@ -18,7 +18,8 @@ Nya lärdomar skrivs in där först och förs sedan in här.
 | `.claude/agents/` | Subagenterna `utforskare`, `testskrivare`, `implementerare`, `forgranskare` och `efterarbetare` |
 | `.claude/skills/` | `granska-pr`, `kodhalsa`, `acceptanstester` och `lager-och-kontexter` |
 | `scripts/omradesskydd.py`, `scripts/subagentskydd.py` | Hookarna som håller subagenterna till sina områden (Python, bara standardbiblioteket) |
-| `tests/unit/test_*skydd.py` | Proven för hookarna: `uv run --no-project --with pytest==8.4.2 python -m pytest tests/unit`, eller projektets `make check` |
+| `.claude/omraden.json` | Testfilernas mönster, till exempel `["tests/**"]` (Python), `["**/*_test.go"]` (Go) eller `["tests/**", "src/**/tests.rs"]` (Rust) |
+| `tests/unit/test_*skydd*.py` | Proven för hookarna: `uv run --no-project --with pytest==8.4.2 python -m pytest tests/unit`, eller projektets `make check` |
 
 ## Starta ett nytt projekt
 
@@ -38,10 +39,9 @@ Varje projekt äger sina kopior och tar själv initiativ till att pröva nyheter
 
 ## Kända begränsningar
 
-- `scripts/omradesskydd.py` ger testskrivaren katalogen `tests/` och implementeraren resten.
-  Det passar Python och integrationstester i Rust, men inte Go (`*_test.go` bredvid koden) eller
-  enhetstester i Rust (i samma fil som koden). Områdena behöver bli en inställning innan ett
-  Go- eller Rust-projekt använder rollerna.
+- Rust: enhetstester som står i samma fil som koden kan inte delas mellan testskrivaren och
+  implementeraren. Lägg testerna i egna filer (`tests/` eller `src/**/tests.rs` med
+  `#[cfg(test)] mod tests;`).
 - Arbetsflödena för avbockning, agentgranskning i CI och konflikter och reservationsverktyget för
   löpnummer kommer i en senare version.
 

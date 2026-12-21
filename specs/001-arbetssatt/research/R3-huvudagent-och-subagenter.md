@@ -16,6 +16,8 @@ Del av [research för 001-arbetssatt](../research.md).
    Svaren börjar med `Status:`. Ett svar som inte gör det, eller som säger `kunde inte …`, visas
    för ägaren och används inte.
 5. Rollernas områden hålls av hookarna `scripts/omradesskydd.py` och `scripts/subagentskydd.py`.
+   Testfilerna är de som matchar mönstren i `.claude/omraden.json`, så att rollerna fungerar
+   oavsett språk (testerna bredvid koden i Go, i egna filer i Rust, i `tests/` i Python).
    De är skyddsräcken mot misstag, inte en säkerhetsgräns. Varje hook har ett prov som försöker
    göra det förbjudna (`tests/unit/test_*skydd.py`).
 

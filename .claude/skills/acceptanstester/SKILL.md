@@ -15,6 +15,9 @@ Kraven står i konstitutionen, princip II (`.specify/memory/constitution.md`), o
 ligger enhetstester som `*_test.go` bredvid koden, i Rust i en modul `tests` och i katalogen
 `tests/`, i Python i `tests/`.]
 
+Testfilerna är de som matchar mönstren i `.claude/omraden.json`, och bara där får
+testskrivaren skriva. Ett test som ligger någon annanstans går inte att skriva.
+
 | Nivå | Vad som prövas där | Var | Körs med |
 |------|--------------------|-----|----------|
 | Enhet | Domän och tillämpning i en kontext, utan nät och filer | | `make test` |

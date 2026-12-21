@@ -141,14 +141,17 @@ def test_utan_installning_galler_tests(monkeypatch: pytest.MonkeyPatch, tmp_path
 )
 @pytest.mark.parametrize("roll", [TESTSKRIVARE, IMPLEMENTERARE])
 def test_en_trasig_installning_nekar_bada_rollerna(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    tmp_path: Path,
-    roll: str,
-    innehall: str,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, roll: str, innehall: str
 ) -> None:
     projekt = projekt_med_omraden(tmp_path, innehall)
     assert skriv(monkeypatch, roll, projekt, "tests/unit/test_x.py") == NEKA
+
+
+def test_nekandet_namnger_den_trasiga_installningen(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    projekt = projekt_med_omraden(tmp_path, "inte json")
+    skriv(monkeypatch, TESTSKRIVARE, projekt, "tests/unit/test_x.py")
     assert "omraden.json" in capsys.readouterr().err
 
 
