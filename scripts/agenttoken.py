@@ -1,11 +1,11 @@
-"""Hämtar en kortlivad token för GitHub-appen `dj-piggvar-agent` (research R34 punkt 2).
+"""Hämtar en kortlivad token för projektets GitHub-app (`agent/projekt.json`) (beslut R6).
 
 En autonom session får aldrig se appens privata nyckel eller dess token. Skriptet körs därför
 **utanför sandlådan**, av nonos proxy, som lägger på token på sessionens anrop till GitHub:
 
 1. Den privata nyckeln läses från 1Password med `op read`. Den skrivs aldrig till disk.
    `op` läser med tjänstekontot som bara når agentens valv, när `agent/start.sh` har satt
-   `OP_SERVICE_ACCOUNT_TOKEN` för proxyn (research R34, T211). Annars läser `op` genom
+   `OP_SERVICE_ACCOUNT_TOKEN` för proxyn (beslut R6). Annars läser `op` genom
    1Password-appen, och ägaren godkänner där. Connect och sparade sessioner i miljön
    används aldrig.
 2. Skriptet signerar en JWT med `openssl`. Den gäller i högst tio minuter.
@@ -13,10 +13,10 @@ En autonom session får aldrig se appens privata nyckel eller dess token. Skript
    till arbetsflöden.
 
 Token skrivs på stdout och ingenting annat. Nyckelns plats i 1Password står inte i repot, utan
-i miljövariabeln `DJPIGGVAR_AGENT_NYCKEL` (`op://valv/objekt/fält`):
+i miljövariabeln `AGENT_NYCKEL` (`op://valv/objekt/fält`):
 
-    DJPIGGVAR_AGENT_NYCKEL=op://... python3 scripts/agenttoken.py          # för GitHubs API
-    DJPIGGVAR_AGENT_NYCKEL=op://... python3 scripts/agenttoken.py --git    # för git push
+    AGENT_NYCKEL=op://... python3 scripts/agenttoken.py          # för GitHubs API
+    AGENT_NYCKEL=op://... python3 scripts/agenttoken.py --git    # för git push
 
 Med `--git` skrivs `x-access-token:<token>`, den form som proxyn gör basic auth av.
 
@@ -24,7 +24,7 @@ Körs skriptet för hand i en terminal där `OP_SERVICE_ACCOUNT_TOKEN` redan fin
 den i stället för genom 1Password-appen. Är den token gammal misslyckas läsningen, och felet
 nämner då variabelns namn. Ta bort den för körningen med `env -u`:
 
-    env -u OP_SERVICE_ACCOUNT_TOKEN DJPIGGVAR_AGENT_NYCKEL=op://... python3 scripts/agenttoken.py
+    env -u OP_SERVICE_ACCOUNT_TOKEN AGENT_NYCKEL=op://... python3 scripts/agenttoken.py
 
 Skriptet använder bara standardbiblioteket, så att det går att köra utan `uv sync`.
 """
@@ -43,13 +43,13 @@ import urllib.error
 import urllib.request
 from collections.abc import Mapping
 
-# Appens id och installationens id är inte hemliga (docs/drift.md §3).
-APP_ID = "6193059"
-INSTALLATION_ID = "192315065"
-REPO = "dj-piggvar"
+import agentprojekt
+
+# Appens id, installationens id och repot står i `agent/projekt.json`. Id:na är inte hemliga.
+PROJEKT = agentprojekt.las(agentprojekt.STANDARDFIL)
 # Token får mindre än appen har: organisationens projekt behövs inte för att pusha och öppna PR.
 RATTIGHETER = {"contents": "write", "pull_requests": "write", "issues": "write"}
-NYCKEL_VARIABEL = "DJPIGGVAR_AGENT_NYCKEL"
+NYCKEL_VARIABEL = "AGENT_NYCKEL"
 # Inloggningar till 1Password som starten aldrig sätter, och som därför tas bort innan `op`
 # körs. `OP_SERVICE_ACCOUNT_TOKEN` släpps igenom: `agent/start.sh` tar bort den ur ägarens
 # miljö och sätter den själv, med token för tjänstekontot som bara når agentens valv.
@@ -73,10 +73,16 @@ def _json_del(innehall: Mapping[str, object]) -> str:
     return base64url(json.dumps(innehall, separators=(",", ":")).encode())
 
 
+def kontrollera_appen() -> None:
+    """Appens id och installationens id behövs för att hämta en token."""
+    if not PROJEKT.app_id or not PROJEKT.installation_id:
+        raise Tokenfel("Fyll i app.app_id och app.installation_id i agent/projekt.json.")
+
+
 def osignerad_jwt(nu: int) -> str:
     """Huvud och innehåll, de två delar som signeras."""
     huvud = {"alg": "RS256", "typ": "JWT"}
-    innehall = {"iat": nu - BAKAT_SEKUNDER, "exp": nu + GILTIG_SEKUNDER, "iss": APP_ID}
+    innehall = {"iat": nu - BAKAT_SEKUNDER, "exp": nu + GILTIG_SEKUNDER, "iss": PROJEKT.app_id}
     return f"{_json_del(huvud)}.{_json_del(innehall)}"
 
 
@@ -114,8 +120,8 @@ def signera(osignerad: str, nyckel: str) -> str:
 
 
 def tokenforfragan(jwt: str) -> urllib.request.Request:
-    adress = f"https://api.github.com/app/installations/{INSTALLATION_ID}/access_tokens"
-    kropp = {"repositories": [REPO], "permissions": RATTIGHETER}
+    adress = f"https://api.github.com/app/installations/{PROJEKT.installation_id}/access_tokens"
+    kropp = {"repositories": [PROJEKT.repo_namn], "permissions": RATTIGHETER}
     return urllib.request.Request(
         adress,
         data=json.dumps(kropp).encode(),
@@ -189,6 +195,7 @@ def utdata(token: str, argument: list[str]) -> str:
 
 def main() -> int:
     try:
+        kontrollera_appen()
         nyckel = las_nyckel(nyckelns_plats(os.environ), os.environ)
         jwt = signera(osignerad_jwt(int(time.time())), nyckel)
         print(utdata(_hamta_token(jwt), sys.argv[1:]))

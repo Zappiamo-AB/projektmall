@@ -1,21 +1,21 @@
 #!/bin/sh
 # Körs inne i sandlådan av agent/start.sh, som första kommando i en autonom session
-# (research R34). Förbereder sessionens egen katalog för Claude Code och startar Claude Code.
+# (beslut R6). Förbereder sessionens egen katalog för Claude Code och startar Claude Code.
 #
 # Katalogen är ny för varje session. Utan förberedelsen frågar Claude Code tre saker innan
 # sessionen kommer igång, och den första kräver en värd som inte står på nätverkslistan:
 #   1. Välkomstdialogen, som kontrollerar anslutningen mot platform.claude.com.
 #   2. Frågan om att lita på mappen. Ägaren har valt worktreen genom att starta sessionen.
 #      Huvudklonen betros också, eftersom Claude Code räknar subagenternas definitioner som
-#      komna därifrån och annars inte kör rollernas egna hooks (research R35, T279). Filen
+#      komna därifrån och annars inte kör rollernas egna hooks (beslut R3). Filen
 #      skrivs av agentskydd.py betrodda, som tar fram huvudklonen med git. Går det inte,
 #      startar ingen session.
-#   3. Frågan om projektets MCP-servrar. CodeScene-MCP:n fungerar inte i sandlådan (T208),
+#   3. Frågan om projektets MCP-servrar. CodeScene-MCP:n fungerar inte i sandlådan,
 #      så sessionen körs utan MCP-servrar.
 #
 # Hookarna som är sessionens policy kopplas in här, från klonen av main som det här skriptet
-# körs från, inte från worktreen. PreToolUse-hooken (scripts/agentskydd.py, T197) prövar varje
-# verktygsanrop, och Stop-hooken (scripts/agentstopp.py, T198) kör make check när sessionen
+# körs från, inte från worktreen. PreToolUse-hooken (scripts/agentskydd.py) prövar varje
+# verktygsanrop, och Stop-hooken (scripts/agentstopp.py) kör make check när sessionen
 # vill sluta. Besluten skrivs
 # i revisionsspåret, en fil i sessionens egen katalog, bredvid CLAUDE_CONFIG_DIR och utanför
 # worktreen. Sökvägen står i hookkommandona, inte i miljön. Inställningarna ges med --settings,

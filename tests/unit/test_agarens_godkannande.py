@@ -1,4 +1,4 @@
-"""Kontrollen att agentens PR:er har ägarens godkännande (research R34 punkt 1)."""
+"""Kontrollen att agentens PR:er har ägarens godkännande (beslut R6)."""
 
 import sys
 from pathlib import Path

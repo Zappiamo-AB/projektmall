@@ -68,7 +68,10 @@ def test_bara_namn_och_repo_kravs(tmp_path: Path) -> None:
         ({"namn": "../projekt", "repo": "Zappiamo-AB/projekt"}, "namn"),
         ({"namn": "projekt"}, "repo"),
         ({"namn": "projekt", "repo": "projekt"}, "repo"),
-        ({"namn": "projekt", "repo": "Zappiamo-AB/projekt", "skyddat": {"filer": "go.mod"}}, "filer"),
+        (
+            {"namn": "projekt", "repo": "Zappiamo-AB/projekt", "skyddat": {"filer": "go.mod"}},
+            "filer",
+        ),
         ({"namn": "projekt", "repo": "Zappiamo-AB/projekt", "app": {"app_id": 111}}, "app_id"),
         (["namn", "projekt"], "projekt.json"),
     ],

@@ -1,7 +1,7 @@
 """Flaggorna och målen i ett kommando, för hooken i en autonom session (`scripts/agentskydd.py`,
-research R34).
+beslut R6).
 
-`cp` och `ln` skriver bara till målet, så en skyddad fil får vara källan (T297, ägarens beslut
+`cp` och `ln` skriver bara till målet, så en skyddad fil får vara källan (ägarens beslut
 2026-12-20). Målet är det sista argumentet. Är det en katalog hamnar källornas namn i den, så
 de räknas också. `ln` med bara en källa skriver länken i katalogen som kommandot står i. Med en
 flagga som tar ett värde (`-t`, `-S`, `--target-directory`, `--suffix`) går målet inte att peka

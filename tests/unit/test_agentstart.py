@@ -1,16 +1,15 @@
 """Starten av en autonom session: versionen av nono, utloggningen ur 1Password och PATH utan
-ägarens Claude-katalog (T287, T296, T307, research R44 punkt 3 och R34, *Genomgången av issue
-#85* och *Sandlådan och paketeringen av Lambda*).
+ägarens Claude-katalog (beslut R6).
 
 `agent/start.sh` körs här utanför sandlådan i en temporär hemkatalog, med en klon som bara
-har det starten läser (`agent/` och `scripts/agentprofil.py`), en worktree till ett litet
+har det starten läser (`agent/` och profilens skript), en worktree till ett litet
 repo och falska `nono` och `op` först i PATH. De falska programmen skriver sina argument i en
 logg, den falska `nono` också sin PATH, och `nono --version` svarar med versionen i
 `FALSK_NONO_VERSION`, i samma form som nono själv (`nono 0.84.0`).
 Med `AGENT_FRAN_KLONEN=1` hämtar starten inte `main`. Klonens `agent/projekt.json` är mallens,
 med exempelprojektets app, och katalogerna heter efter projektets namn.
 
-Den lägsta och den prövade versionen av nono är 0.84.0 (research R44 punkt 2 och 3): en äldre
+Den lägsta och den prövade versionen av nono är 0.84.0 (beslut R6): en äldre
 nono stoppar starten med ett fel innan sessionen startar, och en nyare ger en varning.
 """
 
@@ -103,7 +102,7 @@ def _skapa_hemmet(hem: Path) -> None:
     shutil.copytree(ROT / "agent", klonen / "agent")
     _skriv_klonens_projekt(hem, APPEN)
     (klonen / "scripts").mkdir()
-    for skriptet in ("agentprofil.py", "agentprojekt.py"):
+    for skriptet in ("agentprofil.py", "agentprojekt.py", "agentskyddat.py"):
         shutil.copy(ROT / "scripts" / skriptet, klonen / "scripts" / skriptet)
 
 
@@ -202,7 +201,7 @@ def test_en_aldre_nono_stoppar_starten_innan_sessionen_startar(
 def test_en_nyare_nono_ger_en_varning_och_startar_sessionen(
     versionen: str, starten: Starten
 ) -> None:
-    """Ägaren vet då att skydden bör prövas igen med den nya versionen (R34)."""
+    """Ägaren vet då att skydden bör prövas igen med den nya versionen (beslut R6)."""
     resultat = _starta(starten, versionen)
 
     assert resultat.returncode == 0, resultat.stderr
@@ -211,7 +210,7 @@ def test_en_nyare_nono_ger_en_varning_och_startar_sessionen(
 
 
 def test_starten_loggar_ut_alla_konton_ur_1password(starten: Starten) -> None:
-    """T296: med flera inloggade konton loggar `op signout` bara ut ett."""
+    """med flera inloggade konton loggar `op signout` bara ut ett."""
     resultat = _starta(starten)
 
     assert resultat.returncode == 0, resultat.stderr
@@ -238,7 +237,7 @@ def _med_claude_kataloger(starten: Starten) -> list[str]:
 
 
 def test_nono_far_path_utan_katalogerna_under_claude_i_hemmet(starten: Starten) -> None:
-    """T307: sandlådan nekar att köra ägarens rm-skydd i `~/.claude` (research R34)."""
+    """sandlådan nekar att köra ägarens rm-skydd i `~/.claude` (beslut R6)."""
     resultat = _starta(starten, kataloger=_med_claude_kataloger(starten))
 
     assert resultat.returncode == 0, resultat.stderr

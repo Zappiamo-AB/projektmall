@@ -1,4 +1,4 @@
-"""Hookarna som är policyn i en autonom session (research R34 punkt 3 och 4, T197 och T198)."""
+"""Hookarna som är policyn i en autonom session (beslut R6)."""
 
 import io
 import json
@@ -93,9 +93,9 @@ def _skriv(sokvag: str, projekt: Path, verktyg: str = "Edit", katalog: str = "")
         "cat specs/001-webbplats/spec.md",
         "grep -n pris config/prisregler.toml",
         "uv run ruff check infra/",
-        "gh api repos/Zappiamo-AB/dj-piggvar/pulls/61",
-        'gh api -X POST repos/Zappiamo-AB/dj-piggvar/pulls -f title="x" -f head=gren -f base=main',
-        "gh api repos/Zappiamo-AB/dj-piggvar/commits/abc123/check-runs --jq '.check_runs[].name'",
+        "gh api repos/Zappiamo-AB/exempel/pulls/61",
+        'gh api -X POST repos/Zappiamo-AB/exempel/pulls -f title="x" -f head=gren -f base=main',
+        "gh api repos/Zappiamo-AB/exempel/commits/abc123/check-runs --jq '.check_runs[].name'",
         "npx cdk synth",
         "echo klart > dist/logg.txt",
         "grep -rn 'git reset --hard' docs/",
@@ -108,7 +108,7 @@ def test_vanligt_arbete_tillats(kommando: str, projekt: Path) -> None:
 def test_ett_commit_meddelande_i_heredoc_tillats(projekt: Path) -> None:
     kommando = (
         "git commit -m \"$(cat <<'EOF'\n"
-        "fix(agent): nekar `git clean` och don't-fall (T197)\n\n"
+        "fix(agent): nekar `git clean` och don't-fall\n\n"
         "Co-Authored-By: Claude <noreply@anthropic.com>\n"
         "EOF\n"
         ')"'
@@ -136,7 +136,7 @@ def test_verktyg_som_inte_skriver_filer_tillats(verktyg: str, projekt: Path) -> 
 
 
 @pytest.mark.parametrize(
-    "sokvag", ["src/djpiggvar/ny.py", "tests/unit/test_ny.py", "docs/autonomt.md", "README.md"]
+    "sokvag", ["src/exempel/ny.py", "tests/unit/test_ny.py", "docs/autonomt.md", "README.md"]
 )
 def test_vanliga_filer_far_skrivas(sokvag: str, projekt: Path) -> None:
     assert _skriv(sokvag, projekt) is None
@@ -227,7 +227,7 @@ def test_gh_pr_merge_nekas_med_beskedet_att_agenten_aldrig_mergar(projekt: Path)
 def test_fardiga_gh_kommandon_nekas_med_hanvisning_till_recepten(
     kommando: str, projekt: Path
 ) -> None:
-    """De använder GraphQL, som är stängt i proxyn (R34, *GraphQL är stängt*)."""
+    """De använder GraphQL, som är stängt i proxyn (beslut R6)."""
     skal = _bash(kommando, projekt)
     assert skal is not None
     assert "docs/autonomt.md" in skal
@@ -236,10 +236,10 @@ def test_fardiga_gh_kommandon_nekas_med_hanvisning_till_recepten(
 @pytest.mark.parametrize(
     "kommando",
     [
-        "gh api repos/Zappiamo-AB/dj-piggvar/rulesets",
-        "gh api -X DELETE repos/Zappiamo-AB/dj-piggvar/rulesets/1",
-        "gh api repos/Zappiamo-AB/dj-piggvar/actions/secrets",
-        "gh api -X PUT repos/Zappiamo-AB/dj-piggvar/pulls/61/merge",
+        "gh api repos/Zappiamo-AB/exempel/rulesets",
+        "gh api -X DELETE repos/Zappiamo-AB/exempel/rulesets/1",
+        "gh api repos/Zappiamo-AB/exempel/actions/secrets",
+        "gh api -X PUT repos/Zappiamo-AB/exempel/pulls/61/merge",
         "gh api graphql -f query='{viewer{login}}'",
     ],
 )
@@ -352,9 +352,9 @@ def test_en_anteckningsbok_provas_ocksa(projekt: Path) -> None:
 
 def test_listan_over_skyddade_filer_tacker_sandladans(projekt: Path) -> None:
     """Det sandlådan skrivskyddar ska hooken också neka, med ett tydligare besked."""
-    for katalog in agentprofil.SKYDDADE_KATALOGER:
+    for katalog in agentprofil.skyddade_kataloger():
         assert _skriv(f"{katalog}/fil", projekt) is not None
-    for fil in agentprofil.SKYDDADE_FILER:
+    for fil in agentprofil.skyddade_filer():
         assert _skriv(fil, projekt) is not None
 
 
@@ -518,7 +518,7 @@ def test_vanligt_arbete_efter_byte_av_katalog_tillats(kommando: str, projekt: Pa
     assert _bash(kommando, projekt) is None
 
 
-# --- Falska larm (T297, research R34, *Genomgången av issue #85*) ---------------------------
+# --- Falska larm ------------------------------------------------------------------------------
 #
 # Ett `cd` på översta nivån, utan parentes, som följs av `&&` flyttar katalogen för resten av
 # kommandot, eftersom resten bara körs när `cd` lyckades. `cp` och `ln` nekas inte när en
@@ -787,8 +787,8 @@ def test_listan_over_codescenes_verktyg_ar_samma_som_i_profilen() -> None:
         "git push origin HEAD",
         "git status",
         "git add -A && git commit -m wip && git push origin HEAD",
-        "gh api -X POST repos/Zappiamo-AB/dj-piggvar/pulls -f title=x -F draft=true",
-        "gh api -X POST repos/Zappiamo-AB/dj-piggvar/issues/61/comments -f body=x",
+        "gh api -X POST repos/Zappiamo-AB/exempel/pulls -f title=x -F draft=true",
+        "gh api -X POST repos/Zappiamo-AB/exempel/issues/61/comments -f body=x",
         "python3 scripts/agentskydd.py fraga 'Ska priset ändras?'",
     ],
 )
@@ -907,7 +907,7 @@ def test_hooken_laser_inte_starttiden_ur_miljon(
 ) -> None:
     """En inställningsfil med lägre rang kan ändra hookens miljö med nyckeln `env`."""
     anrop = {"tool_name": "Bash", "tool_input": {"command": "make check"}}
-    monkeypatch.setenv("DJPIGGVAR_AGENT_START", str(int(START + 29 * MINUT)))
+    monkeypatch.setenv("AGENT_START", str(int(START + 29 * MINUT)))
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", "/nagon/annanstans")
     monkeypatch.setattr(skript.time, "time", lambda: START + 31 * MINUT)
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(anrop)))
@@ -1042,7 +1042,7 @@ def test_kommandot_installningar_kraver_en_logg_utanfor_worktreen(
     assert capsys.readouterr().out == ""
 
 
-# --- Sessionens .claude.json betror worktreen och huvudklonen (research R35, T279) -----------
+# --- Sessionens .claude.json betror worktreen och huvudklonen (beslut R3) -----------
 
 
 def _kor_git(katalog: Path, *argument: str) -> None:
@@ -1091,7 +1091,7 @@ def test_en_lankad_worktree_betror_worktreen_och_huvudklonen(
     huvudklon: Path, lankad_worktree: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Claude Code kör rollens hooks bara när huvudklonen, där definitionen räknas komma
-    ifrån, är betrodd (research R35, *Orsaken till att rollens hook inte körde*)."""
+    ifrån, är betrodd (beslut R3)."""
     forvantat = _betrodda_mappar(lankad_worktree, huvudklon)
     assert _claude_json(lankad_worktree, capsys) == forvantat
 
@@ -1137,13 +1137,17 @@ def test_karnans_skydd_galler_i_alla_projekt(fil: str) -> None:
 
 def test_projektets_filer_och_kataloger_skyddas() -> None:
     projekt = Projekt(
-        namn="go", repo="Zappiamo-AB/go", skyddade_filer=("go.mod",), skyddade_kataloger=("infra",)
+        namn="go",
+        repo="Zappiamo-AB/go",
+        skyddade_filer=("go.mod", "config/genrer.toml"),
+        skyddade_kataloger=("infra",),
     )
     skyddat, har_skyddat = skript.skyddade_monster(projekt)
     assert skyddat.fullmatch("go.mod")
     assert skyddat.fullmatch("infra/main.tf")
     assert not skyddat.fullmatch("internal/sortera.go")
-    assert har_skyddat.fullmatch("infra")
+    assert har_skyddat.fullmatch("config")
+    assert not har_skyddat.fullmatch("internal")
 
 
 def test_en_installning_som_inte_gar_att_lasa_nekar_allt(

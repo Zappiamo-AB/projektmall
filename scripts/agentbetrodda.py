@@ -1,10 +1,9 @@
-"""Innehållet i sessionens `.claude.json` för en autonom agentsession (research R35, T279).
+"""Innehållet i sessionens `.claude.json` för en autonom agentsession (beslut R3).
 
 Starten (`agent/i_sandladan.sh`) skriver filen innan Claude Code startar, så att Claude Code
 inte frågar om välkomstdialogen och om mappen är betrodd. Både worktreen och huvudklonen
 betros. Claude Code räknar subagenternas definitioner i `.claude/agents/` som komna från
-huvudklonen, och kör en rolls egna hooks bara när den mappen är betrodd (research R35,
-*Orsaken till att rollens hook inte körde*).
+huvudklonen, och kör en rolls egna hooks bara när den mappen är betrodd (beslut R3).
 
 Kommandot `betrodda` i `scripts/agentskydd.py` kör `skriver_betrodda`. Skriptet använder bara
 standardbiblioteket och körs med datorns egen `python3`.

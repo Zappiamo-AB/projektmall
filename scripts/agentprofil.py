@@ -1,4 +1,4 @@
-"""Skapar nono-profilen för en autonom session (research R34 punkt 2).
+"""Skapar nono-profilen för en autonom session (beslut R6).
 
 Profilen säger vad sandlådan får göra. Den skapas per session, eftersom skrivskydden kräver
 hela sökvägar till sessionens worktree. Körs av `agent/start.sh` **utanför sandlådan**, från
@@ -11,11 +11,12 @@ klonen av `main`, och skriver profilen som JSON på stdout:
 - Skrivrätt: sessionens worktree och sessionens egen katalog, som starten skapar ny varje
   gång. Den gemensamma katalogen ovanför är inte skrivbar. I huvudrepots `.git` bara det git
   behöver skriva: objekt, referenser, loggar och sessionens egen gitdata.
-- Skrivskyddat: `.claude/`, `.github/`, `agent/`, skripten som skyddar sessionen och allt
+- Skrivskyddat: kärnan och projektets skyddade filer (`scripts/agentskyddat.py`) och allt
   annat i `.git`, till exempel `config`, `hooks` och pekarfilerna. Inget eget repo kan
   skapas under worktreen.
-- Nätverk: bara värdarna i `VARDAR`. GitHub och Anthropic nås genom nonos proxy, som lägger på
-  inloggningen. Sessionen ser bara en skenbar token.
+- Nätverk: bara GitHub, Anthropic och projektets värdar i `agent/projekt.json`. GitHub och
+  Anthropic nås genom nonos proxy, som lägger på inloggningen. Sessionen ser bara en skenbar
+  token.
 - GitHub: bara anropen i `github_anrop`. Merge, rulesets och GraphQL är inte med.
 
 Skriptet använder bara standardbiblioteket, så att det går att köra utan `uv sync`.
@@ -30,7 +31,9 @@ import posixpath
 import sys
 from dataclasses import dataclass
 
-REPO = "/repos/Zappiamo-AB/dj-piggvar"
+import agentprojekt
+import agentskyddat
+
 SYSTEMETS_PYTHON = "/usr/bin/python3"
 MONSTERTECKEN = frozenset(".^$*+?()[]{}|")
 ARGUMENT = (
@@ -42,32 +45,10 @@ ARGUMENT = (
     "hem",
     "claude-token",
 )
-SKYDDADE_KATALOGER = (".claude", ".github", "agent")
-SKYDDADE_FILER = (
-    ".mcp.json",
-    "scripts/agenttoken.py",
-    "scripts/agentprofil.py",
-    "scripts/agentskydd.py",
-    "scripts/agentbetrodda.py",
-    "scripts/agentflaggor.py",
-    "scripts/agentkedja.py",
-    "scripts/agentsession.py",
-    "scripts/agentstopp.py",
-    "scripts/subagentskydd.py",
-    "scripts/omradesskydd.py",
-    "config/arkitektur-baslinje.json",  # spärrhaken för arkitekturgrinden (research R42)
-    "config/tackning-baslinje.json",  # spärrhaken för täckningen (research R43 punkt 4)
-    "config/kravmatris-baslinje.json",  # kända luckor i kravmatrisen (research R43 punkt 18)
-    "docs/matt/historik.json",  # måttens trend efter varje merge (research R43 punkt 14)
-)
-VARDAR = (
-    "api.anthropic.com",
-    "api.github.com",
-    "github.com",
-    "pypi.org",
-    "files.pythonhosted.org",
-    "registry.npmjs.org",
-)
+# GitHub och Anthropic nås i alla projekt. Projektets nätverksvärdar, skyddade filer och
+# kataloger står i `agent/projekt.json` (scripts/agentprojekt.py, scripts/agentskyddat.py).
+KARNANS_VARDAR = ("api.anthropic.com", "api.github.com", "github.com")
+PROJEKT = agentprojekt.las(agentprojekt.STANDARDFIL)
 CODESCENE_VARD = "api.codescene.io"
 CODESCENE_CACHE = "$HOME/Library/Caches/codehealth-mcp"  # nono byter ut $HOME
 # Bara verktygen som granskar kod. En session ska inte kunna logga in, logga ut eller ändra
@@ -201,24 +182,33 @@ def _skydda_worktreens_git(session: Session) -> list[str]:
     ]
 
 
+def skyddade_kataloger() -> tuple[str, ...]:
+    return agentskyddat.skyddade_kataloger(PROJEKT)
+
+
+def skyddade_filer() -> tuple[str, ...]:
+    return agentskyddat.skyddade_filer(PROJEKT)
+
+
 def skrivskydd(session: Session) -> list[str]:
     """Seatbelt-regler som gör skydden läsbara men inte skrivbara."""
-    kataloger = [f"{session.worktree}/{namn}" for namn in SKYDDADE_KATALOGER]
-    filer = [f"{session.worktree}/{namn}" for namn in SKYDDADE_FILER]
+    kataloger = [f"{session.worktree}/{namn}" for namn in skyddade_kataloger()]
+    filer = [f"{session.worktree}/{namn}" for namn in skyddade_filer()]
     regler = [_skrivskydda_katalog(k) for k in kataloger] + [_skrivskydda_fil(f) for f in filer]
     return regler + _skydda_worktreens_git(session) + skydda_git(session)
 
 
 def github_anrop() -> list[dict[str, str]]:
     """De anrop till GitHubs API som får appens token. Allt annat skickas utan token."""
+    repo = f"/repos/{PROJEKT.repo}"
     return [
         {"method": "GET", "path": "/**"},
-        {"method": "POST", "path": f"{REPO}/pulls"},
-        {"method": "PATCH", "path": f"{REPO}/pulls/*"},
-        {"method": "POST", "path": f"{REPO}/issues"},
-        {"method": "PATCH", "path": f"{REPO}/issues/*"},
-        {"method": "POST", "path": f"{REPO}/issues/*/comments"},
-        {"method": "POST", "path": f"{REPO}/issues/*/labels"},
+        {"method": "POST", "path": f"{repo}/pulls"},
+        {"method": "PATCH", "path": f"{repo}/pulls/*"},
+        {"method": "POST", "path": f"{repo}/issues"},
+        {"method": "PATCH", "path": f"{repo}/issues/*"},
+        {"method": "POST", "path": f"{repo}/issues/*/comments"},
+        {"method": "POST", "path": f"{repo}/issues/*/labels"},
     ]
 
 
@@ -229,7 +219,7 @@ def _lasbart(session: Session) -> list[str]:
 
 def _vardar(session: Session) -> list[str]:
     extra = [CODESCENE_VARD] if session.codescene_token else []
-    return [*VARDAR, *extra]
+    return [*KARNANS_VARDAR, *PROJEKT.vardar, *extra]
 
 
 def _natverk(session: Session) -> dict[str, object]:
@@ -249,7 +239,7 @@ def _natverk(session: Session) -> dict[str, object]:
             "github_git": {
                 "upstream": "https://github.com",
                 "credential_key": "cmd://github_git",
-                "env_var": "DJPIGGVAR_GIT_TOKEN",
+                "env_var": "AGENT_GIT_TOKEN",
                 "inject_mode": "basic_auth",
             },
             "anthropic": {
@@ -309,11 +299,11 @@ def profil(session: Session) -> dict[str, object]:
         kontrollera_sokvag(sokvag)
     resultat: dict[str, object] = {
         "meta": {
-            "name": "dj-piggvar-agent",
-            "description": "Autonom agentsession för DJ Piggvar (research R34)",
+            "name": f"{PROJEKT.namn}-agent",
+            "description": f"Autonom agentsession för {PROJEKT.repo}",
         },
-        "extends": "python-dev",
-        "groups": {"include": ["node_runtime"]},
+        "extends": PROJEKT.nono_bas,
+        "groups": {"include": list(PROJEKT.nono_grupper)},
         "workdir": {"access": "readwrite"},
         "filesystem": {
             "allow": [session.gitdir, session.hem],
@@ -326,7 +316,7 @@ def profil(session: Session) -> dict[str, object]:
         "environment": _miljo(session),
     }
     if session.codescene_token:
-        # CodeScene-MCP:n läser sin token ur miljön, så den syns i sandlådan (R34).
+        # CodeScene-MCP:n läser sin token ur miljön, så den syns i sandlådan (beslut R6).
         resultat["env_credentials"] = {
             kontrollera_plats(session.codescene_token): "CS_ACCESS_TOKEN"
         }

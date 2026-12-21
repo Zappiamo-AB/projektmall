@@ -1,5 +1,5 @@
 """Var ett enkelt kommando står i ett sammansatt kommando, för hooken i en autonom session
-(`scripts/agentskydd.py`, research R34, T297).
+(`scripts/agentskydd.py`).
 
 Ett `cd` på översta nivån som följs av `&&` flyttar katalogen för resten av kedjan, eftersom
 resten bara körs när `cd` lyckades. Efter `||` och `|` kan `cd` hoppas över eller köras i ett

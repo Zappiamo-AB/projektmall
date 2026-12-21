@@ -1,6 +1,7 @@
-# Kräver ägarens godkännande på PR:er som agenten har skapat eller pushat till (research R34
-# punkt 1). GitHub-appen dj-piggvar-agent har skrivrätt för att kunna pusha grenar, och med den
-# går det också att merga. Statusen "Ägarens godkännande" är därför ett krav i rulesetet main.
+# Kräver ägarens godkännande på PR:er som agenten har skapat eller pushat till (beslut R6).
+# Projektets GitHub-app har skrivrätt för att kunna pusha grenar, och med den går det också att
+# merga. Statusen "Ägarens godkännande" är därför ett krav i rulesetet main i ett projekt som
+# kör autonoma sessioner (docs/autonomt.md, *Sätta upp sandlådan*).
 #
 # Den är grön direkt för en PR som en ägare har skapat och som bara ägare har pushat till.
 # Annars är den röd tills en ägare har godkänt den senaste commiten. Körs när PR:en uppdateras
@@ -40,4 +41,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-        run: python3 scripts/agarens_godkannande.py "$PR"
+        # Skriptet finns på main först när PR:en som lägger till det är mergad. Fram till dess
+        # sätts ingen status, så lägg kravet i rulesetet först efter den mergen.
+        run: |
+          if [ ! -f scripts/agarens_godkannande.py ]; then
+            echo "::notice::scripts/agarens_godkannande.py finns inte på main än. Ingen status sätts."
+            exit 0
+          fi
+          python3 scripts/agarens_godkannande.py "$PR"

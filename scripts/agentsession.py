@@ -1,9 +1,9 @@
-"""Det som hookarna i en autonom agentsession delar (research R34, T197 och T198): platsen
+"""Det som hookarna i en autonom agentsession delar (beslut R6): platsen
 som starten bestämmer, tidsgränsen, anropet från Claude Code och revisionsspåret.
 
 **Revisionsspåret** är en loggfil utanför worktreen med en rad JSON per beslut: tid, session,
 verktyg, tillåtet eller nekat, regel, anropet i korthet och frågan till ägaren, och subagentens
-id och typ när anropet kommer från en subagent (`subagent` och `subagenttyp`, T298). Hookarna körs i
+id och typ när anropet kommer från en subagent (`subagent` och `subagenttyp`). Hookarna körs i
 sandlådan, så sessionen kan själv skriva i filen. Loggen är underlag för att justera reglerna,
 inte ett bevis.
 
@@ -26,7 +26,7 @@ GRANS_MINUTER = 30
 NEKA = 2
 ANROP_LANGD = 500
 ANROPSFALT = ("command", "file_path", "notebook_path")
-# Fälten som Claude Code sätter i hookens indata när anropet kommer från en subagent (T298),
+# Fälten som Claude Code sätter i hookens indata när anropet kommer från en subagent,
 # och nycklarna de får i revisionsspåret.
 SUBAGENTENS_FALT = (("agent_id", "subagent"), ("agent_type", "subagenttyp"))
 OLASLIG_SESSION = "sessionens worktree eller starttid går inte att läsa"
@@ -75,7 +75,7 @@ def i_korthet(anrop: Mapping[str, Any]) -> str:
 
 
 def subagenten(anrop: Mapping[str, Any]) -> dict[str, str]:
-    """Subagentens id och typ, de av dem som finns i anropet (T298). Tomt för huvudsessionen."""
+    """Subagentens id och typ, de av dem som finns i anropet. Tomt för huvudsessionen."""
     return {nyckel: str(anrop[falt]) for falt, nyckel in SUBAGENTENS_FALT if falt in anrop}
 
 

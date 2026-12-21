@@ -1,0 +1,81 @@
+"""Det som en autonom session inte får skriva: kärnan och projektets egna tillägg.
+
+Kärnan är skyddad i alla projekt: specarna, constitution, `.claude/`, `.github/`, `agent/`,
+skripten som skyddar sessionen och `Makefile`. Projektets egna skyddade filer och kataloger
+står i `agent/projekt.json` (scripts/agentprojekt.py). Hooken (scripts/agentskydd.py) nekar
+skrivningar i allt detta, och profilen (scripts/agentprofil.py) skrivskyddar det i sandlådan.
+
+Går inställningen inte att läsa är `PROJEKTFEL` skälet, och hooken nekar då alla anrop.
+"""
+
+# Starten kör skripten med datorns egen `python3`. På macOS är det Python 3.9.
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import agentprojekt
+from agentprojekt import Projekt
+
+KARNANS_KATALOGER = (".claude", ".github", "agent")
+KARNANS_FILER = (
+    ".mcp.json",
+    ".specify/memory/constitution.md",
+    "scripts/agentskydd.py",
+    "scripts/agentskyddat.py",
+    "scripts/agentbetrodda.py",
+    "scripts/agentflaggor.py",
+    "scripts/agentkedja.py",
+    "scripts/agentprojekt.py",
+    "scripts/agentsession.py",
+    "scripts/agentstopp.py",
+    "scripts/agenttoken.py",
+    "scripts/agentprofil.py",
+    "scripts/subagentskydd.py",
+    "scripts/omradesskydd.py",
+    # `make check` är projektets gemensamma gränssnitt för alla kontroller.
+    "Makefile",
+)
+
+
+def skyddade_filer(projekt: Projekt) -> tuple[str, ...]:
+    return (*KARNANS_FILER, *projekt.skyddade_filer)
+
+
+def skyddade_kataloger(projekt: Projekt) -> tuple[str, ...]:
+    return (*KARNANS_KATALOGER, *projekt.skyddade_kataloger)
+
+
+def skyddade_monster(projekt: Projekt) -> tuple[re.Pattern[str], re.Pattern[str]]:
+    """Mönstren för det skyddade och för katalogerna som har en skyddad fil under sig.
+
+    Det första matchar en skyddad fil eller katalog, räknad från worktreen. Det andra matchar
+    en katalog som `find -delete` inte får börja i, till exempel `config` när
+    `config/regler.toml` är skyddad. Jämförs med små bokstäver, eftersom filsystemet på macOS
+    inte skiljer på stora och små.
+    """
+    filer = skyddade_filer(projekt)
+    skyddat = re.compile(
+        "|".join(
+            [
+                r"specs/[^/]+/spec\.md",
+                *(re.escape(fil.casefold()) for fil in filer),
+                *(re.escape(k.casefold()) + "(/.*)?" for k in skyddade_kataloger(projekt)),
+            ]
+        )
+    )
+    foraldrar = {str(katalog).casefold() for fil in filer for katalog in Path(fil).parents}
+    over = sorted(foraldrar - {"."})
+    har_skyddat = re.compile("|".join([r"specs(/[^/]+)?", *map(re.escape, over)]))
+    return skyddat, har_skyddat
+
+
+def las_projektet() -> tuple[Projekt, str]:
+    """Projektets inställning, och skälet att neka allt om den inte går att läsa."""
+    try:
+        return agentprojekt.las(agentprojekt.STANDARDFIL), ""
+    except agentprojekt.Projektfel as fel:
+        return Projekt(namn="okant", repo="okant/okant"), f"agent/projekt.json: {fel}"
+
+
+PROJEKT, PROJEKTFEL = las_projektet()

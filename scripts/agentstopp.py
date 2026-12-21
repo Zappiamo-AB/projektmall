@@ -1,4 +1,4 @@
-"""Stop-hooken i en autonom agentsession (research R34 punkt 4 och *Så slutar en session*, T198).
+"""Stop-hooken i en autonom agentsession (beslut R6, docs/autonomt.md).
 
 Claude Code kör skriptet när sessionen vill sluta. Det svarar 0 när sessionen får sluta och 2
 när den ska fortsätta, med skälet på standard fel. Sessionen får sluta på ett av tre sätt:

@@ -1,4 +1,4 @@
-"""Skriptet som skapar nono-profilen för en autonom session (research R34 punkt 2, T196)."""
+"""Skriptet som skapar nono-profilen för en autonom session (beslut R6)."""
 
 import dataclasses
 import fnmatch
@@ -97,7 +97,7 @@ def test_kravmatrisens_baslinje_ar_skrivskyddad() -> None:
 @pytest.mark.parametrize("fil", ["config/tackning-baslinje.json", "docs/matt/historik.json"])
 def test_tackningens_baslinje_och_mattens_historik_ar_skrivskyddade(fil: str) -> None:
     """En autonom session får inte sänka täckningens ribba eller skriva om trenden
-    (FR-014, FR-018, research R43 punkt 4 och 14)."""
+    ."""
     assert f'(deny file-write* (literal "{WORKTREE}/{fil}"))' in _regler()
 
 
@@ -390,7 +390,7 @@ def _poster_som_slapper_in(namn: str, profil: dict[str, object]) -> list[str]:
 
 @pytest.mark.parametrize("namn", TJANSTEKONTOTS_VARIABLER)
 def test_tjanstekontots_token_nar_inte_sandladan(namn: str) -> None:
-    """Starten ger token till nono och proxyn (research R34, T211). Sandlådan ärver den inte."""
+    """Starten ger token till nono och proxyn (beslut R6). Sandlådan ärver den inte."""
     profil = _profil()
     assert _poster_som_slapper_in(namn, profil) == []
     assert namn not in json.dumps(profil)
@@ -400,7 +400,7 @@ def test_tjanstekontots_token_nar_inte_sandladan(namn: str) -> None:
     ("monster", "namn"),
     [
         ("OP_*", "OP_SERVICE_ACCOUNT_TOKEN"),
-        ("DJPIGGVAR_*", "AGENT_TJANSTEKONTO_TOKEN"),
+        ("AGENT_*", "AGENT_TJANSTEKONTO_TOKEN"),
         ("*_TOKEN", "OP_SERVICE_ACCOUNT_TOKEN"),
         ("*", "AGENT_TJANSTEKONTO_TOKEN"),
     ],

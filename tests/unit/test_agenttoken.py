@@ -1,4 +1,4 @@
-"""Skriptet som hämtar en kortlivad token för GitHub-appen (research R34 punkt 2, T196)."""
+"""Skriptet som hämtar en kortlivad token för GitHub-appen (beslut R6)."""
 
 import base64
 import json
@@ -144,7 +144,7 @@ def test_op_far_inte_connect_eller_sparade_sessioner_fran_miljon() -> None:
 
 
 def test_op_far_tjanstekontots_token_som_starten_har_satt() -> None:
-    """Tjänstekontot når bara agentens valv (research R34, T211). `agent/start.sh` tar bort
+    """Tjänstekontot når bara agentens valv (beslut R6). `agent/start.sh` tar bort
     variabeln ur ägarens miljö och sätter den själv för proxyn."""
     miljo = {"PATH": "/usr/bin", "OP_SERVICE_ACCOUNT_TOKEN": "ops_tjanstekonto"}
     assert skript.op_miljo(miljo) == miljo
@@ -194,7 +194,7 @@ def _felet_nar_lasningen_misslyckas(miljo: dict[str, str]) -> str:
 
 def test_felet_namner_tjanstekontots_variabel_nar_den_finns_i_miljon(op_som_nekar: str) -> None:
     """Körs skriptet för hand i en terminal med en gammal token i miljön försöker `op` logga in
-    med den (research R34, T211). Felet ska då peka på variabeln, inte bara på 1Password-appen."""
+    med den (beslut R6). Felet ska då peka på variabeln, inte bara på 1Password-appen."""
     text = _felet_nar_lasningen_misslyckas(
         {"PATH": op_som_nekar, TJANSTEKONTO_VARIABEL: "ops_gammal_token"}
     )

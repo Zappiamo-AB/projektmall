@@ -1,4 +1,4 @@
-"""Revisionsspåret och frågan till ägaren i en autonom session (research R34, T198).
+"""Revisionsspåret och frågan till ägaren i en autonom session (beslut R6).
 
 Raderna skrivs av hooken före varje verktygsanrop (`scripts/agentskydd.py`) med
 `scripts/agentsession.py`.
@@ -93,8 +93,8 @@ def test_hooken_skriver_en_rad_for_ett_tillatet_anrop(
 def test_raden_har_subagentens_id_och_typ_nar_anropet_kommer_fran_en_subagent(
     kommando: str, projekt: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """T298: Claude Code sätter `agent_id` och `agent_type` i hookens indata för en subagent
-    (research R35), så att raden inte ser ut att komma från huvudsessionen."""
+    """Claude Code sätter `agent_id` och `agent_type` i hookens indata för en subagent
+    (beslut R3), så att raden inte ser ut att komma från huvudsessionen."""
     anrop = _bash(kommando) | {
         "session_id": "abc-123",
         "agent_id": "agent-7f3c",
@@ -138,11 +138,12 @@ def test_hooken_skriver_skalet_for_ett_nekat_anrop(
 
 
 def test_raden_har_filen_for_ett_filverktyg(projekt: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    anrop = {"tool_name": "Edit", "tool_input": {"file_path": "infra/app.py", "new_string": "x"}}
+    indata = {"file_path": ".github/workflows/ci.yml", "new_string": "x"}
+    anrop = {"tool_name": "Edit", "tool_input": indata}
     assert _kor(anrop, projekt, monkeypatch) == 2
     (rad,) = _rader(projekt)
     assert rad["verktyg"] == "Edit"
-    assert rad["anrop"] == "infra/app.py"
+    assert rad["anrop"] == ".github/workflows/ci.yml"
 
 
 def test_ett_langt_kommando_kortas_i_raden(projekt: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -214,7 +215,7 @@ def test_fragan_efter_cd_till_worktreen_skrivs_aven_nar_bash_star_i_en_annan_kat
     byte: str, projekt: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Bash har behållit katalogen `src` från ett tidigare anrop, och kedjan går tillbaka
-    till worktreen före frågan (T300, provet i sandlådan i PR #148)."""
+    till worktreen före frågan."""
     (projekt / "src").mkdir()
     cd = byte.format(worktree=projekt)
     anrop = _bash(f"{cd} && python3 scripts/agentskydd.py fraga 'Ska priset ändras?'")

@@ -1,4 +1,4 @@
-"""Stop-hooken i en autonom session (research R34, *Så slutar en session*, T198)."""
+"""Stop-hooken i en autonom session (beslut R6, docs/autonomt.md)."""
 
 import io
 import json

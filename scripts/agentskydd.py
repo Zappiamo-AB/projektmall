@@ -1,4 +1,4 @@
-"""Policyn för en autonom agentsession: en `PreToolUse`-hook (research R34 punkt 3, T197).
+"""Policyn för en autonom agentsession: en `PreToolUse`-hook (beslut R6).
 
 Claude Code skickar varje verktygsanrop som JSON på standard in. Skriptet svarar 0 för att
 tillåta och 2 för att neka, med skälet på standard fel, så att agenten får ett tydligt besked.
@@ -9,9 +9,10 @@ Reglerna:
   rulesets, hemligheter och merge, samt `orca`, `op`, `aws`, `cdk deploy`, `claude` och `nono`.
   `uv add` och `npm install <paket>` nekas, eftersom ett nytt beroende är ägarens beslut.
   Av `gh` tillåts bara `gh api`, eftersom de färdiga kommandona använder GraphQL, som är stängt.
-- **Skyddade filer** får inte skrivas: specen, konstitutionen, prisreglerna, ordlistan,
-  `infra/`, `.github/`, `.claude/`, skydden själva och verktygens konfiguration. Beskedet är
-  att stanna och fråga ägaren. En relativ sökväg prövas från varje katalog som
+- **Skyddade filer** får inte skrivas: kärnan (specarna, constitution, `.github/`, `.claude/`,
+  `agent/`, skydden själva och `Makefile`) och projektets skyddade filer och kataloger i
+  `agent/projekt.json` (`scripts/agentskyddat.py`). Beskedet är att stanna och fråga ägaren.
+  Går inställningen inte att läsa nekas alla anrop. En relativ sökväg prövas från varje katalog som
   kommandot kan stå i efter `cd` och `git -C`. `find` med `-delete` eller `-exec` får bara
   börja där inget skyddat finns, och kommandot efter `-exec` prövas som ett eget kommando.
 - **MCP**: bara CodeScenes granskningsverktyg.
@@ -30,13 +31,13 @@ hooken ett skyddsräcke, och sandlådan och GitHub är gränserna. Skyddet nekar
 avgöra: ett anrop eller ett kommando som inte går att tolka, eller en starttid som saknas.
 
 Starten (`agent/i_sandladan.sh`) kopplar in hooken från klonen av `main`, tillsammans med
-Stop-hooken `scripts/agentstopp.py` (T198), med
+Stop-hooken `scripts/agentstopp.py`, med
 `claude --setting-sources project --settings "$(agentskydd.py installningar <worktree> <logg>)"`.
 Skriptet körs alltså aldrig från worktreen, och sessionens egna användarinställningar läses
 inte. Det använder bara standardbiblioteket och körs med datorns egen `python3`.
 
 Starten skriver också sessionens `.claude.json` med `agentskydd.py betrodda <worktree>`
-(`scripts/agentbetrodda.py`, T279).
+(`scripts/agentbetrodda.py`).
 """
 
 # Datorns egen `python3` på macOS är 3.9.
@@ -65,6 +66,7 @@ from agentkedja import (
     kataloger,
     med_platserna,
 )
+from agentskyddat import PROJEKT, PROJEKTFEL, skyddade_monster
 from agentsession import (
     GRANS_MINUTER,
     NEKA,
@@ -100,51 +102,8 @@ CODESCENE_VERKTYG = (
 LASVERKTYG = frozenset({"Read", "Grep", "Glob"})
 SOKVAGSFALT = ("file_path", "notebook_path")
 
-SKYDDADE_KATALOGER = (".claude", ".github", "agent", "infra")
-SKYDDADE_FILER = (
-    ".mcp.json",
-    ".specify/memory/constitution.md",
-    "config/prisregler.toml",
-    "config/arkitektur-baslinje.json",  # spärrhaken för arkitekturgrinden (research R42)
-    "config/tackning-baslinje.json",  # spärrhaken för täckningen (research R43 punkt 4)
-    "config/kravmatris-baslinje.json",  # kända luckor i kravmatrisen (research R43 punkt 18)
-    "docs/matt/historik.json",  # måttens trend efter varje merge (research R43 punkt 14)
-    "docs/doman/ordlista.md",
-    "scripts/agentskydd.py",
-    "scripts/agentbetrodda.py",
-    "scripts/agentflaggor.py",
-    "scripts/agentkedja.py",
-    "scripts/agentsession.py",
-    "scripts/agentstopp.py",
-    "scripts/agenttoken.py",
-    "scripts/agentprofil.py",
-    "scripts/subagentskydd.py",
-    "scripts/omradesskydd.py",
-    # Verktygens konfiguration: ruff, mypy, import-linter, täckning, Biome, tsc och `make check`.
-    "pyproject.toml",
-    "biome.json",
-    "frontend/tsconfig.json",
-    "Makefile",
-    # Beroendena. Ett nytt beroende är ägarens beslut.
-    "package.json",
-)
-# Jämförs med små bokstäver, eftersom filsystemet på macOS inte skiljer på stora och små.
-SKYDDAT = re.compile(
-    "|".join(
-        [
-            r"specs/[^/]+/spec\.md",
-            *(re.escape(fil.casefold()) for fil in SKYDDADE_FILER),
-            *(re.escape(katalog) + "(/.*)?" for katalog in SKYDDADE_KATALOGER),
-        ]
-    )
-)
-
-# Kataloger som har en skyddad fil under sig, till exempel `config`. `find -delete` får inte
-# börja i en sådan, och inte heller i worktreen själv.
-OVER_SKYDDADE_FILER = sorted(
-    {str(katalog).casefold() for fil in SKYDDADE_FILER for katalog in Path(fil).parents} - {"."}
-)
-HAR_SKYDDAT = re.compile("|".join([r"specs(/[^/]+)?", *map(re.escape, OVER_SKYDDADE_FILER)]))
+# Det skyddade: kärnan och projektets egna filer och kataloger (scripts/agentskyddat.py).
+SKYDDAT, HAR_SKYDDAT = skyddade_monster(PROJEKT)
 
 # Grupp 3 är resten av raden efter `<<EOF`, till exempel en omdirigering. Den behålls.
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1([^\n]*)\n(?:.*?\n)?\s*\2\b", re.DOTALL)
@@ -546,7 +505,7 @@ def regel_skriver_filer(enkelt: list[str], session: Session) -> str | None:
 
 
 def regel_kopierar(enkelt: list[str], session: Session) -> str | None:
-    """`cp` och `ln` nekas bara när de skriver till en skyddad fil (T297). När målet inte går
+    """`cp` och `ln` nekas bara när de skriver till en skyddad fil. När målet inte går
     att peka ut prövas alla argument, som för `mv`."""
     malen = kopians_mal(enkelt[1:])
     if malen is None:
@@ -770,6 +729,8 @@ def skal_att_neka_verktyg(verktyg: str, indata: Mapping[str, Any], session: Sess
 
 def skal_att_neka_anrop(anrop: Mapping[str, Any], session: Session) -> str | None:
     """Skälet att neka verktygsanropet, eller None om det får köras."""
+    if PROJEKTFEL:
+        return f"projektets inställning går inte att läsa ({PROJEKTFEL})"
     verktyg = str(anrop.get("tool_name", ""))
     indata = anrop.get("tool_input")
     if not verktyg or not isinstance(indata, dict):
