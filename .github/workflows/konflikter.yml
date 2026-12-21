@@ -41,4 +41,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-        run: python3 scripts/konflikter.py "$PR"
+        # Skriptet finns på main först när PR:en som lägger till det är mergad. Fram till dess
+        # finns inget att kontrollera med, och jobbet säger det i stället för att fallera.
+        run: |
+          if [ ! -f scripts/konflikter.py ]; then
+            echo "::notice::scripts/konflikter.py finns inte på main än. Konflikterna kontrolleras efter merge."
+            exit 0
+          fi
+          python3 scripts/konflikter.py "$PR"
