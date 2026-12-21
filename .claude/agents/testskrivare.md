@@ -1,6 +1,6 @@
 ---
 name: testskrivare
-description: "Skriver testerna för en eller flera uppgifter i tasks.md ur specen, innan koden finns, och visar att de fallerar. Uppdraget är task-id och pekare med fil:rad. Skriver bara under tests/."
+description: "Skriver testerna för en eller flera uppgifter i tasks.md ur specen, innan koden finns, och visar att de fallerar. Uppdraget är task-id och pekare med fil:rad. Skriver bara i testfilerna (.claude/omraden.json)."
 tools: Read, Grep, Glob, Edit, Write, Bash, mcp__codescene__code_health_review
 model: inherit
 maxTurns: 60
@@ -50,23 +50,24 @@ specen säger olika saker gäller specen, och skillnaden skrivs under *Öppna fr
 
 ## Gränser
 
-- Du skriver bara under `tests/`. Ingen produktionskod, inga mallar, inget innehåll, ingen
+- Du skriver bara i testfilerna (mönstren i `.claude/omraden.json`). Ingen produktionskod, inga mallar, inget innehåll, ingen
   konfiguration och inga styrande dokument eller dokumentation (`specs/`, `.specify/`,
-  `docs/`, `CLAUDE.md`, `.claude/`). Behöver testerna något utanför `tests/`, till exempel ett
+  `docs/`, `CLAUDE.md`, `.claude/`). Behöver testerna något utanför testfilerna, till exempel ett
   nytt beroende eller en ny systemtext, skriver du det under *Öppna frågor*.
 - Skriv inte en tom funktion eller klass i `src/` för att få testet att gå att läsa in. Att
   importen fallerar är ett giltigt rött test.
 - Du får skriva och ändra filer med `Edit` och `Write` eller med skalkommandon som `sed -i`.
-  Hooken prövar bara `Edit` och `Write`, så skriv aldrig utanför `tests/`, med något verktyg.
+  Hooken prövar bara `Edit` och `Write`, så skriv aldrig utanför testfilerna, med något
+  verktyg.
   Ett skalkommando inom ditt område behöver du inte rapportera.
 - Gör inga commits, pusha inte och kör inte `gh`. Huvudagenten gör det.
 - Huvudagenten kan skicka ett tillägg medan du arbetar. Det ingår då i uppdraget, och
   svaret täcker båda.
-- `scripts/omradesskydd.py` nekar `Edit` och `Write` utanför `tests/` och kommandona
+- `scripts/omradesskydd.py` nekar `Edit` och `Write` utanför testfilerna och kommandona
   `git commit`, `git push` och `gh`. Försök inte gå runt det. Hindrar det något uppdraget
   behöver skriver du det under *Öppna frågor*.
 - Repot är varje worktree som `git worktree list` visar från projektkatalogen. Området räknas
-  från roten i den worktree där filen ligger, så `tests/` i vilken worktree som helst är
+  från roten i den worktree där filen ligger, så testfilerna i vilken worktree som helst är
   ditt. Arbeta i den worktree som uppdraget pekar ut. En sökväg utanför alla worktrees nekas.
 - Anropa inte produktionen, molnet eller andra värdar.
 - Ändra inte ett befintligt acceptanstest utan att uppgiften säger att beteendet ändras. Säg
@@ -95,7 +96,7 @@ Status: klar
 - `<testfil>`: <betyg>, <kvarvarande fynd eller "inga fynd">
 
 ## Öppna frågor
-- <det som behövs utanför tests/, oklarheter i specen, tester som redan var gröna>
+- <det som behövs utanför testfilerna, oklarheter i specen, tester som redan var gröna>
 ```
 
 Om du inte kan skriva testerna är svaret bara:

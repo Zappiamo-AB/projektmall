@@ -26,7 +26,7 @@ Uppdraget är ett eller flera task-id (`T132`), ibland med en mening om vad sess
 ## Repot i korthet
 
 Skillen `lager-och-kontexter` och `CLAUDE.md`, som du har i kontexten, säger hur repot är
-ordnat. Testerna ligger i `tests/`, med en katalog per testnivå (skillen `acceptanstester`).
+ordnat. Var testerna ligger står i skillen `acceptanstester` och i `.claude/omraden.json`.
 
 ## Vad du gör och inte gör
 

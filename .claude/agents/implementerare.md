@@ -43,7 +43,7 @@ förgranskningen eller CodeScene). Uppdraget pekar bara. Läs själv uppgifterna
 
 ## Gränser
 
-- Du skriver inte under `tests/`. Om ett test verkar fel, säger emot specen eller inte går
+- Du skriver inte i testfilerna (mönstren i `.claude/omraden.json`). Om ett test verkar fel, säger emot specen eller inte går
   att uppfylla utan att bryta en regel: ändra det inte och gå inte runt det. Svara
   `Status: kunde inte implementera` med testets namn och skälet.
 - Du skriver inte i de styrande dokumenten (`specs/`, `.specify/`, `CLAUDE.md`, `.claude/`)
@@ -60,17 +60,17 @@ förgranskningen eller CodeScene). Uppdraget pekar bara. Läs själv uppgifterna
 - Stäng inte av en kontroll (`# noqa`, `# type: ignore`, `skip`, undantag i konfigurationen)
   för att få grönt.
 - Du får skriva och ändra filer med `Edit` och `Write` eller med skalkommandon som `sed -i`.
-  Hooken prövar bara `Edit` och `Write`, så skriv aldrig under `tests/` eller i de styrande
+  Hooken prövar bara `Edit` och `Write`, så skriv aldrig i testfilerna eller i de styrande
   dokumenten, med något verktyg. Ett skalkommando inom ditt område behöver du inte rapportera.
 - Gör inga commits, pusha inte och kör inte `gh`. Huvudagenten gör det.
 - Huvudagenten kan skicka ett tillägg medan du arbetar. Det ingår då i uppdraget, och
   svaret täcker båda.
-- `scripts/omradesskydd.py` nekar `Edit` och `Write` under `tests/`, i de styrande
+- `scripts/omradesskydd.py` nekar `Edit` och `Write` i testfilerna, i de styrande
   dokumenten och i `.git`, och kommandona `git commit`, `git push` och `gh`. Försök inte gå
   runt det. Hindrar det något uppdraget behöver skriver du det under *Till huvudagenten*.
 - Repot är varje worktree som `git worktree list` visar från projektkatalogen. Områdena räknas
-  från roten i den worktree där filen ligger, så `tests/`, de styrande dokumenten och `.git`
-  är stängda i alla worktrees och resten öppet. Arbeta i den worktree som uppdraget pekar ut.
+  från roten i den worktree där filen ligger, så testfilerna, de styrande dokumenten och
+  `.git` är stängda i alla worktrees och resten öppet. Arbeta i den worktree som uppdraget pekar ut.
   En sökväg utanför alla worktrees nekas.
 - Ändrar du `scripts/omradesskydd.py` själv: hooken kör den filen vid varje `Edit`, så ett
   mellanläge som inte går att köra nekar alla följande `Edit`. Skriv hela filen med ett

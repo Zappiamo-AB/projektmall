@@ -12,16 +12,20 @@ tillåta och 2 för att neka, med skälet på standard fel.
   worktrees nekas. Går `git` inte att köra, eller är projektkatalogen inte en av worktreerna,
   är bara projektkatalogen repot. Rötterna ger `repots_rotter` i `scripts/subagentskydd.py`,
   som förgranskarens och utforskarens hook räknar repot med.
-- `testskrivare` får bara skriva (`Edit`, `Write`) under `tests/`.
-- `implementerare` får skriva i repot, men inte under `tests/`, inte i de styrande
+- Testfilerna är de som matchar mönstren under nyckeln `tester` i `.claude/omraden.json` i
+  roten av filens worktree, till exempel `["**/*_test.go"]` i Go. Utan inställningen är de
+  allt under `tests/`. Går inställningen inte att läsa nekas båda rollerna.
+- `testskrivare` får bara skriva (`Edit`, `Write`) i testfilerna, och aldrig i de styrande
+  dokumenten eller i `.git`.
+- `implementerare` får skriva i repot, men inte i testfilerna, inte i de styrande
   dokumenten (`specs/`, `.specify/`, `.claude/` och `CLAUDE.md`) och inte i `.git`.
   I huvudklonen är `.git` en katalog, och i en länkad worktree är det en fil som pekar på
   huvudklonen. Båda är stängda. Bara ledet `.git` är stängt, så `.gitignore` och `.github/`
   är öppna.
 - De två får köra CodeScenes `code_health_review`, eftersom de skriver filer.
   `efterarbetare` får det inte.
-- Första ledet i sökvägen jämförs utan hänsyn till stora och små bokstäver för båda, så
-  `Tests/` är testskrivarens område och `Tests/` och `.GIT/` är stängda för implementeraren.
+- Sökvägen jämförs utan hänsyn till stora och små bokstäver för båda, så `Tests/` matchar
+  `tests/**`, `Regler_TEST.go` matchar `**/*_test.go` och `.GIT/` är stängt.
   `~`, `..` och symboliska länkar löses upp innan ledet räknas.
 - Ingen av dem får köra `git commit`, `git push` eller `gh` i `Bash`, inte heller som en del
   av en kedja med `;`, `&&`, `||` eller `|`, eller på en egen rad. En radbrytning utanför
@@ -65,6 +69,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import sys
 from pathlib import Path
@@ -84,14 +89,20 @@ KODHALSOGRANSKNING = "mcp__codescene__code_health_review"
 # De två som skriver filer granskar dem själva. Efterarbetaren skriver inga filer.
 ROLLER_SOM_GRANSKAR_KODHALSA = frozenset({TESTSKRIVARE, IMPLEMENTERARE})
 
-# Första ledet i sökvägen, räknat från roten i filens worktree. Det jämförs med små bokstäver,
-# eftersom `Tests` och `tests` är samma katalog på ett filsystem som inte skiljer på stora och
-# små bokstäver, till exempel macOS.
-TESTKATALOG = "tests"
+# Sökvägen räknas från roten i filens worktree och jämförs med små bokstäver, eftersom `Tests`
+# och `tests` är samma katalog på ett filsystem som inte skiljer på stora och små bokstäver,
+# till exempel macOS.
 STYRANDE_DOKUMENT = frozenset({"specs", ".specify", ".claude", "claude.md"})
 # Gits egna filer: en katalog i huvudklonen, en fil i en länkad worktree.
 GIT_LEDET = ".git"
-STANGT_FOR_IMPLEMENTERAREN = STYRANDE_DOKUMENT | {TESTKATALOG, GIT_LEDET}
+# Första led som ingen av de två skrivande rollerna får skriva under.
+STANGT_FOR_BADA = STYRANDE_DOKUMENT | {GIT_LEDET}
+
+# Inställningen med testfilernas mönster, i roten av filens worktree. Utan den är testfilerna
+# allt under `tests/`. `*` och `?` matchar inom ett led, `**` över flera led.
+OMRADEN_FIL = (".claude", "omraden.json")
+STANDARD_TESTMONSTER = ("tests/**",)
+JOKERTECKEN = {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]"}
 
 # Det testskrivaren och implementeraren inte får börja ett kommando med.
 FORBJUDNA_KOMMANDON = (("git", "commit"), ("git", "push"), ("gh",))
@@ -113,8 +124,8 @@ def innersta_rot(upplost: Path, rotter: list[Path]) -> Path | None:
     return max(innehaller, key=lambda rot: len(rot.parts))
 
 
-def led_i_repot(sokvag: str, projekt: Path) -> tuple[str, ...] | None:
-    """Sökvägens led från roten i den worktree där den ligger, eller None utanför repot.
+def plats_i_repot(sokvag: str, projekt: Path) -> tuple[Path, tuple[str, ...]] | None:
+    """Roten i den worktree där sökvägen ligger och ledet därifrån, eller None utanför repot.
 
     `~`, `..` och symboliska länkar löses upp först, så att `tests/../src/kod.py` ger
     `("src", "kod.py")`. En relativ sökväg räknas från projektkatalogen. Ligger en worktree
@@ -127,16 +138,49 @@ def led_i_repot(sokvag: str, projekt: Path) -> tuple[str, ...] | None:
     rot = innersta_rot(upplost, repots_rotter(projekt))
     if rot is None:
         return None
-    return upplost.relative_to(rot).parts
+    return rot, upplost.relative_to(rot).parts
 
 
-def skal_att_neka_omradet(roll: str, forsta_ledet: str) -> str | None:
-    """Skälet att neka rollen att skriva under första ledet, eller None om det är dess område."""
-    ledet = forsta_ledet.lower()
-    if roll == TESTSKRIVARE and ledet != TESTKATALOG:
-        return "testskrivaren skriver bara under tests/"
-    if roll == IMPLEMENTERARE and ledet in STANGT_FOR_IMPLEMENTERAREN:
-        return "implementeraren skriver inte under tests/, i de styrande dokumenten eller i .git"
+def monster_som_regex(monster: str) -> re.Pattern[str]:
+    """Ett mönster som `**/*_test.go` som ett reguljärt uttryck för hela sökvägen."""
+    delar = re.split(r"(\*\*/|\*\*|\*|\?)", monster.lower())
+    return re.compile("".join(JOKERTECKEN.get(del_, re.escape(del_)) for del_ in delar))
+
+
+def giltiga_testmonster(installning: object) -> tuple[str, ...] | None:
+    """Mönstren under nyckeln `tester`, eller None om de inte är en lista med text."""
+    monster = installning.get("tester") if isinstance(installning, dict) else None
+    if not isinstance(monster, list) or not monster:
+        return None
+    if not all(isinstance(ett, str) for ett in monster):
+        return None
+    return tuple(monster)
+
+
+def las_testmonster(rot: Path) -> tuple[str, ...] | None:
+    """Testfilernas mönster för worktreen, eller None om inställningen inte går att läsa."""
+    fil = rot.joinpath(*OMRADEN_FIL)
+    if not fil.exists():
+        return STANDARD_TESTMONSTER
+    try:
+        installning = json.loads(fil.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return giltiga_testmonster(installning)
+
+
+def ar_testfil(led: tuple[str, ...], monster: tuple[str, ...]) -> bool:
+    """Om sökvägen, med små bokstäver, matchar något av testfilernas mönster."""
+    sokvag = "/".join(led).lower()
+    return any(monster_som_regex(ett).fullmatch(sokvag) for ett in monster)
+
+
+def skal_att_neka_omradet(roll: str, testfil: bool) -> str | None:
+    """Skälet att neka rollen att skriva filen, eller None om den ligger i rollens område."""
+    if roll == TESTSKRIVARE and not testfil:
+        return "testskrivaren skriver bara i testfilerna (.claude/omraden.json)"
+    if roll == IMPLEMENTERARE and testfil:
+        return "implementeraren skriver inte i testfilerna (.claude/omraden.json)"
     return None
 
 
@@ -144,10 +188,19 @@ def skal_att_neka_skrivning(roll: str, sokvag: str, projekt: Path) -> str | None
     """Skälet att neka Edit eller Write, eller None om filen ligger i rollens område."""
     if roll == EFTERARBETARE:
         return "efterarbetaren ändrar inga filer"
-    led = led_i_repot(sokvag, projekt) if sokvag else None
-    if not led:
+    plats = plats_i_repot(sokvag, projekt) if sokvag else None
+    if not plats or not plats[1]:
         return "bara filer i repots worktrees"
-    return skal_att_neka_omradet(roll, led[0])
+    rot, led = plats
+    if led[0].lower() in STANGT_FOR_BADA:
+        return "ingen subagent skriver i de styrande dokumenten eller i .git"
+    monster = las_testmonster(rot)
+    if monster is None:
+        return (
+            ".claude/omraden.json går inte att läsa: "
+            "den ska ha nyckeln tester med en lista med mönster"
+        )
+    return skal_att_neka_omradet(roll, ar_testfil(led, monster))
 
 
 def ord_i_kedjan(kommando: str) -> list[str]:
