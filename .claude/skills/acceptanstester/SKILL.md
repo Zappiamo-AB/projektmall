@@ -12,8 +12,8 @@ Kraven står i konstitutionen, princip II (`.specify/memory/constitution.md`), o
 ## Var testet hör hemma
 
 [PROJEKT: fyll i tabellen när teknikstacken är vald, med språkets egen plats för tester. I Go
-ligger enhetstester som `*_test.go` bredvid koden, i Rust i en modul `tests` och i katalogen
-`tests/`, i Python i `tests/`.]
+ligger enhetstester som `*_test.go` bredvid koden, i Rust i en egen fil `tests.rs`
+(`#[cfg(test)] mod tests;`) och i katalogen `tests/`, i Python i `tests/`.]
 
 Testfilerna är de som matchar mönstren i `.claude/omraden.json`, och bara där får
 testskrivaren skriva. Ett test som ligger någon annanstans går inte att skriva.

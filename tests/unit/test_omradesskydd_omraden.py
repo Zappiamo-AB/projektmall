@@ -158,3 +158,27 @@ def test_nekandet_namnger_den_trasiga_installningen(
 def test_mallens_installning_ger_tests_till_testskrivaren() -> None:
     installning = json.loads((MALLENS_ROT / ".claude" / "omraden.json").read_text("utf-8"))
     assert installning == {"tester": ["tests/**"]}
+
+
+def test_ett_fragetecken_matchar_ett_tecken_inom_ett_led(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    projekt = projekt_med_tester(tmp_path, ["tests/?.rs"])
+    assert skriv(monkeypatch, TESTSKRIVARE, projekt, "tests/a.rs") == TILLAT
+    assert skriv(monkeypatch, TESTSKRIVARE, projekt, "tests/ab.rs") == NEKA
+
+
+def test_en_punkt_i_monstret_ar_bara_en_punkt(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    projekt = projekt_med_tester(tmp_path, RUST)
+    assert skriv(monkeypatch, TESTSKRIVARE, projekt, "src/a/testsXrs") == NEKA
+
+
+@pytest.mark.parametrize("roll", [TESTSKRIVARE, IMPLEMENTERARE])
+def test_en_installning_som_ar_en_katalog_nekar_bada_rollerna(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, roll: str
+) -> None:
+    projekt = projekt_med_omraden(tmp_path, None)
+    (projekt / ".claude" / "omraden.json").mkdir()
+    assert skriv(monkeypatch, roll, projekt, "tests/unit/test_x.py") == NEKA

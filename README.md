@@ -18,7 +18,7 @@ Nya lärdomar skrivs in där först och förs sedan in här.
 | `.claude/agents/` | Subagenterna `utforskare`, `testskrivare`, `implementerare`, `forgranskare` och `efterarbetare` |
 | `.claude/skills/` | `granska-pr`, `kodhalsa`, `acceptanstester` och `lager-och-kontexter` |
 | `scripts/omradesskydd.py`, `scripts/subagentskydd.py` | Hookarna som håller subagenterna till sina områden (Python, bara standardbiblioteket) |
-| `.claude/omraden.json` | Testfilernas mönster, till exempel `["tests/**"]` (Python), `["**/*_test.go"]` (Go) eller `["tests/**", "src/**/tests.rs"]` (Rust) |
+| `.claude/omraden.json` | Testfilernas mönster. Ta med `tests/**` i alla språk, så att hookarnas prov i `tests/unit/` hör till testskrivaren, till exempel `["tests/**"]` (Python), `["**/*_test.go", "tests/**"]` (Go) eller `["tests/**", "src/**/tests.rs"]` (Rust) |
 | `tests/unit/test_*skydd*.py` | Proven för hookarna: `uv run --no-project --with pytest==8.4.2 python -m pytest tests/unit`, eller projektets `make check` |
 
 ## Starta ett nytt projekt
