@@ -115,7 +115,7 @@ def test_uppgifts_id_ar_unika_i_alla_specar() -> None:
     _kontrollera_unika_id(sorted((ROT / "specs").glob("*/tasks.md")))
 
 
-def test_002_us3_s4_samma_id_i_tva_specar_namnger_id_och_bada_filerna(tmp_path: Path) -> None:
+def test_samma_id_i_tva_specar_namnger_id_och_bada_filerna(tmp_path: Path) -> None:
     forsta = tmp_path / "001-webbplats-pris-bokning" / "tasks.md"
     andra = tmp_path / "002-arbetssatt" / "tasks.md"
     for fil, text in ((forsta, "- [ ] T223 En uppgift\n"), (andra, "- [ ] T223 En annan\n")):
@@ -217,7 +217,7 @@ def test_worktree_som_inte_gar_att_lasa_hoppas_over_med_varning_pa_stderr(
 
 
 def test_absolut_sokvag_till_tasks_blir_relativ_fran_repots_rot() -> None:
-    """Annars läser `nasta` samma absoluta fil i varje worktree och missar de andra (T230)."""
+    """Annars läser `nasta` samma absoluta fil i varje worktree och missar de andra."""
     rot = Path("/Users/agare/orca/mitt projekt/issue-94")
     assert skript.sokvag_fran_roten(str(rot / TASKS_FIL), rot) == TASKS_FIL
 
@@ -458,12 +458,12 @@ def _ny_uppgift_i_spec_001(id_: str) -> str:
     return f"{TASKS_001}- [ ] {id_} Ny uppgift i spec 001\n"
 
 
-def test_002_us3_s1_nasta_med_sokvag_raknar_med_alla_specars_tasks(repo: Repo) -> None:
+def test_nasta_med_sokvag_raknar_med_alla_specars_tasks(repo: Repo) -> None:
     svar = _nasta(repo, SPEC_002)
     assert (svar.stdout.strip(), svar.returncode) == ("T241", 0), svar.stderr
 
 
-def test_002_us3_s2_nasta_utan_sokvag_raknar_med_alla_specars_tasks(repo: Repo) -> None:
+def test_nasta_utan_sokvag_raknar_med_alla_specars_tasks(repo: Repo) -> None:
     svar = _nasta(repo)
     assert (svar.stdout.strip(), svar.returncode) == ("T241", 0), svar.stderr
 

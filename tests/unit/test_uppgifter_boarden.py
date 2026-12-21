@@ -31,9 +31,13 @@ def test_agaren_ar_repots_organisation_om_den_inte_anges() -> None:
         {"GITHUB_REPOSITORY_OWNER": "Zappiamo-AB"},
         {"GITHUB_REPOSITORY_OWNER": "Zappiamo-AB", "PROJEKT_NUMMER": ""},
         {"GITHUB_REPOSITORY_OWNER": "Zappiamo-AB", "PROJEKT_NUMMER": "ett"},
-        {"PROJEKT_NUMMER": "1"},
     ],
 )
 def test_en_board_som_inte_ar_angiven_ger_ett_tydligt_fel(miljo: dict[str, str]) -> None:
     with pytest.raises(skript.BoardenSaknas, match="PROJEKT_NUMMER"):
         skript.boardens_adress(miljo)
+
+
+def test_en_agare_som_saknas_ger_ett_fel_om_agaren() -> None:
+    with pytest.raises(skript.BoardenSaknas, match="PROJEKT_AGARE"):
+        skript.boardens_adress({"PROJEKT_NUMMER": "1"})

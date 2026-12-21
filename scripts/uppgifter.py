@@ -61,7 +61,8 @@ FRAMDRIFT_BLOCK = re.compile(
 )
 
 # Projektboarden och kortens fält Framdrift. Boardens ägare och nummer läses från miljön
-# (`boardens_adress`). Boarden har färre än 100 kort; fler kräver att frågan hämtar korten i
+# (`boardens_adress`). Ägaren är en organisation: frågan använder `organization`, så en board
+# under ett personligt konto fungerar inte. Boarden har färre än 100 kort; fler kräver att frågan hämtar korten i
 # flera omgångar.
 BOARDEN = """
 query($agare: String!, $nummer: Int!) {
@@ -99,8 +100,10 @@ def boardens_adress(miljo: Mapping[str, str]) -> tuple[str, int]:
     """Boardens ägare och nummer ur `PROJEKT_AGARE` (annars repots ägare) och `PROJEKT_NUMMER`."""
     agare = miljo.get("PROJEKT_AGARE") or miljo.get("GITHUB_REPOSITORY_OWNER", "")
     nummer = miljo.get("PROJEKT_NUMMER", "")
-    if not agare or not nummer.isdigit():
+    if not nummer.isdigit():
         raise BoardenSaknas("ange boardens nummer i repo-variabeln PROJEKT_NUMMER")
+    if not agare:
+        raise BoardenSaknas("ange organisationen som äger boarden i PROJEKT_AGARE")
     return agare, int(nummer)
 
 

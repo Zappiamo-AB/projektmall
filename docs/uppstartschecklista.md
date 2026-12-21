@@ -40,7 +40,7 @@ Bocka av och skriv datum. Manuella och externa steg sorteras efter ledtid och lo
       göra det undantaget)
 - [ ] Miljön `bocka-av`, som bara `main` får använda, med hemligheterna `BOCKA_AV_NYCKEL` (privat
       del av en deploy-nyckel med skrivrätt) och `PROJEKT_TOKEN` (token med skrivrätt till
-      projektboarden), och repo-variabeln `PROJEKT_NUMMER` (boardens nummer)
+      projektboarden), och repo-variabeln `PROJEKT_NUMMER` (boardens nummer). Boarden ägs av en organisation, inte ett personligt konto
 - [ ] Hemligheten `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`) för agentgranskningen, och
       etiketterna `granska-igen` och `konflikt`
 - [ ] Repo-variabeln `AGENT_APP` med GitHub-appens namn, om autonoma sessioner ska öppna PR:er
