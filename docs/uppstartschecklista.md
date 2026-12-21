@@ -43,7 +43,11 @@ Bocka av och skriv datum. Manuella och externa steg sorteras efter ledtid och lo
       projektboarden), och repo-variabeln `PROJEKT_NUMMER` (boardens nummer). Boarden ägs av en organisation, inte ett personligt konto
 - [ ] Hemligheten `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`) för agentgranskningen, och
       etiketterna `granska-igen` och `konflikt`
-- [ ] Repo-variabeln `AGENT_APP` med GitHub-appens namn, om autonoma sessioner ska öppna PR:er
+- [ ] Om autonoma sessioner ska användas (`docs/autonomt.md`, *Sätta upp sandlådan*):
+      GitHub-appen installerad bara på repot, `agent/projekt.json` ifylld, repo-variabeln
+      `AGENT_APP` med appens namn, kontrollen *Ägarens godkännande* krävd i rulesetet efter
+      första mergen, 1Password-valvet med tjänstekontot, och skydden prövade med en session
+      som försöker skriva en skyddad fil och nå en värd utanför listan
 - [ ] Automatisk borttagning av grenar efter merge
 - [ ] CodeScene kopplat, MCP installerad och sessionen omstartad. Kontrollera att CodeScene stöder projektets språk
 - [ ] `Makefile` med `install`, `check`, `test` och `e2e`, oavsett språk

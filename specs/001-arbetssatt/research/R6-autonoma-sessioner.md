@@ -1,0 +1,57 @@
+# R6. Autonoma sessioner
+
+Del av [research för 001-arbetssatt](../research.md).
+
+**Beslut**:
+
+1. En autonom session körs i en sandlåda (nono på macOS) och arbetar som projektets
+   GitHub-app, aldrig som ägaren. Appen är installerad bara på projektets repo. Sessionen ser
+   aldrig appens nyckel, appens token eller Claude-inloggningen: nonos proxy lägger på dem
+   utanför sandlådan, och bara anropen i `scripts/agentprofil.py` släpps igenom. Merge,
+   rulesets och GraphQL är stängda.
+2. Allt som skiljer projekten åt står i `agent/projekt.json`: namn, repo, appen, de skyddade
+   filerna och katalogerna, nätverkets värdar och nonos basprofil
+   (`scripts/agentprojekt.py`). Kärnans skydd står i koden (`scripts/agentskyddat.py`) och
+   gäller i alla projekt: specarna, constitution, `.claude/`, `.github/`, `agent/`,
+   `.mcp.json`, skyddsskripten och `Makefile`. Går inställningen inte att läsa nekar hooken
+   alla anrop.
+3. Sandlådan skrivskyddar kärnan och projektets skyddade filer, och en `PreToolUse`-hook
+   (`scripts/agentskydd.py`) nekar förstörande kommandon, skrivning till skyddade filer, nya
+   beroenden och kommandon som når ut ur sessionen, med ett skäl som agenten kan agera på.
+   Hooken är ett skyddsräcke. Gränserna är sandlådan och GitHub.
+4. En session får sluta bara när `make check` är grön, efter en fråga till ägaren
+   (`python3 scripts/agentskydd.py fraga '…'`) eller när tiden är slut (Stop-hooken
+   `scripts/agentstopp.py`). Efter 30 minuter tillåts bara överlämning, och efter 35 minuter
+   stoppas sessionen. Varje beslut skrivs i ett revisionsspår.
+5. Starten (`agent/start.sh`) körs alltid från en klon av `main` utanför alla worktrees, så att
+   en gren inte kan ändra sina egna skydd. Hookarna kopplas in med `--settings` från klonen,
+   och sessionens egna användarinställningar läses inte.
+6. Hemligheterna läses ur 1Password med ett tjänstekonto som bara når agentens valv, efter
+   ägarens godkännande med Touch ID. En start utan Touch ID görs bara när en människa
+   uttryckligen ber om det.
+7. Rulesetet `main` kräver kontrollen *Ägarens godkännande* i ett projekt som kör autonoma
+   sessioner (`.github/workflows/agarens-godkannande.yml`). Appen behöver skrivrätt för att
+   pusha, och med den kan den merga en grön PR. Kontrollen är röd tills en administratör har
+   godkänt den senaste commiten.
+8. Huvudagenten som startar en session svarar själv på sessionens frågor, utom frågor om
+   säkerhet, krav, arbetssättet och avvikelser från constitution, som går till ägaren.
+   Dialogen står i PR:en (skillen `autonom-session`).
+9. Ett nytt projekt startar med interaktiva sessioner. Sandlådan används när ägaren ber om
+   det, och skydden prövas först med en session som försöker göra det förbjudna.
+
+**Motivering**: I DJ Piggvar tog autonoma sessioner uppgifter från start till utkast till PR
+på några minuter. Det som höll var lagren: sandlådan och GitHub som gräns, hooken som tydligt
+besked och ägarens godkännande som sista spärr. Hålen som hittades (länkar till skyddade
+filer, skript som sessionen själv skriver, ett skrivbart revisionsspår) står som kända
+begränsningar i `docs/autonomt.md`. Inställningen i `agent/projekt.json` gör att samma kod
+fungerar i projekt med andra språk, värdar och skyddade filer.
+
+**Alternativ som övervägdes**:
+
+- *Bara hookar, ingen sandlåda*: en hook ser bara anropet, inte vad ett skript gör.
+- *En container i stället för nono*: tyngre att starta, och skydden i DJ Piggvar var redan
+  prövade med nono. Linux behöver ändå en annan lösning, eftersom skrivskydden bygger på
+  macOS Seatbelt.
+- *Projektets skydd i koden, som i DJ Piggvar*: varje projekt skulle få ändra skyddsskripten,
+  och mallens förbättringar skulle bli svåra att ta in.
+- *Sessionen under ägarens GitHub-konto*: en session skulle kunna merga och ändra rulesets.
