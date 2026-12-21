@@ -1,5 +1,8 @@
 <!--
-Mall-constitution 1.2.0 (projektmall, 2026-12-20: vertikala skivor, arkitekturgrind med baslinje,
+Mall-constitution 1.3.0 (projektmall, 2026-12-21: säkerhetsbaslinje för alla repon och tillägg för
+publika, drift utan nyckelfiler, innehållsriktlinje, inget halvfärdigt når användarna, alla löpnummer
+reserveras, formalia rättas i samma PR.
+1.2.0, 2026-12-20: vertikala skivor, arkitekturgrind med baslinje,
 täckning i PR, demo med användare, regler som blir kontroller, beroenden i projektet.
 1.1.0, 2026-12-14: stoppregel för härdning, prov av skydd,
 granskning med frisk kontext, mobilvy, full kodhälsogranskning, framdrift via CI). Ersätt alla [PROJEKT: …] och stryk principer som inte
@@ -22,6 +25,13 @@ gäller, med motivering i planens tabell för komplexitet. Källa: MASTER_Lärdo
 - Varje user story som når produktion demonstreras för riktiga användare med ett riktigt flöde
   innan nästa story påbörjas.
 - Krav på arbetssättet hålls i en egen spec, skild från domänens specar.
+- Eftersom en merge driftsätter når varje skiva användarna direkt. Planen anger vad de möter efter
+  varje skiva, och ingen merge lämnar dem med något halvfärdigt. [PROJEKT: för en webbplats anger
+  planen när sajten annonseras (sitemap, llms.txt, SEO), och ett sajttest kontrollerar att ingen
+  merge lämnar platshållare eller döda länkar.]
+- Fakta hittas aldrig på: det som saknar stöd blir frågor till ägaren i PR:en. Fakta ur
+  konfigurationen (priser, tider, tillval) hämtas därifrån och skrivs aldrig in som fri text.
+  [PROJEKT: har projektet texter om verksamheten följer de en innehållsriktlinje (tilltal, längd).]
 - Specen innehåller konkreta exempel med värden (t.ex. belopp) som blir testfall. Tvetydiga
   siffror speglas tillbaka till ägaren innan de skrivs in.
 - Varje success criterion har minst ett test eller en uppgift i `tasks.md` som mäter det.
@@ -104,7 +114,17 @@ gäller, med motivering i planens tabell för komplexitet. Källa: MASTER_Lärdo
 
 ## Säkerhet, integritet och juridik
 
-- Inga hemligheter i repot. CI når molnet via OIDC med minsta möjliga behörighet.
+- Varje repo har från start hemlighetsskanning och push-skydd, Dependabot, SHA-fästa actions och
+  låsta CLI-verktyg i driftsättningen. Commits görs med en noreply-adress från första commit.
+- I ett publikt repo läser alla allt, också agenternas text. Ett publikt repo har dessutom
+  SECURITY.md med privat rapportering, och baslinjen finns innan repot blir publikt.
+- En sårbarhet beskrivs aldrig i detalj i issue, PR eller commit innan den är stängd. Detaljerna
+  ligger privat, och repot får en neutral uppgift som hänvisar dit.
+- En hemlighet som skapas får en provad rutin för rotation och ett datum för nästa rotation.
+- Inga hemligheter i repot. CI når molnet via OIDC (federerad identitet) med minsta möjliga
+  behörighet, låst till repot. I drift kör tjänsten med en identitet som är knuten till resursen
+  (roll eller tjänstekonto) och utan nyckelfiler. Där plattformen tillåter det är det avstängt att
+  skapa nycklar.
 - Publika tjänster har från start: företagsuppgifter (juridisk person, org.nr), integritetssida,
   lista över personuppgiftsbiträden, villkor och momsuppgifter där priser visas.
 - Juridiska bedömningar har en angiven källa.
@@ -127,7 +147,8 @@ gäller, med motivering i planens tabell för komplexitet. Källa: MASTER_Lärdo
   CI bockar av i `tasks.md` efter merge, så att parallella PR:er inte krockar i filen.
 - En uppgift har en ägare och markeras som pågående innan arbetet börjar.
 - Varje PR granskas av en ny agentsession med frisk kontext efter att CI gått igenom. Blockerande
-  fynd rättas i PR:en, formuleringsförslag samlas till en senare PR.
+  och viktiga fynd rättas i PR:en. Förslag om dokumentation och formalia rättas också i samma PR.
+  Förslag som ändrar beteende eller går utanför PR:ens uppgifter blir en uppgift eller avböjs.
 - Varje PR som kan ändra det som syns får visuellt granskningsunderlag: bevis per
   acceptansscenario, före- och efterbilder på dator och mobil och video av huvudflöden. PR:er som
   bara ändrar specar, dokument, infrastruktur eller tester utanför webbläsaren hoppar över det

@@ -31,6 +31,10 @@
 
 <!-- Fynd och hur de åtgärdades. Formuleringar och dokumentation rättas i den här PR:en. -->
 
+## Granskningsflödet
+
+- [ ] Ändrar PR:en granskningsarbetsflödet? Då körs ingen granskning i CI, och en manuell granskning behövs.
+
 ## Kontroller
 
 - [ ] CI är grön (lint, typkontroll, arkitektur, tester)
@@ -39,6 +43,8 @@
 - [ ] Agentgranskningens fynd åtgärdade
 - [ ] Minst ett acceptansscenario fungerar hela vägen efter merge
 - [ ] Tester som var gröna direkt har visats röda mot den gamla koden
+- [ ] Inga sårbarhetsdetaljer i PR-text eller commit-meddelanden
+- [ ] Inget halvfärdigt når användarna efter merge (för en webbplats: inga platshållare eller döda länkar)
 - [ ] Nya begrepp finns i `docs/doman/ordlista.md`
 - [ ] Tillfälliga lösningar har en uppgift i `tasks.md`
 - [ ] Engångssteg är loggade i `docs/drift.md`

@@ -7,6 +7,8 @@ Bocka av och skriv datum. Manuella och externa steg sorteras efter ledtid och lo
 - [ ] GitHub-organisation och ägarkonto bestämda
 - [ ] Git-identitet per katalog (`includeIf` i gitconfig) och rätt SSH-nyckel
 - [ ] `gh` inloggad med rättigheten `workflow`
+- [ ] Commit-adress: noreply-adress satt i alla gitconfig-filer innan första commit
+- [ ] Organisationen: tvåfaktor krävs, förval av säkerhet för nya repon, appar bara på valda repon
 - [ ] Molnkonto och region valda. Plattformens begränsningar (regioner, policyer) lästa och noterade
 - [ ] Domän och DNS-leverantör kända. DNS-poster läggs in innan adressen provas första gången
 - [ ] Ansökningar med handläggningstid inskickade (t.ex. produktionsåtkomst för mejl)
@@ -26,12 +28,19 @@ Bocka av och skriv datum. Manuella och externa steg sorteras efter ledtid och lo
 
 ## C. Setup innan första implementation
 
+- [ ] Säkerhetsbaslinje: hemlighetsskanning och push-skydd, Dependabot med regler för bot-PR:er,
+      SHA-fästa actions, låsta CLI-verktyg i driftsättningen. Publikt repo: även SECURITY.md och
+      privat rapportering, innan repot blir publikt
+- [ ] Hemligheter: rotationsrutin provad och nästa rotation i kalendern
+- [ ] Innehållsriktlinje, om projektet har texter (tilltal, längd, inga påhittade fakta)
+- [ ] Reservationsverktyg för alla löpnummer och CI-kontroll mot dubbletter i öppna PR:er
 - [ ] Constitution anpassad från mallen och godkänd
 - [ ] Grenskydd på `main` (PR och grön CI, även för administratörer)
 - [ ] Automatisk borttagning av grenar efter merge
 - [ ] CodeScene kopplat, MCP installerad och sessionen omstartad
 - [ ] Budgetlarm skapat
-- [ ] CI-driftsättning och OIDC provade med en tom ändring
+- [ ] CI-driftsättning och OIDC (låst till repot) provade med en tom ändring
+- [ ] Drift utan nyckelfiler: tjänsten kör med en identitet knuten till resursen, och nyckelskapande är avstängt där det går
 - [ ] Testmiljö planerad (senast när riktiga personuppgifter eller mejl kommer in)
 - [ ] Arkitekturkontroll i CI med ett test som visar att den fångar brott
 - [ ] Granskningsjobb för PR-bilder med `paths-ignore`
