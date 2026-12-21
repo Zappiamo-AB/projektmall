@@ -31,6 +31,9 @@ Bocka av och skriv datum. Manuella och externa steg sorteras efter ledtid och lo
 - [ ] Säkerhetsbaslinje: hemlighetsskanning och push-skydd, Dependabot med regler för bot-PR:er,
       SHA-fästa actions, låsta CLI-verktyg i driftsättningen. Publikt repo: även SECURITY.md och
       privat rapportering, innan repot blir publikt
+- [ ] Publikt repo (R7): inga riktiga personuppgifter, användardata, loggar eller miljöns id i
+      repot, inget `pull_request_target`, OIDC låst till repot och `main`, licensfil eller beslut
+      om att all rätt förbehålls. Ett privat repo har sitt skäl i R1
 - [ ] Hemligheter: rotationsrutin provad och nästa rotation i kalendern
 - [ ] Innehållsriktlinje, om projektet har texter (tilltal, längd, inga påhittade fakta)
 - [ ] Constitution anpassad från mallen och godkänd
