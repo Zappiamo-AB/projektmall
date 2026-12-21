@@ -8,7 +8,7 @@ Nya lärdomar skrivs in där först och förs sedan in här.
 
 | Fil | Vad |
 |-----|-----|
-| `.specify/memory/constitution.md` | Mall-constitution. Kopieras in efter `specify init` och anpassas i `/speckit-constitution` |
+| `.specify/memory/constitution.md` | Mall-constitution. Följer med från mallen, återställs efter `specify init` och anpassas i `/speckit-constitution` |
 | `CLAUDE.md` | Regler för agenten som gäller i alla projekt |
 | `.github/pull_request_template.md` | PR-mall med task-id, bevis per scenario och skärmbilder |
 | `docs/uppstartschecklista.md` | Det som ska vara klart innan första spec och första merge |
@@ -37,8 +37,10 @@ körs i det nya repot, aldrig här.
 2. Skapa repot från mallen och klona det:
 
    ```sh
-   gh repo create Zappiamo-AB/<namn> --template Zappiamo-AB/projektmall --private --clone
+   gh repo create <org>/<namn> --template Zappiamo-AB/projektmall --private --clone
    ```
+
+   `<org>` är organisationen eller kontot som bestämdes i avsnitt A.
 
 3. Lägg till repot som projekt i Orca och starta en Claude Code-session där.
 4. Kör `specify init --here --ai claude`. Kontrollera sedan med `git status` vilka av mallens filer
