@@ -1,0 +1,21 @@
+{
+  "namn": "projektmall",
+  "repo": "Zappiamo-AB/projektmall",
+  "app": {
+    "namn": "",
+    "app_id": "",
+    "installation_id": "",
+    "anvandar_id": ""
+  },
+  "skyddat": {
+    "filer": [],
+    "kataloger": []
+  },
+  "natverk": {
+    "vardar": ["pypi.org", "files.pythonhosted.org"]
+  },
+  "nono": {
+    "bas": "python-dev",
+    "grupper": ["node_runtime"]
+  }
+}

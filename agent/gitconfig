@@ -1,0 +1,6 @@
+# Global git-konfiguration för en autonom session. Ägarens ~/.gitconfig används inte i
+# sandlådan. Starten lägger till [user] med GitHub-appens bot ur agent/projekt.json.
+# Git får inte skriva i repots config i sandlådan. Därför sparas ingen uppströmsgren när en
+# gren skapas eller pushas. Pusha med: git push origin HEAD
+[branch]
+	autoSetupMerge = false

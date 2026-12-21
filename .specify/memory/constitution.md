@@ -1,5 +1,7 @@
 <!--
-Mall-constitution 1.5.0 (projektmall, 2026-12-21: ruleset i stället för klassiskt grenskydd,
+Mall-constitution 1.6.0 (projektmall, 2026-12-21: en autonom session kör i sandlådan som
+projektets app, och rulesetet kräver ägarens godkännande av appens PR:er.
+1.5.0, 2026-12-21: ruleset i stället för klassiskt grenskydd,
 så att avbockningen i CI kan pusha till main.
 1.4.0, 2026-12-21: domänkodens språk skilt från arbetssättets
 verktyg i Python, Makefile som gemensamt gränssnitt.
@@ -170,6 +172,9 @@ gäller, med motivering i planens tabell för komplexitet. Källa: MASTER_Lärdo
   obligatoriskt fält i PR-mallen.
 - En autonom session stannar vid frågor och öppnar alltid PR:en som utkast. Frågor om säkerhet,
   krav, arbetssätt och avvikelser från constitution besvaras av ägaren. Dialogen dokumenteras i PR:en.
+- En autonom session körs i en sandlåda som projektets GitHub-app, aldrig som ägaren, och får
+  inte starta förrän skydden är prövade. När appen används kräver rulesetet `main` ägarens
+  godkännande av PR:er som appen har skapat eller pushat till.
 
 ## Governance
 

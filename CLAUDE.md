@@ -21,6 +21,12 @@ den här filen. Lägg projektets egna regler under "Projektet" längst ner.
 - Säg till ägaren innan en autonom session startar, eftersom ägaren måste vara på plats för att
   godkänna starten. Uppdraget säger att varje delmoment committas och pushas, och du planerar
   ombasering själv.
+- En autonom session startas med `agent/start.sh` i klonen av `main` (`docs/autonomt.md`), och
+  stegen står i skillen `autonom-session`. Sessionen stannar och frågar med
+  `python3 scripts/agentskydd.py fraga '<frågan>'` när en hook nekar en skyddad fil, när specen
+  är otydlig, när ett nytt beroende behövs, när något kostar pengar eller rör molnet och när
+  `make check` inte blir grön utan att ändra ett acceptanstest. Den försöker aldrig gå runt ett
+  skydd, mergar aldrig och öppnar alltid PR:en som utkast.
 
 ## Påståenden och källor
 
