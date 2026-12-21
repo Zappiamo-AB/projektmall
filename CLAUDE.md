@@ -135,8 +135,9 @@ Sessionen som tar sig an en issue är huvudagent, i sessioner där ägaren godk�
   subagenterna rätta *Blockerande*, *Bör åtgärdas* och *Förslag* om dokumentation och
   formalia (styrande dokument och PR-beskrivningen rättar huvudagenten själv), och skriv
   avsnittet *Förgranskning* i PR-beskrivningen. Markera sedan PR:en som klar (`gh pr ready`).
-  En PR som bara ändrar `specs/`, `docs/` och `CLAUDE.md` förgranskas inte. Ändras något
-  under `.claude/` eller en hook förgranskas den som vanligt.
+  En PR som bara ändrar `specs/`, `docs/`, `CLAUDE.md`, `README.md` och
+  `.specify/memory/constitution.md` förgranskas inte. Ändras något under `.claude/` eller en
+  hook förgranskas den som vanligt.
 - Varje PR granskas av en agent med frisk kontext, i CI eller med `/granska-pr <nummer>` i en
   ny session, aldrig i sessionen som skrev PR:en. Ny granskning begärs med etiketten
   `granska-igen`. Granskningsreglerna står i `.claude/skills/granska-pr/SKILL.md`.
