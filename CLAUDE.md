@@ -18,6 +18,9 @@ den här filen. Lägg projektets egna regler under "Projektet" längst ner.
 - Utgå från en interaktiv session. Starta en autonom session bara när ägaren ber om det.
 - Före en autonom körning: lista de kravfrågor du kan förutse och låt ägarens svar mergas som ett
   beslut innan starten.
+- Säg till ägaren innan en autonom session startar, eftersom ägaren måste vara på plats för att
+  godkänna starten. Uppdraget säger att varje delmoment committas och pushas, och du planerar
+  ombasering själv.
 
 ## Påståenden och källor
 
@@ -37,8 +40,9 @@ den här filen. Lägg projektets egna regler under "Projektet" längst ner.
 - Fråga vilket konto och vilken organisation som ska äga repot innan `gh repo create`.
 - Ett godkännande att merga gäller bara de PR-nummer som nämndes.
 - Paxa uppgiften (assignee eller rad i `tasks.md`) innan du börjar, och ta nya task-id från en
-  gemensam källa. Det gäller alla löpnummer (beslut, krav, scenarier). Kontrollera öppna grenar och
-  PR:er efter dina id innan du börjar. Bocka inte av i `tasks.md` i PR:en, skriv "Klara uppgifter: …" i beskrivningen.
+  gemensam källa. Det gäller alla löpnummer (beslut, krav, scenarier). Kontrollera öppna grenar
+  och PR:er efter dina id innan du börjar. Bocka inte av i `tasks.md` i PR:en, skriv
+  "Klara uppgifter: …" i beskrivningen.
 
 ## Efter push och merge
 
@@ -63,8 +67,6 @@ den här filen. Lägg projektets egna regler under "Projektet" längst ner.
   Gör ändringen i en liten egen PR och planera in manuell granskning.
 - Innan en lägsta verktygsversion låses: kontrollera alla maskiner, CI och Dependabot.
 - Säkerhetsfynd skrivs i ett privat dokument. I repot får de neutrala uppgifter.
-- Autonoma starter annonseras först, eftersom ägaren måste vara på plats. Uppdraget säger att
-  varje delmoment committas och pushas, och du planerar ombasering själv.
 - Verktyg du skapar åt ägaren läggs i repot (`scripts/`, `Makefile`) eller förtecknas här.
 - Committa och pusha ofta. Ta bort en worktree först när `git status` är tom, allt är pushat och
   PR:en är mergad.

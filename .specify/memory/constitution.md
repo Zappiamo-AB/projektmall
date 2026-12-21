@@ -146,8 +146,10 @@ gäller, med motivering i planens tabell för komplexitet. Källa: MASTER_Lärdo
 - Varje PR länkar till sina task-id i `tasks.md` och skriver "Klara uppgifter: …" i beskrivningen.
   CI bockar av i `tasks.md` efter merge, så att parallella PR:er inte krockar i filen.
 - En uppgift har en ägare och markeras som pågående innan arbetet börjar.
+- Alla löpnummer (uppgifter, beslut, krav, scenarier) tas från ett gemensamt reservationsverktyg,
+  och en CI-kontroll fäller dubbletter i öppna PR:er.
 - Varje PR granskas av en ny agentsession med frisk kontext efter att CI gått igenom. Blockerande
-  och viktiga fynd rättas i PR:en. Förslag om dokumentation och formalia rättas också i samma PR.
+  fynd och fynd som bör åtgärdas rättas i PR:en. Förslag om dokumentation och formalia rättas också i samma PR.
   Förslag som ändrar beteende eller går utanför PR:ens uppgifter blir en uppgift eller avböjs.
 - Varje PR som kan ändra det som syns får visuellt granskningsunderlag: bevis per
   acceptansscenario, före- och efterbilder på dator och mobil och video av huvudflöden. PR:er som

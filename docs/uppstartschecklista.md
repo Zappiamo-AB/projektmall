@@ -33,7 +33,6 @@ Bocka av och skriv datum. Manuella och externa steg sorteras efter ledtid och lo
       privat rapportering, innan repot blir publikt
 - [ ] Hemligheter: rotationsrutin provad och nästa rotation i kalendern
 - [ ] Innehållsriktlinje, om projektet har texter (tilltal, längd, inga påhittade fakta)
-- [ ] Reservationsverktyg för alla löpnummer och CI-kontroll mot dubbletter i öppna PR:er
 - [ ] Constitution anpassad från mallen och godkänd
 - [ ] Grenskydd på `main` (PR och grön CI, även för administratörer)
 - [ ] Automatisk borttagning av grenar efter merge
@@ -51,7 +50,8 @@ Bocka av och skriv datum. Manuella och externa steg sorteras efter ledtid och lo
 - [ ] E2E-tester i mobil viewport
 - [ ] CI-tider mätta och cache för tunga steg
 - [ ] Framdriftsvy i det verktyg ägaren tittar i
-- [ ] Ett beslut per fil (research/ med index) och task-id från en gemensam källa
+- [ ] Ett beslut per fil (research/ med index), och alla löpnummer (task-id, beslut, krav,
+      scenarier) från ett gemensamt reservationsverktyg med CI-kontroll mot dubbletter i öppna PR:er
 - [ ] Arkitekturgrind med baslinje (cykler, dubbletter, filer som ändras ihop)
 - [ ] Täckning på alla testnivåer och scenariomärkning av tester
 - [ ] Tidsgräns på varje testkommando
