@@ -36,7 +36,10 @@ Bocka av och skriv datum. Manuella och externa steg sorteras efter ledtid och lo
 - [ ] Constitution anpassad från mallen och godkänd
 - [ ] Grenskydd på `main` (PR och grön CI, även för administratörer)
 - [ ] Automatisk borttagning av grenar efter merge
-- [ ] CodeScene kopplat, MCP installerad och sessionen omstartad
+- [ ] CodeScene kopplat, MCP installerad och sessionen omstartad. Kontrollera att CodeScene stöder projektets språk
+- [ ] `Makefile` med `install`, `check`, `test` och `e2e`, oavsett språk
+- [ ] `python3` finns för arbetssättets hookar, och `tests/unit/test_*skydd.py` är gröna
+- [ ] Projektboard med fälten Status, Spec, Prioritet och Framdrift, och platshållarna i `.claude/agents/efterarbetare.md` ifyllda
 - [ ] Budgetlarm skapat
 - [ ] CI-driftsättning och OIDC (låst till repot) provade med en tom ändring
 - [ ] Drift utan nyckelfiler: tjänsten kör med en identitet knuten till resursen, och nyckelskapande är avstängt där det går

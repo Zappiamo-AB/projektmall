@@ -5,6 +5,7 @@
 **Tasks:** <!-- T001, T002 -->
 **Klara uppgifter:** <!-- T001 (CI bockar av i tasks.md efter merge) -->
 **Spec:** <!-- specs/<nr>-<namn>/spec.md, berörda US/FR/SC -->
+**Issue:** <!-- Refs #n, eller Closes #n när PR:en gör fasen klar -->
 
 ## Bevis per acceptansscenario
 
@@ -27,9 +28,17 @@
 
 <!-- Fylls i av CI: täckning per testnivå och arkitekturmått, med skillnaden mot main. -->
 
+## Delmoment
+
+<!-- En rad per subagent: statusraden och commiten. -->
+
+## Förgranskning
+
+<!-- Förgranskarens fynd och vad som rättades eller avböjdes. Utelämnas för PR:er som bara ändrar specs/, docs/ och CLAUDE.md. -->
+
 ## Agentgranskningen
 
-<!-- Fynd och hur de åtgärdades. Formuleringar och dokumentation rättas i den här PR:en. -->
+<!-- Bedömningen, fynden och vad som rättades, med hänvisning till kommentaren "Rättelser efter agentgranskningen av <sha>". Formuleringar och dokumentation rättas i den här PR:en. -->
 
 ## Granskningsflödet
 

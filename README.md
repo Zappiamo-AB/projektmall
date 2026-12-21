@@ -14,15 +14,39 @@ Nya lärdomar skrivs in där först och förs sedan in här.
 | `docs/uppstartschecklista.md` | Det som ska vara klart innan första spec och första merge |
 | `docs/drift.md` | Mall för engångssteg och driftlogg |
 | `SECURITY.md` | Hur säkerhetshål i mallen rapporteras. Repot är publikt |
+| `specs/001-arbetssatt/` | Startspec för arbetssättet: besluten om teknikstack, mallen, roller, granskning och parallella sessioner |
+| `.claude/agents/` | Subagenterna `utforskare`, `testskrivare`, `implementerare`, `forgranskare` och `efterarbetare` |
+| `.claude/skills/` | `granska-pr`, `kodhalsa`, `acceptanstester` och `lager-och-kontexter` |
+| `scripts/omradesskydd.py`, `scripts/subagentskydd.py` | Hookarna som håller subagenterna till sina områden (Python, bara standardbiblioteket) |
+| `tests/unit/test_*skydd.py` | Proven för hookarna: `uv run --no-project --with pytest python -m pytest tests/unit` |
 
 ## Starta ett nytt projekt
 
 1. Gå igenom `docs/uppstartschecklista.md`, avsnitt A (innan repot skapas).
 2. Skapa repot och kör `specify init --ai claude`.
-3. Kopiera `CLAUDE.md`, `.github/`, `docs/` och `.specify/memory/constitution.md` från mallen.
-4. Kör `/speckit-constitution` och fyll i alla `[PROJEKT: …]`-platshållare.
-5. Fortsätt med checklistans avsnitt B och C.
+3. Kopiera `CLAUDE.md`, `.claude/`, `.github/`, `docs/`, `scripts/`, `specs/`, `tests/` och
+   `.specify/memory/constitution.md` från mallen.
+4. Välj teknikstacken med ägaren och skriv beslutet i `specs/001-arbetssatt/research/R1-teknikstack.md`.
+   Mallen är oberoende av domänkodens språk. Arbetssättets verktyg kräver `python3`.
+5. Kör `/speckit-constitution` och fyll i alla `[PROJEKT: …]`-platshållare.
+6. Fortsätt med checklistans avsnitt B och C.
+
+## Mallen och projekten
+
+Det finns inget masterprojekt och ingen automatisk synk (`specs/001-arbetssatt/research/R2-mallen-och-projekten.md`).
+Varje projekt äger sina kopior och tar själv initiativ till att pröva nyheter i mallen.
+
+## Kända begränsningar
+
+- `scripts/omradesskydd.py` ger testskrivaren katalogen `tests/` och implementeraren resten.
+  Det passar Python och integrationstester i Rust, men inte Go (`*_test.go` bredvid koden) eller
+  enhetstester i Rust (i samma fil som koden). Områdena behöver bli en inställning innan ett
+  Go- eller Rust-projekt använder rollerna.
+- Kommentarerna i skripten och testerna hänvisar till DJ Piggvars beslut (research R35–R37) och
+  uppgifter (T2xx) i `Zappiamo-AB/dj-piggvar`, `specs/002-arbetssatt/`.
+- Arbetsflödena för avbockning, agentgranskning i CI och konflikter och reservationsverktyget för
+  löpnummer kommer i en senare version.
 
 ## Ursprung
 
-Version 1.3.0, 2026-12-21. Bygger på DJ Piggvar (constitution 2.7.0, säkerhetsanalysen 21 december). Tidigare: 1.2.0 (2026-12-20), 1.1.0 (2026-12-14, constitution 2.6.0) och 1.0.0 (2026-12-12, constitution 2.3.1).
+Version 1.4.0, 2026-12-21. Roller, granskningsflöde och startspec från DJ Piggvar (issue dj-piggvar#137), oberoende av domänkodens språk. Tidigare: 1.3.0 (2026-12-21, säkerhetsanalysen), 1.2.0 (2026-12-20), 1.1.0 (2026-12-14, constitution 2.6.0) och 1.0.0 (2026-12-12, constitution 2.3.1).

@@ -79,6 +79,77 @@ den här filen. Lägg projektets egna regler under "Projektet" längst ner.
 - Fråga vem som ska läsa ett dokument och vilka verktyg de har innan du väljer format.
 - Bygg framdriftsvyer i det verktyg ägaren faktiskt tittar i.
 
+## Huvudagent och subagenter
+
+Sessionen som tar sig an en issue är huvudagent, i sessioner där ägaren godkänner stegen.
+
+- Huvudagenten börjar med en dialog med ägaren om vad som ska byggas, vilka uppgifter som
+  ingår i PR:en och vad som är oklart, och startar inget delmoment förrän ägaren har sagt ja.
+- Huvudagenten skriver själv de styrande dokumenten (`specs/`, constitution, `CLAUDE.md`,
+  `.claude/`) och dokumentationen i `docs/`, och kör `git` och `gh pr`. Den skriver inte kod,
+  tester, mallar, innehåll, skript eller konfiguration. Det gör subagenterna i
+  `.claude/agents/`, i den här ordningen:
+  1. `utforskare` med task-id:n som uppdrag, när uppgiften rör mer än några kända filer.
+  2. `testskrivare` skriver testerna ur specen och visar att de fallerar. Huvudagenten gör en
+     commit med de röda testerna.
+  3. `implementerare` skriver koden tills `make check` är grön. Den ändrar inte testerna.
+     Huvudagenten gör en commit när det är grönt. Säger den att en gren saknar test går
+     grenarna till `testskrivare` i ett nytt varv.
+  4. `forgranskare` på utkastet (nästa avsnitt). Rättelser går till `testskrivare` eller
+     `implementerare`, inte till huvudagenten.
+  5. `efterarbetare` flyttar kortet på boarden, sammanställer ett förslag till PR-beskrivning
+     och lägger uppskjutna fynd som issues i inkorgen innan PR:en markeras som klar.
+- [PROJEKT: undantag, t.ex. infrastrukturkod som kräver molnverktyg som subagenterna saknar.
+  Den skriver huvudagenten efter ägarens ja, och testerna skrivs av `testskrivare` först.]
+  Konflikter vid en ombasering löser huvudagenten själv och kör `make check` innan push.
+- Uppdragen pekar, de återberättar inte: task-id, `fil:rad` till scenarier, kontrakt och
+  mönster och ägarens beslut ordagrant. Skriv inte av värden, texter eller scenarier i ett
+  uppdrag, eftersom testerna ska ha specens ordagrant. Läs själv uppgifterna och scenarierna,
+  så att du kan bedöma svaren.
+- Subagenternas svar börjar med `Status:`. Ett svar med `Status: kunde inte …`, eller utan
+  statusrad, visas för ägaren och används inte.
+- Rollernas gränser hålls av hookarna `scripts/omradesskydd.py` och `scripts/subagentskydd.py`.
+  De är skyddsräcken mot misstag, inte en säkerhetsgräns. Peka bara subagenterna mot en
+  worktree som huvudagenten själv har skapat eller tagit över. En ändring i `.claude/agents/`
+  gäller från nästa session.
+- PR-beskrivningen får avsnittet *Delmoment* med en rad per subagent: statusraden och commiten.
+
+## Förgranskning och agentgranskning
+
+- Öppna PR:en som utkast (`gh pr create --draft`). När kontrollerna är klara startas
+  `forgranskare` med bara PR-numret som uppdrag. Visa ägaren svaret som det är, låt
+  subagenterna rätta *Blockerande*, *Bör åtgärdas* och *Förslag* om dokumentation och
+  formalia (styrande dokument och PR-beskrivningen rättar huvudagenten själv), och skriv
+  avsnittet *Förgranskning* i PR-beskrivningen. Markera sedan PR:en som klar (`gh pr ready`).
+  En PR som bara ändrar `specs/`, `docs/` och `CLAUDE.md` förgranskas inte. Ändras något
+  under `.claude/` eller en hook förgranskas den som vanligt.
+- Varje PR granskas av en agent med frisk kontext, i CI eller med `/granska-pr <nummer>` i en
+  ny session, aldrig i sessionen som skrev PR:en. Ny granskning begärs med etiketten
+  `granska-igen`. Granskningsreglerna står i `.claude/skills/granska-pr/SKILL.md`.
+- Sessionen som skrev PR:en väntar på agentgranskningen utan att ägaren ber om det, rättar
+  fynden, pushar och postar en kommentar med rubriken *Rättelser efter agentgranskningen av
+  <sha>*: en rad per fynd med commiten som rättade det eller skälet att det avböjdes eller
+  blev en uppgift. Kommentaren postas också när inget behövde rättas. PR-beskrivningen får
+  avsnittet *Agentgranskningen*. Först därefter säger sessionen att PR:en kan mergas. Hoppas
+  granskningen över eller misslyckas säger sessionen det till ägaren i stället för att vänta.
+
+## Projektboarden
+
+[PROJEKT: boardens namn och länk.] Repot äger innehållet: user stories och scenarier i
+`spec.md`, uppgifterna i `tasks.md`. Boarden kopierar dem inte.
+
+- Ett kort (issue) per fas och user story i en spec, med titeln `[NNN] US1: …` eller
+  `[NNN] Fas 1: …`. Issuen länkar till avsnitten i `tasks.md` och `spec.md`.
+- Fälten: **Status** följer Spec Kit (Specify, Clarify, Plan, Tasks, Implement, Review, Done),
+  **Spec** är specens nummer, **Prioritet** kommer från specen och **Framdrift** är
+  klara/alla uppgifter i fasen.
+- Framdriften skrivs också i fasens issue efter varje merge, så att den syns i verktyg som
+  visar issuen men inte projektets fält (till exempel Orca).
+- Boardens inbyggda arbetsflöden flyttar en issue till Review när en PR länkas med
+  `Closes #n`, och till Done när issuen stängs. En PR med `Refs #n` länkas inte, så då behövs
+  `Flytta #n till Review` från `efterarbetare`.
+- Nya idéer och buggar läggs som issues utan status (inkorgen).
+
 ## Lärdomar
 
 - Nya lärdomar förs in i Company Brain (`MASTER_LärdomarMjukvaruutveckling`) och i projektmallen.

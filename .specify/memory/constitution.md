@@ -1,5 +1,7 @@
 <!--
-Mall-constitution 1.3.0 (projektmall, 2026-12-21: säkerhetsbaslinje för alla repon och tillägg för
+Mall-constitution 1.4.0 (projektmall, 2026-12-21: domänkodens språk skilt från arbetssättets
+verktyg i Python, Makefile som gemensamt gränssnitt.
+1.3.0, 2026-12-21: säkerhetsbaslinje för alla repon och tillägg för
 publika, drift utan nyckelfiler, innehållsriktlinje, inget halvfärdigt når användarna, alla löpnummer
 reserveras, formalia rättas i samma PR.
 1.2.0, 2026-12-20: vertikala skivor, arkitekturgrind med baslinje,
@@ -47,7 +49,7 @@ gäller, med motivering i planens tabell för komplexitet. Källa: MASTER_Lärdo
 - Tester skrivs före eller tillsammans med koden och har fallerat minst en gång.
 - Kärnlogiken har [PROJEKT: t.ex. 100 %] grentäckning. Täckning mäts på alla testnivåer
   (enhet, integration, e2e, frontend), och varje acceptansscenario är kopplat till ett test med en
-  märkning (t.ex. `@pytest.mark.scenario`).
+  märkning som ett verktyg kan läsa (t.ex. `@pytest.mark.scenario` eller en kommentar).
 - Ett test som är grönt direkt visas rött mot den gamla koden eller en enkel mutation.
 - Varje testkörning har en total tidsgräns.
 - Ägaren validerar genom tester och bilder, inte genom att läsa varje rad.
@@ -74,8 +76,8 @@ gäller, med motivering i planens tabell för komplexitet. Källa: MASTER_Lärdo
 - Värdeobjekt är oföränderliga och validerar sig själva. Aggregat skyddar sina invarianter.
 - Taktiska mönster används bara där de behövs. Djupet (strategisk/taktisk DDD) bestäms med ägaren
   i planen.
-- En automatisk arkitekturkontroll i CI (t.ex. import-linter) underkänner brott, och ett test visar
-  att kontrollen fångar ett brott.
+- En automatisk arkitekturkontroll i CI (t.ex. import-linter, go-arch-lint eller crates i Rust)
+  underkänner brott, och ett test visar att kontrollen fångar ett brott.
 - En deterministisk arkitekturgrind (t.ex. grimp för cykler, jscpd för dubbletter, filer som ändras
   ihop i gitloggen) jämför mot en skyddad baslinje som bara får bli bättre. Den införs innan
   funktionerna växer, och det provas att den inte går att kringgå.
@@ -108,7 +110,11 @@ gäller, med motivering i planens tabell för komplexitet. Källa: MASTER_Lärdo
   infrastrukturen designas. [PROJEKT: t.ex. AWS-region och undantag.]
 - Kostnadsmål: [PROJEKT: belopp per månad]. Ett budgetlarm finns från dag ett.
 - Beroenden installeras i projektet med låsta versioner (`make install`). Det som måste installeras
-  utanför projektet motiveras och har en angiven version.
+  utanför projektet motiveras och har en angiven version. `Makefile` är det gemensamma gränssnittet
+  oavsett språk (`install`, `check`, `test`, `e2e`).
+- Domänkodens språk väljs för projektet (beslut i startspecen, `specs/001-arbetssatt/`). Det är
+  skilt från arbetssättets verktyg: hookar och annan infrastruktur för arbetssättet är skrivna i
+  Python med bara standardbiblioteket och kräver `python3` på maskinen, oavsett domänkodens språk.
 - En extern tjänst (mejl, larm, SMS) kopplas in först när varje mottagaradress har provats utifrån.
   Efter varje driftsättning går ett röktest i testmiljön genom hela kedjan.
 
