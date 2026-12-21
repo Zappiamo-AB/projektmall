@@ -42,7 +42,8 @@ körs i det nya repot, aldrig här.
 
    `<org>` är organisationen eller kontot som bestämdes i avsnitt A. Repot är publikt som
    förval (`specs/001-arbetssatt/research/R7-publika-repon.md`): på GitHubs gratisplan får bara
-   publika repon hemlighetsskanning och push-skydd, och CodeScene och Actions kostar för privata.
+   publika repon hemlighetsskanning och push-skydd, och CodeScene kostar för privata repon, liksom
+   Actions-minuterna utöver det som ingår.
    Inga riktiga personuppgifter, användardata, loggar eller miljöns id hamnar i repot.
 
 3. Lägg till repot som projekt i Orca och starta en Claude Code-session där.
