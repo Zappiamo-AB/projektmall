@@ -6,8 +6,8 @@ description: "Stegen för huvudagenten när den startar en autonom session och �
 # Huvudagenten som motpart till en autonom session
 
 Besluten står i `specs/001-arbetssatt/research/R6-autonoma-sessioner.md` och i `CLAUDE.md`
-under *Autonoma sessioner*. Hur sessionen själv fungerar och `<namn>` står i `docs/autonomt.md`. Den här
-skillen säger i vilken ordning du gör saker. Den upprepar inte reglerna.
+under *Ägarens önskemål*. Hur sessionen själv fungerar och `<namn>` står i `docs/autonomt.md`.
+Den här skillen säger i vilken ordning du gör saker. Den upprepar inte reglerna.
 
 ## 1. Före starten
 

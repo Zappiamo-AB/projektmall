@@ -15,6 +15,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
 import agentprofil
+import agentprojekt
+import agentskyddat
 import agentskydd as skript
 from agentprojekt import Projekt
 from exempelprojekt import EXEMPEL
@@ -1157,3 +1159,31 @@ def test_en_installning_som_inte_gar_att_lasa_nekar_allt(
     skal = _bash("git status", projekt)
     assert skal is not None
     assert "agent/projekt.json" in skal
+
+
+@pytest.mark.parametrize(
+    "innehall",
+    [None, "inte json", '{"namn": "Fel Namn", "repo": "Zappiamo-AB/exempel"}'],
+    ids=["saknas", "inte-json", "felaktigt-namn"],
+)
+def test_en_trasig_installning_ger_ett_skal_att_neka(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, innehall: str | None
+) -> None:
+    """Skälet kommer från inläsningen av filen, inte från ett satt värde, så att hooken aldrig
+    startar med ett tomt reservprojekt och ett tomt skäl."""
+    fil = tmp_path / "projekt.json"
+    if innehall is not None:
+        fil.write_text(innehall, encoding="utf-8")
+    monkeypatch.setattr(agentprojekt, "STANDARDFIL", fil)
+    _, fel = agentskyddat.las_projektet()
+    assert fel.startswith("agent/projekt.json: ")
+    assert len(fel) > len("agent/projekt.json: ")
+
+
+def test_en_hel_installning_ger_inget_skal(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    fil = tmp_path / "projekt.json"
+    fil.write_text('{"namn": "exempel", "repo": "Zappiamo-AB/exempel"}', encoding="utf-8")
+    monkeypatch.setattr(agentprojekt, "STANDARDFIL", fil)
+    projektet, fel = agentskyddat.las_projektet()
+    assert fel == ""
+    assert projektet.namn == "exempel"

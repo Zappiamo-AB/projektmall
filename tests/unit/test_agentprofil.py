@@ -83,21 +83,20 @@ def test_skripten_som_skyddar_sessionen_ar_skrivskyddade() -> None:
 
 
 def test_baslinjen_for_arkitekturgrinden_ar_skrivskyddad() -> None:
-    """En autonom session får inte sänka ribban för arkitekturgrinden (FR-009, R42 punkt 3)."""
+    """En autonom session får inte sänka ribban för arkitekturgrinden."""
     baslinjen = "config/arkitektur-baslinje.json"
     assert f'(deny file-write* (literal "{WORKTREE}/{baslinjen}"))' in _regler()
 
 
 def test_kravmatrisens_baslinje_ar_skrivskyddad() -> None:
-    """En autonom session får inte lägga till en lucka i baslinjen (FR-019, R43 punkt 18)."""
+    """En autonom session får inte lägga till en lucka i baslinjen."""
     baslinjen = "config/kravmatris-baslinje.json"
     assert f'(deny file-write* (literal "{WORKTREE}/{baslinjen}"))' in _regler()
 
 
 @pytest.mark.parametrize("fil", ["config/tackning-baslinje.json", "docs/matt/historik.json"])
 def test_tackningens_baslinje_och_mattens_historik_ar_skrivskyddade(fil: str) -> None:
-    """En autonom session får inte sänka täckningens ribba eller skriva om trenden
-    ."""
+    """En autonom session får inte sänka täckningens ribba eller skriva om trenden."""
     assert f'(deny file-write* (literal "{WORKTREE}/{fil}"))' in _regler()
 
 
@@ -348,8 +347,7 @@ def test_codescene_nas_bara_nar_token_ar_angiven() -> None:
     med = _profil(codescene_token="op://valv/codescene/credential")["network"]
     assert isinstance(utan, dict)
     assert isinstance(med, dict)
-    assert "api.codescene.io" not in utan["allow_domain"]
-    assert "api.codescene.io" in med["allow_domain"]
+    assert set(med["allow_domain"]) - set(utan["allow_domain"]) == {"api.codescene.io"}
 
 
 def test_codescene_far_en_egen_katalog_och_bara_granskningsverktygen() -> None:
