@@ -34,7 +34,9 @@ Repot är en mall på GitHub. Ett nytt projekt är en kopia utan gemensam histor
 körs i det nya repot, aldrig här.
 
 1. Gå igenom `docs/uppstartschecklista.md`, avsnitt A (innan repot skapas).
-2. Skapa repot från mallen och klona det:
+2. Skapa repot från mallen och klona det. Kör kommandot i katalogen där du har dina repon, inte i
+   Orcas katalog för worktrees (`~/orca/workspaces/`). Orca lägger projektets worktrees i
+   `~/orca/workspaces/<namn>/`, och en klon där får dem inuti sig.
 
    ```sh
    gh repo create <org>/<namn> --template Zappiamo-AB/projektmall --public --clone
@@ -46,21 +48,18 @@ körs i det nya repot, aldrig här.
    Actions-minuterna utöver det som ingår.
    Inga riktiga personuppgifter, användardata, loggar eller miljöns id hamnar i repot.
 
-   Kör kommandot i katalogen där du har dina repon, inte i Orcas katalog för worktrees
-   (`~/orca/workspaces/`). Orca lägger projektets worktrees i `~/orca/workspaces/<namn>/`, och
-   en klon där får dem inuti sig.
-
 3. Lägg till repot som projekt i Orca och starta en Claude Code-session där.
-4. Installera Spec Kit låst till en release, om det inte redan finns (`specify version`), och kör
-   init i repot:
+4. Installera Spec Kit låst till en release, om `specify version` inte visar v1.5.1, och kör init
+   i repot. Det kräver `uv` och Python 3.11 eller senare. `--force` byter ut en äldre
+   installation, som annars ligger kvar och saknar `--integration`:
 
    ```sh
-   uv tool install specify-cli --from git+https://github.com/github/spec-kit.git@v1.5.1
+   uv tool install --force specify-cli --from git+https://github.com/github/spec-kit.git@v1.5.1
    specify init --here --force --non-interactive --integration claude
    git status
    ```
 
-   `--force` behövs eftersom katalogen inte är tom, och `--non-interactive` gör att init inte
+   `--force` till init behövs eftersom katalogen inte är tom, och `--non-interactive` gör att init inte
    väntar på ett val. Kontrollera med `git status` vilka av mallens filer init har ändrat, och
    återställ dem med `git checkout -- <fil>`. Det gäller alltid
    `.specify/memory/constitution.md`, som init skriver över. Behåll de filer som init har lagt

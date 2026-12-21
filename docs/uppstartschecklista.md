@@ -7,6 +7,7 @@ Bocka av och skriv datum. Manuella och externa steg sorteras efter ledtid och lo
 - [ ] GitHub-organisation och ägarkonto bestämda
 - [ ] Git-identitet per katalog (`includeIf` i gitconfig) och rätt SSH-nyckel
 - [ ] `gh` inloggad med rättigheten `workflow`
+- [ ] `uv` och Python 3.11 eller senare installerade (Spec Kit och arbetssättets prov)
 - [ ] Commit-adress: noreply-adress satt i alla gitconfig-filer innan första commit
 - [ ] Organisationen: tvåfaktor krävs, förval av säkerhet för nya repon, appar bara på valda repon
 - [ ] Molnkonto och region valda. Plattformens begränsningar (regioner, policyer) lästa och noterade
