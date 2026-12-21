@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import agarens_godkannande as skript
 
 AGARE = frozenset({"hangvar"})
-AGENT = "dj-piggvar-agent[bot]"
+AGENT = "exempel-agent[bot]"
 HUVUD = "abc123"
 
 
@@ -98,8 +98,8 @@ def test_pr_fran_en_fork_ar_rod() -> None:
 def test_las_pr_tolkar_svaren_fran_github() -> None:
     pr = skript.las_pr(
         pr_json='{"user": {"login": "hangvar"}, "head": {"sha": "abc123", "ref": "gren",'
-        ' "repo": {"full_name": "Zappiamo-AB/dj-piggvar"}},'
-        ' "base": {"repo": {"full_name": "Zappiamo-AB/dj-piggvar"}}}',
+        ' "repo": {"full_name": "Zappiamo-AB/exempel"}},'
+        ' "base": {"repo": {"full_name": "Zappiamo-AB/exempel"}}}',
         aktivitet_json='[[{"actor": {"login": "hangvar"}}], [{"actor": {"login": "x[bot]"}}]]',
         granskningar_json='[[{"user": {"login": "hangvar"}, "state": "APPROVED",'
         ' "commit_id": "abc123"}]]',
@@ -112,7 +112,7 @@ def test_las_pr_tolkar_svaren_fran_github() -> None:
 def test_las_pr_utan_kallrepo_raknas_som_fork() -> None:
     pr = skript.las_pr(
         pr_json='{"user": {"login": "hangvar"}, "head": {"sha": "abc123", "ref": "gren",'
-        ' "repo": null}, "base": {"repo": {"full_name": "Zappiamo-AB/dj-piggvar"}}}',
+        ' "repo": null}, "base": {"repo": {"full_name": "Zappiamo-AB/exempel"}}}',
         aktivitet_json="[[]]",
         granskningar_json="[[]]",
     )

@@ -11,6 +11,14 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
 import agenttoken as skript
+from agentprojekt import Projekt
+from exempelprojekt import EXEMPEL
+
+
+@pytest.fixture(autouse=True)
+def exempelprojektet(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Proven gäller exempelprojektets app, inte mallens `agent/projekt.json`."""
+    monkeypatch.setattr(skript, "PROJEKT", EXEMPEL)
 
 NU = 1_800_000_000
 GILTIG_HOGST = 600  # GitHubs gräns från iat till exp
@@ -40,7 +48,7 @@ def test_base64url_saknar_utfyllnad_och_tecken_som_inte_far_sta_i_en_url() -> No
 def test_det_som_signeras_ar_huvud_och_innehall() -> None:
     huvud, innehall = skript.osignerad_jwt(NU).split(".")
     assert _avkoda(huvud) == {"alg": "RS256", "typ": "JWT"}
-    assert _avkoda(innehall)["iss"] == skript.APP_ID
+    assert _avkoda(innehall)["iss"] == "1000"
 
 
 def test_jwt_galler_fran_en_minut_bakat_och_hogst_tio_minuter() -> None:
@@ -81,12 +89,12 @@ def test_en_trasig_nyckel_ger_ett_fel_utan_nyckeln_i_texten() -> None:
 def test_forfragan_galler_installationen_och_bara_det_har_repot() -> None:
     forfragan = skript.tokenforfragan("jwt-text")
     assert forfragan.full_url == (
-        f"https://api.github.com/app/installations/{skript.INSTALLATION_ID}/access_tokens"
+        "https://api.github.com/app/installations/2000/access_tokens"
     )
     assert forfragan.get_method() == "POST"
     assert forfragan.get_header("Authorization") == "Bearer jwt-text"
     assert isinstance(forfragan.data, bytes)
-    assert json.loads(forfragan.data)["repositories"] == ["dj-piggvar"]
+    assert json.loads(forfragan.data)["repositories"] == ["exempel"]
 
 
 def test_forfragan_ber_inte_om_ratt_till_arbetsfloden() -> None:
@@ -250,3 +258,13 @@ def test_skriptet_gar_att_kora_med_datorns_egen_python() -> None:
     )
     assert svar.returncode == 1
     assert svar.stderr.startswith("agenttoken: ")
+
+
+def test_utan_appens_id_ges_ett_tydligt_fel(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(skript, "PROJEKT", Projekt(namn="tomt", repo="Zappiamo-AB/tomt"))
+    with pytest.raises(skript.Tokenfel, match="agent/projekt.json"):
+        skript.kontrollera_appen()
+
+
+def test_nyckelns_variabel_ar_densamma_i_alla_projekt() -> None:
+    assert skript.NYCKEL_VARIABEL == "AGENT_NYCKEL"

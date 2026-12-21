@@ -16,9 +16,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
 import agentprofil
 import agentskydd as skript
+from agentprojekt import Projekt
+from exempelprojekt import EXEMPEL
 
 START = 1_000_000.0
 MINUT = 60.0
+
+
+@pytest.fixture(autouse=True)
+def exempelprojektets_skydd(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Proven gäller exempelprojektet, inte mallens `agent/projekt.json`."""
+    skyddat, har_skyddat = skript.skyddade_monster(EXEMPEL)
+    monkeypatch.setattr(skript, "SKYDDAT", skyddat)
+    monkeypatch.setattr(skript, "HAR_SKYDDAT", har_skyddat)
+    monkeypatch.setattr(agentprofil, "PROJEKT", EXEMPEL)
 
 
 @pytest.fixture
@@ -1100,3 +1111,45 @@ def test_en_katalog_som_inte_ar_ett_git_repo_ger_ett_fel_och_ingen_fil(
     utskrift = capsys.readouterr()
     assert utskrift.out == ""
     assert skript.ANVANDNING not in utskrift.err, "felet ska gälla git-repot, inte argumenten"
+
+
+# --- Projektets inställning ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "fil",
+    [
+        ".specify/memory/constitution.md",
+        "specs/001-arbetssatt/spec.md",
+        ".claude/agents/testskrivare.md",
+        ".github/workflows/ci.yml",
+        "agent/projekt.json",
+        "scripts/agentskydd.py",
+        "scripts/agentprojekt.py",
+        "Makefile",
+        ".mcp.json",
+    ],
+)
+def test_karnans_skydd_galler_i_alla_projekt(fil: str) -> None:
+    skyddat, _ = skript.skyddade_monster(Projekt(namn="tomt", repo="Zappiamo-AB/tomt"))
+    assert skyddat.fullmatch(fil.casefold())
+
+
+def test_projektets_filer_och_kataloger_skyddas() -> None:
+    projekt = Projekt(
+        namn="go", repo="Zappiamo-AB/go", skyddade_filer=("go.mod",), skyddade_kataloger=("infra",)
+    )
+    skyddat, har_skyddat = skript.skyddade_monster(projekt)
+    assert skyddat.fullmatch("go.mod")
+    assert skyddat.fullmatch("infra/main.tf")
+    assert not skyddat.fullmatch("internal/sortera.go")
+    assert har_skyddat.fullmatch("infra")
+
+
+def test_en_installning_som_inte_gar_att_lasa_nekar_allt(
+    monkeypatch: pytest.MonkeyPatch, projekt: Path
+) -> None:
+    monkeypatch.setattr(skript, "PROJEKTFEL", "agent/projekt.json: namn saknas")
+    skal = _bash("git status", projekt)
+    assert skal is not None
+    assert "agent/projekt.json" in skal

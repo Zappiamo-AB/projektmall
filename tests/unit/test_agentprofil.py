@@ -14,15 +14,23 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
 import agentprofil as skript
+from agentprojekt import Projekt
+from exempelprojekt import EXEMPEL
 
-WORKTREE = "/Users/agare/orca/dj-piggvar/Övergripande-frågor"
-GITDIR = "/Users/agare/repon/dj-piggvar/.git"
+WORKTREE = "/Users/agare/orca/exempel/Övergripande-frågor"
+GITDIR = "/Users/agare/repon/exempel/.git"
 EGEN_GITDATA = f"{GITDIR}/worktrees/overgripande"  # sessionens worktree i gits data
-KLON = "/Users/agare/.local/share/dj-piggvar-agent/regler"
-HEM = "/Users/agare/.local/share/dj-piggvar-agent/hem/djp-101500-4711"  # sessionens egen
+KLON = "/Users/agare/.local/share/exempel-agent/regler"
+HEM = "/Users/agare/.local/share/exempel-agent/hem/djp-101500-4711"  # sessionens egen
 CLAUDE_TOKEN = "op://valv/claude/credential"
-GITCONFIG = "/Users/agare/.local/state/dj-piggvar-agent/sessioner/20261213-djp/delat/gitconfig"
-REPO = "/repos/Zappiamo-AB/dj-piggvar"
+GITCONFIG = "/Users/agare/.local/state/exempel-agent/sessioner/20261213-djp/delat/gitconfig"
+REPO = "/repos/Zappiamo-AB/exempel"
+
+
+@pytest.fixture(autouse=True)
+def exempelprojektet(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Proven gäller exempelprojektet, inte mallens `agent/projekt.json`."""
+    monkeypatch.setattr(skript, "PROJEKT", EXEMPEL)
 
 
 def _session(codescene_token: str = "") -> skript.Session:
@@ -93,7 +101,7 @@ def test_tackningens_baslinje_och_mattens_historik_ar_skrivskyddade(fil: str) ->
     assert f'(deny file-write* (literal "{WORKTREE}/{fil}"))' in _regler()
 
 
-GIT = "/Users/agare/repon/dj-piggvar/\\.git"  # huvudrepots .git som mönster
+GIT = "/Users/agare/repon/exempel/\\.git"  # huvudrepots .git som mönster
 
 
 def _git_regler() -> list[str]:
@@ -166,7 +174,7 @@ def test_worktreens_pekare_till_gits_data_ar_skrivskyddad() -> None:
 def test_inget_eget_repo_gar_att_skapa_inne_i_worktreen() -> None:
     """Ett repo i en underkatalog som läggs in som undermodul får sin konfiguration läst av
     `git status` i worktreen, också när ägaren eller Orca kör det utanför sandlådan."""
-    worktree = "/Users/agare/orca/dj-piggvar/Övergripande-frågor"
+    worktree = "/Users/agare/orca/exempel/Övergripande-frågor"
     assert f'(deny file-write* (regex #"^{worktree}/(.+/)?\\.git(/.*)?$"))' in _regler()
 
 
@@ -271,7 +279,7 @@ def test_bara_en_kort_lista_miljovariabler_slapps_in() -> None:
     assert "HOME" in tillatna
     for namn in tillatna:
         assert "TOKEN" not in namn
-        assert not namn.startswith(("ORCA", "DJPIGGVAR", "OP_", "AWS"))
+        assert not namn.startswith(("ORCA", "AGENT_", "OP_", "AWS"))
 
 
 def test_sessionen_far_bara_skriva_i_sin_egen_katalog() -> None:
@@ -370,7 +378,7 @@ def test_nono_godkanner_profilen(tmp_path: Path) -> None:
     assert svar.returncode == 0, svar.stdout + svar.stderr
 
 
-TJANSTEKONTOTS_VARIABLER = ("OP_SERVICE_ACCOUNT_TOKEN", "DJPIGGVAR_TJANSTEKONTO_TOKEN")
+TJANSTEKONTOTS_VARIABLER = ("OP_SERVICE_ACCOUNT_TOKEN", "AGENT_TJANSTEKONTO_TOKEN")
 
 
 def _poster_som_slapper_in(namn: str, profil: dict[str, object]) -> list[str]:
@@ -392,9 +400,9 @@ def test_tjanstekontots_token_nar_inte_sandladan(namn: str) -> None:
     ("monster", "namn"),
     [
         ("OP_*", "OP_SERVICE_ACCOUNT_TOKEN"),
-        ("DJPIGGVAR_*", "DJPIGGVAR_TJANSTEKONTO_TOKEN"),
+        ("DJPIGGVAR_*", "AGENT_TJANSTEKONTO_TOKEN"),
         ("*_TOKEN", "OP_SERVICE_ACCOUNT_TOKEN"),
-        ("*", "DJPIGGVAR_TJANSTEKONTO_TOKEN"),
+        ("*", "AGENT_TJANSTEKONTO_TOKEN"),
     ],
 )
 def test_ett_monster_som_slapper_in_tjanstekontots_token_upptacks(
@@ -411,3 +419,44 @@ def test_monstret_for_sprakvariabler_slapper_inte_in_tjanstekontots_token() -> N
     assert _poster_som_slapper_in("LC_ALL", profil) == ["LC_*"]
     for namn in TJANSTEKONTOTS_VARIABLER:
         assert "LC_*" not in _poster_som_slapper_in(namn, profil)
+
+
+# --- Projektets inställning ------------------------------------------------------------------
+
+
+def test_profilen_heter_som_projektets_agent() -> None:
+    meta = _profil()["meta"]
+    assert isinstance(meta, dict)
+    assert meta["name"] == "exempel-agent"
+
+
+def test_nonos_bas_och_grupper_ar_projektets(monkeypatch: pytest.MonkeyPatch) -> None:
+    go = dataclasses.replace(EXEMPEL, nono_bas="go-dev", nono_grupper=())
+    monkeypatch.setattr(skript, "PROJEKT", go)
+    profilen = _profil()
+    assert profilen["extends"] == "go-dev"
+    assert profilen["groups"] == {"include": []}
+
+
+def test_projektets_skyddade_filer_och_kataloger_ar_skrivskyddade() -> None:
+    regler = _regler()
+    assert f'(deny file-write* (subpath "{WORKTREE}/infra"))' in regler
+    assert f'(deny file-write* (literal "{WORKTREE}/config/prisregler.toml"))' in regler
+    assert f'(deny file-write* (literal "{WORKTREE}/scripts/agentprojekt.py"))' in regler
+    assert f'(deny file-write* (literal "{WORKTREE}/Makefile"))' in regler
+
+
+def test_utan_projektets_vardar_nas_bara_github_och_anthropic(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(skript, "PROJEKT", Projekt(namn="tomt", repo="Zappiamo-AB/tomt"))
+    natverk = _profil()["network"]
+    assert isinstance(natverk, dict)
+    assert set(natverk["allow_domain"]) == {"api.anthropic.com", "api.github.com", "github.com"}
+
+
+def test_github_anropen_galler_projektets_repo(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(skript, "PROJEKT", Projekt(namn="go", repo="Zappiamo-AB/go"))
+    skrivande = [anrop for anrop in _tillatna_anrop() if anrop["method"] != "GET"]
+    assert skrivande
+    assert all(anrop["path"].startswith("/repos/Zappiamo-AB/go/") for anrop in skrivande)

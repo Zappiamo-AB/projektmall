@@ -7,12 +7,14 @@ har det starten läser (`agent/` och `scripts/agentprofil.py`), en worktree till
 repo och falska `nono` och `op` först i PATH. De falska programmen skriver sina argument i en
 logg, den falska `nono` också sin PATH, och `nono --version` svarar med versionen i
 `FALSK_NONO_VERSION`, i samma form som nono själv (`nono 0.84.0`).
-Med `DJPIGGVAR_AGENT_FRAN_KLONEN=1` hämtar starten inte `main`.
+Med `AGENT_FRAN_KLONEN=1` hämtar starten inte `main`. Klonens `agent/projekt.json` är mallens,
+med exempelprojektets app, och katalogerna heter efter projektets namn.
 
 Den lägsta och den prövade versionen av nono är 0.84.0 (research R44 punkt 2 och 3): en äldre
 nono stoppar starten med ett fel innan sessionen startar, och en nyare ger en varning.
 """
 
+import json
 import os
 import shutil
 import subprocess
@@ -23,6 +25,13 @@ import pytest
 
 ROT = Path(__file__).resolve().parents[2]
 STARTEN = ROT / "agent" / "start.sh"
+NAMN = json.loads((ROT / "agent" / "projekt.json").read_text(encoding="utf-8"))["namn"]
+APPEN = {
+    "namn": "exempel-agent",
+    "app_id": "1000",
+    "installation_id": "2000",
+    "anvandar_id": "3000",
+}
 LAGSTA = "0.84.0"
 
 FALSK_NONO = """#!/bin/sh
@@ -39,7 +48,7 @@ echo "op $*" >>"${FALSK_LOGG}"
 """
 
 INSTALLNINGAR = (
-    "DJPIGGVAR_AGENT_NYCKEL=op://agent/nyckel\nDJPIGGVAR_CLAUDE_TOKEN=op://agent/claude\n"
+    "AGENT_NYCKEL=op://agent/nyckel\nAGENT_CLAUDE_TOKEN=op://agent/claude\n"
 )
 
 GIT_MILJO = {
@@ -72,17 +81,30 @@ def _git(katalog: Path, hem: Path, *argument: str) -> None:
     subprocess.run(["git", *argument], cwd=katalog, env=miljo, check=True, capture_output=True)
 
 
+def _klonen(hem: Path) -> Path:
+    return hem / ".local" / "share" / f"{NAMN}-agent" / "regler"
+
+
+def _skriv_klonens_projekt(hem: Path, app: dict[str, str]) -> None:
+    installningen = json.loads((ROT / "agent" / "projekt.json").read_text(encoding="utf-8"))
+    installningen["app"] = app
+    fil = _klonen(hem) / "agent" / "projekt.json"
+    fil.write_text(json.dumps(installningen), encoding="utf-8")
+
+
 def _skapa_hemmet(hem: Path) -> None:
     """Gits inställning som starten kräver, inställningsfilen och klonen."""
     hem.mkdir()
     (hem / ".gitconfig").write_text("[safe]\n\tbareRepository = explicit\n", encoding="utf-8")
-    installningar = hem / ".config" / "dj-piggvar-agent" / "installningar"
+    installningar = hem / ".config" / f"{NAMN}-agent" / "installningar"
     installningar.parent.mkdir(parents=True)
     installningar.write_text(INSTALLNINGAR, encoding="utf-8")
-    klonen = hem / ".local" / "share" / "dj-piggvar-agent" / "regler"
+    klonen = _klonen(hem)
     shutil.copytree(ROT / "agent", klonen / "agent")
+    _skriv_klonens_projekt(hem, APPEN)
     (klonen / "scripts").mkdir()
-    shutil.copy(ROT / "scripts" / "agentprofil.py", klonen / "scripts" / "agentprofil.py")
+    for skriptet in ("agentprofil.py", "agentprojekt.py"):
+        shutil.copy(ROT / "scripts" / skriptet, klonen / "scripts" / skriptet)
 
 
 def _skapa_worktreen(katalog: Path, hem: Path) -> Path:
@@ -118,8 +140,8 @@ def _miljon(starten: Starten, nono_version: str, kataloger: list[str]) -> dict[s
     return {
         "PATH": ":".join(kataloger),
         "HOME": str(starten.hem),
-        "DJPIGGVAR_AGENT_FRAN_KLONEN": "1",
-        "DJPIGGVAR_TJANSTEKONTO_TOKEN": "falsk-token",
+        "AGENT_FRAN_KLONEN": "1",
+        "AGENT_TJANSTEKONTO_TOKEN": "falsk-token",
         "FALSK_NONO_VERSION": nono_version,
         "FALSK_LOGG": str(starten.logg),
         **GIT_MILJO,
@@ -229,3 +251,23 @@ def test_nono_far_ovriga_kataloger_i_path_i_samma_ordning(starten: Starten) -> N
 
     assert resultat.returncode == 0, resultat.stderr
     assert _path_som_nono_fick(starten) == _vanliga_kataloger(starten), _anropen(starten)
+
+
+def test_sessionens_git_identitet_ar_projektets_app(starten: Starten) -> None:
+    resultat = _starta(starten)
+
+    assert resultat.returncode == 0, resultat.stderr
+    sessioner = starten.hem / ".local" / "state" / f"{NAMN}-agent" / "sessioner"
+    gitconfig = next(sessioner.glob("*/delat/gitconfig")).read_text(encoding="utf-8")
+    assert "\tname = exempel-agent[bot]\n" in gitconfig
+    assert "\temail = 3000+exempel-agent[bot]@users.noreply.github.com\n" in gitconfig
+
+
+def test_utan_appen_i_installningen_startar_ingen_session(starten: Starten) -> None:
+    _skriv_klonens_projekt(starten.hem, {})
+
+    resultat = _starta(starten)
+
+    assert resultat.returncode != 0
+    assert not _sessionen_startade(starten), _anropen(starten)
+    assert "anvandar_id" in resultat.stderr, resultat.stderr
