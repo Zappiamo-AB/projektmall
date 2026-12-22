@@ -12,8 +12,14 @@ Del av [research för 001-arbetssatt](../research.md).
    reservationsverktyg som räknar med alla specar, och en CI-kontroll fäller dubbletter i öppna
    PR:er. Uppgifts-id tas med `python3 scripts/uppgifter.py nasta`, som räknar med `main`,
    öppna PR:er och alla lokala worktrees. `scripts/konflikter.py` märker en PR med etiketten
-   `konflikt` när den tar ett id som redan finns på `main`. Beslut, krav och scenarier har
-   ännu inget verktyg och numreras för hand efter samma kontroll.
+   `konflikt` när den tar ett id som redan finns på `main`. Beslutens nummer tas på samma sätt
+   med `python3 scripts/uppgifter.py nasta-research`. `kontrollera-research` fallerar när två
+   beslut i `specs/*/research/` har samma nummer, och den körs med enhetstesterna i CI.
+   `konflikter.py` märker också en PR vars nya beslut tar ett nummer som finns på `main`. Ett
+   beslut som byter namn och behåller sitt nummer är ingen krock. Krav och scenarier numreras
+   inom en spec och en user story. Där ger två sessioner som tar samma nummer en textkonflikt
+   i `spec.md`, så de behöver inget eget verktyg (ägarens beslut 2026-12-22: "Beslut, krav
+   täcks av git").
 4. En uppgift markeras som pågående (assignee eller rad i `tasks.md`) innan arbetet börjar, och
    sessionen kontrollerar öppna grenar och PR:er efter sina id.
 5. Ett beslut per fil, med ett index. Filer som många sessioner skriver i delas upp så att två

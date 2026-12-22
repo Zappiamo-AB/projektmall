@@ -1,4 +1,4 @@
-# Märker öppna PR:er som har konflikt eller id-krock med main (beslut R5). GitHub kör inte arbetsflödena
+# Märker öppna PR:er som har konflikt, eller id- eller research-krock med main (beslut R5). GitHub kör inte arbetsflödena
 # för pull_request när en PR har konflikt, så utan etiketten ser PR:en bara ut att sakna
 # kontroller. Körs när main ändras och när en PR uppdateras.
 #
