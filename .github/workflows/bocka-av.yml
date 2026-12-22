@@ -11,7 +11,7 @@
 #
 # I samma commit lägger jobbet till en rad i docs/matt/historik.json med måtten från PR:ens sista
 # körning av CI (artefakten matt, beslut R8), också när PR:en inte bockar av någon uppgift.
-# Saknas artefakten får historiken ingen rad, med en notis.
+# Saknas artefakten, eller går måtten inte att läsa, får historiken ingen rad, med en notis.
 #
 # Jobbet framdrift skriver sedan klara/alla uppgifter i varje fas-issue och sist i titeln,
 # så att framdriften syns där issuen visas, till exempel på korten i Orca.
@@ -101,9 +101,11 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           PR_TEXT="$(cat ../pr-text.md)" python3 scripts/uppgifter.py bocka-av | tee -a "$GITHUB_STEP_SUMMARY"
           if [ -f ../matt/matt.json ] && [ -f scripts/matt.py ]; then
+            # Ett trasigt mått får inte stoppa avbockningen, som redan har ändrat tasks.md.
             python3 scripts/matt.py historik --matten ../matt/matt.json \
-              --commit "$SHA" --datum "$(date -u +%F)" --pr "$PR"
-            git add docs/matt/historik.json
+              --commit "$SHA" --datum "$(date -u +%F)" --pr "$PR" \
+              || echo "::warning::Måtten från #$PR gick inte att läsa, så historiken fick ingen rad."
+            git add docs/matt/historik.json 2>/dev/null || true
           fi
           if git diff --quiet HEAD; then
             exit 0

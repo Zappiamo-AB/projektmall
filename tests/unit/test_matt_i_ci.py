@@ -53,3 +53,14 @@ def test_bocka_av_sparar_matten_i_historiken() -> None:
     assert "--name matt" in texten
     assert "scripts/matt.py historik" in texten
     assert "chore(tasks): bocka av uppgifterna och spara måtten" in texten
+
+
+def test_matten_sparas_bara_nar_insamlingen_lyckades() -> None:
+    texten = _texten(_arbetsflodet("ci.yml")["jobs"]["projekt"])
+    assert "scripts/matt_insamling.py > matt.tmp" in texten
+    assert "mv matt.tmp matt.json" in texten
+
+
+def test_ett_trasigt_matt_stoppar_inte_avbockningen() -> None:
+    texten = _texten(_arbetsflodet("bocka-av.yml")["jobs"]["bocka-av"])
+    assert '|| echo "::warning::Måtten från #$PR gick inte att läsa' in texten

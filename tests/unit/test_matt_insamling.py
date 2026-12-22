@@ -120,3 +120,12 @@ def test_en_grind_utan_avsnitt_ger_matt_som_saknas(tmp_path: Path) -> None:
     assert matten["luckor"] is None
     assert matten["cykler"] is None
     assert matten["dubbletter"] is None
+
+
+def test_tomma_lcov_filer_ger_tackning_som_saknas(tmp_path: Path) -> None:
+    rot = _projekt(tmp_path)
+    skriv(rot, ".tackning/unit.lcov", "")
+    skriv(rot, ".tackning/e2e.lcov", "")
+    matten = _matten(rot)
+    assert matten["tackning"] is None
+    assert matten["tackning_alla"] is None

@@ -184,14 +184,22 @@ class Tackningen:
         return [niva for niva in nivaer if not self.datafilen(niva).exists()]
 
     def grindens_total(self) -> Andelen:
-        """Totalen för grindens nivåer. Stannar med ett fel när data saknas för någon."""
+        """Totalen för grindens nivåer. Stannar med ett fel när data saknas för någon, eller när
+        filerna inte har några rader i källorna, så att det inte blir 100 %."""
         saknade = self.saknade_nivaer()
         if saknade:
             raise SystemExit(
                 f"Täckningsdata saknas i {self.data} för {', '.join(saknade)}. "
                 "Kör testerna med täckning först, så jämförs ingen för låg siffra."
             )
-        return summan(self.andelarna(self.installningen.grindens_nivaer).values())
+        total = summan(self.andelarna(self.installningen.grindens_nivaer).values())
+        if total.alla == 0:
+            raise SystemExit(
+                f"LCOV-filerna i {self.data} har inga rader i källorna "
+                f"{', '.join(self.installningen.kallor) or '(alla)'}. Kontrollera att testverktyget "
+                "skrev rätt fil och att sökvägarna börjar med en källkatalog."
+            )
+        return total
 
 
 def andelen_i_kallan(andelar: dict[str, Andelen], kalla: str) -> Andelen:

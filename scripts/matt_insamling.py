@@ -45,17 +45,22 @@ def har_avsnittet(rot: Path, namn: str) -> bool:
     return isinstance(installningen.get(namn), dict)
 
 
+def _procenten(andelar: dict[str, tackning.Andelen]) -> float | None:
+    """Täckningen i procent, eller None när filerna inte har några rader."""
+    total = tackning.summan(andelar.values())
+    return total.procent if total.alla else None
+
+
 def tackningens_matt(rot: Path, data: Path | None) -> dict[str, Any]:
     """Grindens total och täckningen med alla nivåer, eller None när datan saknas."""
     if not har_avsnittet(rot, "tackning"):
         return _saknas(TACKNINGENS_MATT)
     tackningen = tackning.tackningen(argparse.Namespace(rot=rot, data=data))
-    nivaer = tackningen.installningen.nivaer
-    total = None if tackningen.saknade_nivaer() else tackningen.grindens_total().procent
-    alla = tackningen.andelarna(nivaer) if tackningen.datafilerna(nivaer) else None
+    installningen = tackningen.installningen
+    grindens = tackningen.andelarna(installningen.grindens_nivaer)
     return {
-        "tackning": total,
-        "tackning_alla": None if alla is None else tackning.summan(alla.values()).procent,
+        "tackning": None if tackningen.saknade_nivaer() else _procenten(grindens),
+        "tackning_alla": _procenten(tackningen.andelarna(installningen.nivaer)),
     }
 
 

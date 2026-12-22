@@ -71,7 +71,9 @@ jobs:
             echo "::notice::Inga mått: projektet har ingen Makefile med check eller ingen config/grindar.json."
             exit 0
           fi
-          python3 scripts/matt_insamling.py > matt.json
+          # Till en temporär fil, så att ingen tom matt.json laddas upp när insamlingen fallerar.
+          python3 scripts/matt_insamling.py > matt.tmp
+          mv matt.tmp matt.json
           cat matt.json
           {
             echo "## Täckningen per testnivå"

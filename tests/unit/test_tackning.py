@@ -156,3 +156,14 @@ def test_utan_avsnittet_tackning_fallerar_skriptet_tydligt(tmp_path: Path) -> No
     resultat = kor("tackning.py", tmp_path)
     assert resultat.returncode == 1
     assert "config/grindar.json" in resultat.stderr and "tackning" in resultat.stderr
+
+
+@pytest.mark.parametrize("innehall", ["", _lcov(("app/src/a.py", [(1, 1)], []))])
+def test_grinden_fallerar_nar_grindens_nivaer_saknar_rader(rot: Path, innehall: str) -> None:
+    """En tom LCOV-fil, eller filer utanför källorna, får inte bli 100 % täckning."""
+    skriv_json(rot, "config/tackning-baslinje.json", {"total": 50.0})
+    skriv(rot, ".tackning/unit.lcov", innehall)
+    skriv(rot, ".tackning/integration.lcov", innehall)
+    resultat = kor("tackningsgrind.py", rot)
+    assert resultat.returncode == 1
+    assert "inga rader" in resultat.stderr
