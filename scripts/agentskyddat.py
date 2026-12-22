@@ -53,6 +53,9 @@ KARNANS_FILER = (
     "scripts/kravmatris.py",
     "scripts/kravmatris_data.py",
     "scripts/kravmatrisgrind.py",
+    "scripts/matt.py",
+    "scripts/matt_insamling.py",
+    "docs/matt/historik.json",
 )
 
 

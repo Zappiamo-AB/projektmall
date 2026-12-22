@@ -247,8 +247,7 @@ def test_ett_matt_som_saknas_i_alla_punkter_visas_inte_som_linje() -> None:
     """Täckningen med alla nivåer har aldrig mätts, så täckningsgrafen har bara
     linjen för grindens täckning, och ingen linje är tom."""
     historiken = [
-        _rad(nummer, _main_i_mergen(nummer) | {"tackning_alla": None})
-        for nummer in range(1, 4)
+        _rad(nummer, _main_i_mergen(nummer) | {"tackning_alla": None}) for nummer in range(1, 4)
     ]
     matten = PR_MATTEN | {"tackning_alla": None}
 
