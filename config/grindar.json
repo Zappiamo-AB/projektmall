@@ -1,0 +1,22 @@
+{
+  "arkitektur": {
+    "kontexter": "src/exempel",
+    "kompositionsrot": "ingangar",
+    "beroenden": ["python3", "scripts/adaptrar/python_beroenden.py", "--kontexter", "src/exempel"],
+    "dubbletter": {
+      "kataloger": ["src"],
+      "format": ["python"],
+      "filandelser": [".py"],
+      "jscpd": ["npx", "--prefix", "{rot}", "--no-install", "jscpd"]
+    }
+  },
+  "tackning": {
+    "data": ".tackning",
+    "nivaer": ["unit", "integration", "e2e"],
+    "grindens_nivaer": ["unit", "integration"],
+    "kallor": ["src", "scripts"]
+  },
+  "kravmatris": {
+    "tester": ["uv", "run", "python", "scripts/adaptrar/python_tester.py"]
+  }
+}

@@ -9,6 +9,10 @@
 # Avbockningscommiten har [skip ci], så varken CI, driftsättningen eller det här arbetsflödet
 # körs en gång till.
 #
+# I samma commit lägger jobbet till en rad i docs/matt/historik.json med måtten från PR:ens sista
+# körning av CI (artefakten matt, beslut R8), också när PR:en inte bockar av någon uppgift.
+# Saknas artefakten, eller går måtten inte att läsa, får historiken ingen rad, med en notis.
+#
 # Jobbet framdrift skriver sedan klara/alla uppgifter i varje fas-issue och sist i titeln,
 # så att framdriften syns där issuen visas, till exempel på korten i Orca.
 # Det körs vid varje push till main, eftersom även nya uppgifter ändrar framdriften. Samma
@@ -40,9 +44,11 @@ jobs:
   bocka-av:
     runs-on: ubuntu-latest
     environment: bocka-av
+    # actions: read för att hämta måtten från PR:ens körning av CI.
     permissions:
       contents: read
       pull-requests: read
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
       SHA: ${{ github.sha }}
@@ -64,6 +70,21 @@ jobs:
         run: |
           echo "::warning::Hemligheten BOCKA_AV_NYCKEL saknas. Bocka av uppgifterna från #$PR för hand (docs/uppstartschecklista.md, avsnitt C)."
           echo "Avbockningen hoppades över: hemligheten BOCKA_AV_NYCKEL saknas." >> "$GITHUB_STEP_SUMMARY"
+      # Den senaste körningen av CI för PR:ens sista commit, och dess artefakt matt.
+      - name: Hämta måtten från PR:ens sista körning
+        if: steps.pr.outputs.nummer != '' && env.HAR_NYCKEL == 'true'
+        env:
+          PR: ${{ steps.pr.outputs.nummer }}
+        run: |
+          HEAD_SHA=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.head.sha')
+          KORNING=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=pull_request&head_sha=$HEAD_SHA" \
+            --jq '.workflow_runs[0].id // ""')
+          if [ -n "$KORNING" ] && gh run download "$KORNING" --repo "$GITHUB_REPOSITORY" --name matt --dir matt; then
+            echo "Måtten från CI-körningen $KORNING läggs till i docs/matt/historik.json." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::notice::Måtten från #$PR saknas (ingen artefakt matt), så docs/matt/historik.json får ingen rad."
+            echo "Historiken fick ingen rad: måtten från #$PR saknas." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: steps.pr.outputs.nummer != '' && env.HAR_NYCKEL == 'true'
         with:
@@ -79,10 +100,17 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           PR_TEXT="$(cat ../pr-text.md)" python3 scripts/uppgifter.py bocka-av | tee -a "$GITHUB_STEP_SUMMARY"
-          if git diff --quiet; then
+          if [ -f ../matt/matt.json ] && [ -f scripts/matt.py ]; then
+            # Ett trasigt mått får inte stoppa avbockningen, som redan har ändrat tasks.md.
+            python3 scripts/matt.py historik --matten ../matt/matt.json \
+              --commit "$SHA" --datum "$(date -u +%F)" --pr "$PR" \
+              || echo "::warning::Måtten från #$PR gick inte att läsa, så historiken fick ingen rad."
+            git add docs/matt/historik.json 2>/dev/null || true
+          fi
+          if git diff --quiet HEAD; then
             exit 0
           fi
-          git commit -am "chore(tasks): bocka av uppgifterna från #$PR [skip ci]"
+          git commit -am "chore(tasks): bocka av uppgifterna och spara måtten från #$PR [skip ci]"
           for forsok in 1 2 3; do
             git push origin HEAD:main && exit 0
             git pull --rebase origin main

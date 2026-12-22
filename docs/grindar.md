@@ -1,0 +1,179 @@
+# Grindarna: arkitektur, täckning och kravmatris
+
+Tre grindar jämför projektet med en baslinje som bara får bli bättre (beslut R8 i
+`specs/001-arbetssatt/research/R8-grindar.md`). Grindarna fallerar när något blir sämre, säger
+till när något blir bättre och ändrar aldrig baslinjen själva.
+
+| Grind | Fallerar när | Baslinje |
+|-------|--------------|----------|
+| `scripts/arkitekturgrind.py` | en ny kontext, en ny kontext i fan-in eller fan-out, en ny cykel, ett nytt filpar med dubbletter, en kommentar `jscpd:ignore`, ett nytt par filer i olika kontexter som ändras ihop | `config/arkitektur-baslinje.json` |
+| `scripts/tackningsgrind.py` | den totala täckningen (rader och grenar) är lägre | `config/tackning-baslinje.json` |
+| `scripts/kravmatrisgrind.py` | ett acceptansscenario utan test som inte står bland de kända luckorna, eller ett test vars märkning eller namn inte stämmer med specen | `config/kravmatris-baslinje.json` |
+
+Kärnan är Python med bara standardbiblioteket, som hookarna, och fungerar med macOS
+`/usr/bin/python3` (3.9). Det som beror på domänkodens språk lämnas av en *adapter*, ett
+kommando som skriver JSON på stdout, och av testverktygets LCOV-fil. Inställningen står i
+`config/grindar.json`. Grindarna, inställningen, baslinjerna och `scripts/adaptrar/` hör till
+kärnans skydd, liksom måtten i varje PR (`scripts/matt.py`, `scripts/matt_insamling.py` och
+`docs/matt/historik.json`), så en autonom session kan inte sänka ribban.
+
+## Inställningen
+
+`config/grindar.json` har ett avsnitt per grind. Ett skript kräver bara sitt eget avsnitt. I
+ett kommando byts `{rot}` mot projektets rot, och kommandot körs i roten.
+
+```json
+{
+  "arkitektur": {
+    "kontexter": "src/exempel",
+    "kompositionsrot": "ingangar",
+    "beroenden": ["python3", "scripts/adaptrar/python_beroenden.py", "--kontexter", "src/exempel"],
+    "dubbletter": {
+      "kataloger": ["src"],
+      "format": ["python"],
+      "filandelser": [".py"],
+      "jscpd": ["npx", "--prefix", "{rot}", "--no-install", "jscpd"]
+    }
+  },
+  "tackning": {
+    "data": ".tackning",
+    "nivaer": ["unit", "integration", "e2e"],
+    "grindens_nivaer": ["unit", "integration"],
+    "kallor": ["src", "scripts"]
+  },
+  "kravmatris": {
+    "tester": ["uv", "run", "python", "scripts/adaptrar/python_tester.py"]
+  }
+}
+```
+
+- `arkitektur.kontexter`: katalogen med en underkatalog per avgränsad kontext. Den används för
+  att se vilka filer i gitloggen som hör till vilken kontext.
+- `arkitektur.kompositionsrot`: kontexten som kopplar ihop de andra. Den får bero på alla och
+  räknas inte som kontext. Får saknas.
+- `arkitektur.dubbletter`: utan `kataloger` körs inte jscpd, och projektet har då ingen grind för
+  dubbletter. jscpd låses i projektets `package.json` (`npm install --save-dev --save-exact
+  jscpd`), så att grinden inte hämtar paket när den körs.
+- `tackning.grindens_nivaer`: nivåerna som grinden jämför tillsammans. E2E brukar stå utanför,
+  eftersom den inte körs i varje jobb.
+- `tackning.kallor`: katalogerna som räknas. En tom lista räknar alla filer i LCOV-filerna.
+
+## Formaten
+
+**Beroendena** (`arkitektur.beroenden`) är kontexterna med de andra kontexterna som var och en
+beror på. Varje kontext som nämns ska själv vara en nyckel, och kompositionsroten tas med:
+
+```json
+{"beroenden": {"bokning": ["gemensamt"], "mejl": ["bokning", "gemensamt"], "gemensamt": [], "ingangar": ["bokning", "mejl"]}}
+```
+
+**Testerna** (`kravmatris.tester`) är ett objekt per test. `niva` är testnivån, som katalogen
+under `tests/`. `markningar` är paren av spec och scenario som testet hör till. `bevis` är
+scenarierna som testet sparar ett bevis för (skärmbild), och `bevis_utan_strang` säger att ett
+bevis tas med ett id som inte står som text i koden. `fel` är testfilerna som adaptern inte
+kunde läsa, och då fallerar grinden.
+
+```json
+{"tester": [{"id": "tests/unit/test_boka.py::test_us1_s1_bokar", "niva": "unit", "namn": "test_us1_s1_bokar",
+             "markningar": [["001", "us1_s1"]], "bevis": [], "bevis_utan_strang": false}],
+ "fel": []}
+```
+
+Testets namn ska ha scenariots id (`test_us1_s1_…`, eller `test_001_us1_s1_…` med specen), och id:t
+i namnet ska stämma med märkningen.
+
+**Täckningen** är en LCOV-fil per testnivå i datakatalogen: `.tackning/<niva>.lcov`. Grinden
+räknar raderna (`DA`) och grenarna (`BRDA`).
+
+## Adaptrar per språk
+
+| Språk | Beroenden | Tester med märkning | LCOV |
+|-------|-----------|---------------------|------|
+| Python | `scripts/adaptrar/python_beroenden.py` (följer med, bara standardbiblioteket) | `scripts/adaptrar/python_tester.py` (följer med, kräver pytest) med `@pytest.mark.scenario("001", "us1_s1")` | `pytest --cov --cov-branch` och sedan `coverage lcov -o .tackning/<niva>.lcov` |
+| Go | skriv en adapter som läser `go list -json ./...` och för varje paket under kontexternas katalog tar `Imports` som ligger i en annan kontext | skriv en adapter som läser en kommentar `// scenario: 001 us1_s1` ovanför varje `func Test…` | `go test -coverprofile` och `gcov2lcov` |
+| Rust | skriv en adapter som läser `use crate::<kontext>` i varje fil under `src/<kontext>/` | skriv en adapter som läser en kommentar `// scenario: 001 us1_s1` ovanför varje `#[test]` | `cargo llvm-cov --lcov --branch` |
+
+En ny adapter läggs i `scripts/adaptrar/` med prov i `tests/unit/`, och kommandot skrivs i
+`config/grindar.json`. Adaptern får vara skriven i projektets eget språk.
+
+## Makefile och CI
+
+Grindarna körs från projektets `Makefile`, så att `make check` och CI kör dem. Exempel för
+Python med två testnivåer:
+
+```make
+test:  ## Testerna med täckning per nivå i .tackning/
+	mkdir -p .tackning
+	for niva in unit integration; do \
+	  COVERAGE_FILE=.tackning/$$niva.coverage uv run pytest tests/$$niva --cov --cov-branch -q && \
+	  COVERAGE_FILE=.tackning/$$niva.coverage uv run coverage lcov -o .tackning/$$niva.lcov || exit 1; \
+	done
+
+arkitekturgrind:  ## Arkitekturmåtten mot config/arkitektur-baslinje.json
+	python3 scripts/arkitekturgrind.py
+
+tackningsgrind: test  ## Den totala täckningen mot config/tackning-baslinje.json
+	python3 scripts/tackningsgrind.py
+
+kravmatrisgrind:  ## Luckorna och avvikelserna i kravmatrisen mot baslinjen
+	python3 scripts/kravmatrisgrind.py
+
+check: lint arkitekturgrind kravmatrisgrind tackningsgrind
+
+# Rapporterna och baslinjerna. En ny baslinje motiveras i PR:en.
+arkitekturmatt:
+	@python3 scripts/arkitekturmatt.py
+tackning:
+	@python3 scripts/tackning.py
+kravmatris:
+	@python3 scripts/kravmatris.py
+arkitekturbaslinje:
+	python3 scripts/arkitekturmatt.py --skriv-baslinjen
+tackningsbaslinje:
+	python3 scripts/tackning.py --skriv-baslinjen
+kravmatrisbaslinje:
+	python3 scripts/kravmatris.py --skriv-baslinjen
+```
+
+Arkitekturgrindens historik behöver hela gitloggen och `origin/main`. Jobbet *Projektets
+kontroller* i `.github/workflows/ci.yml` hämtar därför med `fetch-depth: 0`. Grenens commits
+räknas som en commit, som de blir efter squash-mergen, och avbockningarna (`chore(tasks)`)
+räknas inte.
+
+## Måtten i varje PR
+
+Varje PR får en kommentar med måtten, värdet på `main` och skillnaden, och trendgrafer i
+Mermaid över de senaste 20 mergarna. Måtten är täckningen för grindens nivåer och för alla
+nivåer, scenarierna med test, luckorna, avvikelserna, cyklerna, beroendena, paren som ändras
+ihop och de dubblerade blocken. En grind utan avsnitt i `config/grindar.json` ger mått som
+saknas.
+
+- Jobbet *Projektets kontroller* kör `scripts/matt_insamling.py` efter `make check`, också när
+  den fallerar, och sparar måtten som artefakten `matt`. Rapporterna för täckningen och
+  kravmatrisen står i jobbets sammanfattning. Jobbet har bara läsrätt, eftersom det kör PR:ens
+  kod.
+- Jobbet *Måtten i PR:en* checkar ut `main` (PR:ens bas), läser artefakten och skriver eller
+  uppdaterar kommentaren med `scripts/matt.py`. Det har rätt att skriva på PR:er men kör ingen
+  kod från PR:en, och `matt.py` tar bara emot tal för de kända måtten. Det körs inte för PR:er
+  från forkar eller från Dependabot.
+- *Bocka av* lägger efter varje merge till en rad i `docs/matt/historik.json` med måtten från
+  PR:ens sista körning, i samma commit som avbockningen.
+
+Kommentaren och historiken kommer igång av sig själva när projektet har en `Makefile` med
+`check` och en ifylld `config/grindar.json`. Historiken börjar med den första mergen efter det.
+
+## Första baslinjen
+
+1. Fyll i `config/grindar.json` för projektets språk och kontexter.
+2. Kör `make arkitekturbaslinje`, `make test` och `make tackningsbaslinje`, och
+   `make kravmatrisbaslinje`.
+3. Committa baslinjerna i samma PR som `Makefile`, med en rad om varför de ser ut som de gör.
+   Trösklarna i arkitekturbaslinjen (`dubbletter.min_tokens`, `historik.fonster`,
+   `historik.min_commits_par` och `historik.min_commits_testfil`) behålls när baslinjen skrivs om.
+
+## Kända begränsningar
+
+- Spårningen av anrop mellan kontexterna i ett scenarios tester (`make spar` i DJ Piggvar) och
+  täckningen per scenario finns inte i mallen. Båda kräver språkets egen instrumentering.
+- Python-adaptern för beroenden räknar bara importer i filerna under kontexternas kataloger,
+  inte dynamiska importer (`importlib`).

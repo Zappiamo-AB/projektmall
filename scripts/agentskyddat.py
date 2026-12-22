@@ -1,7 +1,8 @@
 """Det som en autonom session inte får skriva: kärnan och projektets egna tillägg.
 
 Kärnan är skyddad i alla projekt: specarna, constitution, `.claude/`, `.github/`, `agent/`,
-skripten som skyddar sessionen och `Makefile`. Projektets egna skyddade filer och kataloger
+skripten som skyddar sessionen, `Makefile` och grindarna med
+baslinjerna och adaptrarna. Projektets egna skyddade filer och kataloger
 står i `agent/projekt.json` (scripts/agentprojekt.py). Hooken (scripts/agentskydd.py) nekar
 skrivningar i allt detta, och profilen (scripts/agentprofil.py) skrivskyddar det i sandlådan.
 
@@ -17,7 +18,8 @@ from pathlib import Path
 import agentprojekt
 from agentprojekt import Projekt
 
-KARNANS_KATALOGER = (".claude", ".github", "agent")
+# Adaptrarna lämnar grindarnas data, så en session som ändrar dem kan sänka ribban.
+KARNANS_KATALOGER = (".claude", ".github", "agent", "scripts/adaptrar")
 KARNANS_FILER = (
     ".mcp.json",
     ".specify/memory/constitution.md",
@@ -35,6 +37,25 @@ KARNANS_FILER = (
     "scripts/omradesskydd.py",
     # `make check` är projektets gemensamma gränssnitt för alla kontroller.
     "Makefile",
+    # Grindarna, deras inställning och baslinjerna (beslut R8). En session får inte sänka
+    # ribban, till exempel genom att lägga till en lucka i baslinjen.
+    "config/grindar.json",
+    "config/arkitektur-baslinje.json",
+    "config/tackning-baslinje.json",
+    "config/kravmatris-baslinje.json",
+    "scripts/grindinstallning.py",
+    "scripts/arkitekturmatt.py",
+    "scripts/arkitekturhistorik.py",
+    "scripts/arkitekturdubbletter.py",
+    "scripts/arkitekturgrind.py",
+    "scripts/tackning.py",
+    "scripts/tackningsgrind.py",
+    "scripts/kravmatris.py",
+    "scripts/kravmatris_data.py",
+    "scripts/kravmatrisgrind.py",
+    "scripts/matt.py",
+    "scripts/matt_insamling.py",
+    "docs/matt/historik.json",
 )
 
 

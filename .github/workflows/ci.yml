@@ -6,7 +6,10 @@
 #   specs/*/tasks.md (beslut R5).
 # - "Projektets kontroller" kör `make check`, som är projektets gemensamma gränssnitt för lint,
 #   typkontroll, arkitektur och tester. Mallen har ingen Makefile, så jobbet säger det och är grönt.
-#   Ett projekt ska ha en Makefile med målet check innan första PR:en med kod.
+#   Ett projekt ska ha en Makefile med målet check innan första PR:en med kod. Jobbet räknar
+#   också grindarnas mått och sparar dem som artefakten matt (beslut R8).
+#
+# Jobbet "Måtten i PR:en" skriver måtten som en kommentar på PR:en, med skripten från main.
 #
 # Utcheckningarna sparar inte jobbets token i .git/config, där koden som jobbet kör kan läsa den.
 name: CI
@@ -48,6 +51,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          # Hela gitloggen och origin/main, som arkitekturgrindens historik läser (beslut R8).
+          fetch-depth: 0
       # [PROJEKT: installera språkets verktyg här, till exempel actions/setup-go eller
       # dtolnay/rust-toolchain, fäst med commitens SHA och taggen i en kommentar.]
       - name: make check
@@ -56,4 +61,87 @@ jobs:
             make check
           else
             echo "::notice::Ingen Makefile med målet check. Lägg till den innan första PR:en med kod."
+          fi
+      # Måtten och rapporterna, också när make check fallerar, så att kommentaren visar dem.
+      # Jobbet har bara läsrätt, eftersom det kör PR:ens kod (beslut R7 punkt 5, R8).
+      - name: Måtten och rapporterna
+        if: ${{ !cancelled() }}
+        run: |
+          if [ ! -f Makefile ] || ! grep -q '^check:' Makefile || [ ! -f config/grindar.json ]; then
+            echo "::notice::Inga mått: projektet har ingen Makefile med check eller ingen config/grindar.json."
+            exit 0
+          fi
+          # Till en temporär fil, så att ingen tom matt.json laddas upp när insamlingen fallerar.
+          python3 scripts/matt_insamling.py > matt.tmp
+          mv matt.tmp matt.json
+          cat matt.json
+          {
+            echo "## Täckningen per testnivå"
+            echo '```'
+            python3 scripts/tackning.py || true
+            echo '```'
+            echo "## Kravmatrisen"
+            echo '```'
+            python3 scripts/kravmatris.py || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Spara måtten för kommentaren och historiken
+        if: ${{ !cancelled() && hashFiles('matt.json') != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: matt
+          path: matt.json
+
+  # Kommentaren med måtten på PR:en. Jobbet kör inte PR:ens kod: det checkar ut main (PR:ens
+  # bas) och läser bara artefakten med måtten, som scripts/matt.py kontrollerar. Inte från en
+  # fork och inte på Dependabots PR:er, där token bara får läsa.
+  matt:
+    name: Måtten i PR:en
+    needs: projekt
+    if: >-
+      !cancelled()
+      && github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: Hämta måtten
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        continue-on-error: true
+        with:
+          name: matt
+          path: matt
+      - name: Skriv eller uppdatera kommentaren på PR:en
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ ! -f scripts/matt.py ]; then
+            echo "::notice::scripts/matt.py finns inte på main än, så ingen kommentar."
+            exit 0
+          fi
+          if [ ! -f matt/matt.json ]; then
+            echo "::notice::Inga mått från Projektets kontroller, så ingen kommentar."
+            exit 0
+          fi
+          # Med pipefail fäller en misslyckad sökning steget, i stället för att ett tomt id ger
+          # en ny kommentar.
+          set -o pipefail
+          LANKEN="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          python3 scripts/matt.py kommentar --matten matt/matt.json --lanken "$LANKEN" > kommentar.md
+          ID=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+            --jq '.[] | {id, body, user: {login: .user.login}}' \
+            | python3 scripts/matt.py kommentar-id)
+          if [ -n "$ID" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$ID" -F body=@kommentar.md > /dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@kommentar.md > /dev/null
           fi

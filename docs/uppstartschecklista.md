@@ -76,8 +76,11 @@ Bocka av och skriv datum. Manuella och externa steg sorteras efter ledtid och lo
 - [ ] Framdriftsvy i det verktyg ägaren tittar i
 - [ ] Ett beslut per fil (research/ med index), och alla löpnummer (task-id, beslut, krav,
       scenarier) från ett gemensamt reservationsverktyg med CI-kontroll mot dubbletter i öppna PR:er
+- [ ] `config/grindar.json` ifylld för språket, adaptrar för språk utan adapter i mallen, och
+      grindarna i `make check` (`docs/grindar.md`)
 - [ ] Arkitekturgrind med baslinje (cykler, dubbletter, filer som ändras ihop)
-- [ ] Täckning på alla testnivåer och scenariomärkning av tester
+- [ ] Täckning på alla testnivåer (LCOV per nivå) och scenariomärkning av tester, med
+      täckningens och kravmatrisens baslinjer
 - [ ] Tidsgräns på varje testkommando
 - [ ] Alla worktrees under en gemensam katalog som sessionerna har behörighet till
 - [ ] Ägarens skal och operativsystem i CLAUDE.md
