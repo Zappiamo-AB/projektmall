@@ -13,14 +13,17 @@ Nya lärdomar skrivs in där först och förs sedan in här.
 | `.github/pull_request_template.md` | PR-mall med task-id, bevis per scenario och skärmbilder |
 | `docs/uppstartschecklista.md` | Det som ska vara klart innan första spec och första merge |
 | `docs/drift.md` | Mall för engångssteg och driftlogg |
+| `docs/grindar.md` | Arkitekturgrinden, täckningsgrinden och kravmatrisens grind: inställningen, formaten, adaptrar per språk och Makefile |
 | `docs/autonomt.md` | Autonoma sessioner: uppsättning, start, skydden, felsökning och kända begränsningar |
 | `SECURITY.md` | Hur säkerhetshål i mallen rapporteras. Repot är publikt |
-| `specs/001-arbetssatt/` | Startspec för arbetssättet: besluten om teknikstack, mallen, roller, granskning, parallella sessioner, autonoma sessioner och publika repon |
+| `specs/001-arbetssatt/` | Startspec för arbetssättet: besluten om teknikstack, mallen, roller, granskning, parallella sessioner, autonoma sessioner och publika repon och språkoberoende grindar |
 | `.claude/agents/` | Subagenterna `utforskare`, `testskrivare`, `implementerare`, `forgranskare` och `efterarbetare` |
 | `.claude/skills/` | `granska-pr`, `kodhalsa`, `acceptanstester`, `lager-och-kontexter` och `autonom-session` |
 | `scripts/omradesskydd.py`, `scripts/subagentskydd.py` | Hookarna som håller subagenterna till sina områden (Python, bara standardbiblioteket) |
 | `.claude/omraden.json` | Testfilernas mönster. Ta med `tests/**` i alla språk, så att hookarnas prov i `tests/unit/` hör till testskrivaren, till exempel `["tests/**"]` (Python), `["**/*_test.go", "tests/**"]` (Go) eller `["tests/**", "src/**/tests.rs"]` (Rust) |
 | `scripts/uppgifter.py` | Nästa lediga uppgifts-id (`python3 scripts/uppgifter.py nasta`), avbockning efter merge och framdriften i fasernas issues och på boarden |
+| `scripts/arkitektur*.py`, `scripts/tackning*.py`, `scripts/kravmatris*.py`, `scripts/grindinstallning.py` | Grindarnas kärna (Python, bara standardbiblioteket), med inställningen i `config/grindar.json` |
+| `scripts/adaptrar/` | Python-adaptrarna som lämnar beroendena och testerna till grindarna |
 | `scripts/konflikter.py` | Etiketten `konflikt` på PR:er med textkonflikt eller id-krock mot `main` |
 | `agent/`, `scripts/agent*.py` | Sandlådan för autonoma sessioner (nono, macOS): starten, hookarna och projektets inställning `agent/projekt.json`. Se `docs/autonomt.md` |
 | `scripts/agarens_godkannande.py` | Kontrollen *Ägarens godkännande* på PR:er som agentens app har skapat eller pushat till |
@@ -70,6 +73,7 @@ körs i det nya repot, aldrig här.
 6. Fyll i `namn` och `repo` i `agent/projekt.json`, och resten när sandlådan ska användas
    (`docs/autonomt.md`).
 7. Välj teknikstacken med ägaren och skriv beslutet i `specs/001-arbetssatt/research/R1-teknikstack.md`.
+   Fyll sedan i `config/grindar.json` för språket och kontexterna (`docs/grindar.md`).
    Mallen är oberoende av domänkodens språk. Arbetssättets verktyg kräver `python3`.
 8. Kör `/speckit-constitution` och fyll i alla `[PROJEKT: …]`-platshållare.
 9. Fortsätt med checklistans avsnitt B och C. En kopia från mallen får inte med rulesetet,
@@ -87,9 +91,12 @@ Varje projekt äger sina kopior och tar själv initiativ till att pröva nyheter
   `#[cfg(test)] mod tests;`).
 - `scripts/uppgifter.py nasta` reserverar bara uppgifts-id. Beslut, krav och scenarier numreras
   för hand, och sessionen kontrollerar öppna grenar och PR:er innan den tar ett nummer.
+- Grindarna har adaptrar för Python. Ett projekt i Go eller Rust skriver sina egna
+  (`docs/grindar.md`). Spårningen av anrop i ett scenarios tester (`make spar`), täckningen per
+  scenario och måtten i varje PR finns inte i mallen.
 - Sandlådan för autonoma sessioner fungerar bara på macOS, och skydden är prövade med nono
   0.84.0. Övriga kända hål står i `docs/autonomt.md`, *Kända begränsningar*.
 
 ## Ursprung
 
-Version 1.7.1, 2026-12-22. `specify init` med flaggorna i Spec Kit v1.5.1 (`--integration` i stället för `--ai`), installationen låst till en release och var klonen ska ligga. Tidigare: 1.7.0 (2026-12-22, repot är en mall på GitHub och nya projekt är publika repon, R7), 1.6.0 (2026-12-21, sandlådan för autonoma sessioner från DJ Piggvar, med projektets inställningar i `agent/projekt.json`, och kontrollen *Ägarens godkännande*), 1.5.0 (2026-12-21, kontrollerna i CI), 1.4.0 (2026-12-21, roller, granskningsflöde och startspec), 1.3.0 (2026-12-21, säkerhetsanalysen), 1.2.0 (2026-12-20), 1.1.0 (2026-12-14, constitution 2.6.0) och 1.0.0 (2026-12-12, constitution 2.3.1).
+Version 1.8.0, 2026-12-22. Grindarna för arkitektur, täckning och kravmatris, oberoende av språk med adaptrar för Python (R8). Tidigare: 1.7.1 (2026-12-22, `specify init` med flaggorna i Spec Kit v1.5.1), 1.7.0 (2026-12-22, repot är en mall på GitHub och nya projekt är publika repon, R7), 1.6.0 (2026-12-21, sandlådan för autonoma sessioner från DJ Piggvar, med projektets inställningar i `agent/projekt.json`, och kontrollen *Ägarens godkännande*), 1.5.0 (2026-12-21, kontrollerna i CI), 1.4.0 (2026-12-21, roller, granskningsflöde och startspec), 1.3.0 (2026-12-21, säkerhetsanalysen), 1.2.0 (2026-12-20), 1.1.0 (2026-12-14, constitution 2.6.0) och 1.0.0 (2026-12-12, constitution 2.3.1).

@@ -48,6 +48,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          # Hela gitloggen och origin/main, som arkitekturgrindens historik läser (beslut R8).
+          fetch-depth: 0
       # [PROJEKT: installera språkets verktyg här, till exempel actions/setup-go eller
       # dtolnay/rust-toolchain, fäst med commitens SHA och taggen i en kommentar.]
       - name: make check
