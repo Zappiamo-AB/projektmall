@@ -21,11 +21,11 @@ Nya lärdomar skrivs in där först och förs sedan in här.
 | `.claude/skills/` | `granska-pr`, `kodhalsa`, `acceptanstester`, `lager-och-kontexter` och `autonom-session` |
 | `scripts/omradesskydd.py`, `scripts/subagentskydd.py` | Hookarna som håller subagenterna till sina områden (Python, bara standardbiblioteket) |
 | `.claude/omraden.json` | Testfilernas mönster. Ta med `tests/**` i alla språk, så att hookarnas prov i `tests/unit/` hör till testskrivaren, till exempel `["tests/**"]` (Python), `["**/*_test.go", "tests/**"]` (Go) eller `["tests/**", "src/**/tests.rs"]` (Rust) |
-| `scripts/uppgifter.py` | Nästa lediga uppgifts-id (`python3 scripts/uppgifter.py nasta`), avbockning efter merge och framdriften i fasernas issues och på boarden |
+| `scripts/uppgifter.py` | Nästa lediga uppgifts-id (`python3 scripts/uppgifter.py nasta`) och beslutsnummer (`nasta-research`), kontrollen av unika beslutsnummer (`kontrollera-research`), avbockning efter merge och framdriften i fasernas issues och på boarden |
 | `scripts/arkitektur*.py`, `scripts/tackning*.py`, `scripts/kravmatris*.py`, `scripts/grindinstallning.py` | Grindarnas kärna (Python, bara standardbiblioteket), med inställningen i `config/grindar.json` |
 | `scripts/matt.py`, `scripts/matt_insamling.py` | Måtten i varje PR (kommentaren med tabell och trend) och historiken i `docs/matt/historik.json` efter merge |
 | `scripts/adaptrar/` | Python-adaptrarna som lämnar beroendena och testerna till grindarna |
-| `scripts/konflikter.py` | Etiketten `konflikt` på PR:er med textkonflikt eller id-krock mot `main` |
+| `scripts/konflikter.py` | Etiketten `konflikt` på PR:er med textkonflikt, eller id- eller research-krock mot `main` |
 | `agent/`, `scripts/agent*.py` | Sandlådan för autonoma sessioner (nono, macOS): starten, hookarna och projektets inställning `agent/projekt.json`. Se `docs/autonomt.md` |
 | `scripts/agarens_godkannande.py` | Kontrollen *Ägarens godkännande* på PR:er som agentens app har skapat eller pushat till |
 | `.github/workflows/` | `ci.yml` (arbetssättets prov, projektets `make check` och måtten i PR:en), `bocka-av.yml`, `konflikter.yml`, `agentgranskning.yml` och `agarens-godkannande.yml` |
@@ -90,8 +90,8 @@ Varje projekt äger sina kopior och tar själv initiativ till att pröva nyheter
 - Rust: enhetstester som står i samma fil som koden kan inte delas mellan testskrivaren och
   implementeraren. Lägg testerna i egna filer (`tests/` eller `src/**/tests.rs` med
   `#[cfg(test)] mod tests;`).
-- `scripts/uppgifter.py nasta` reserverar bara uppgifts-id. Beslut, krav och scenarier numreras
-  för hand, och sessionen kontrollerar öppna grenar och PR:er innan den tar ett nummer.
+- Krav och scenarier har inget reservationsverktyg. De numreras i sin spec, där två sessioner som
+  tar samma nummer får en textkonflikt i `spec.md`.
 - Grindarna har adaptrar för Python. Ett projekt i Go eller Rust skriver sina egna
   (`docs/grindar.md`). Spårningen av anrop i ett scenarios tester (`make spar`) och täckningen per
   scenario finns inte i mallen.
@@ -100,4 +100,4 @@ Varje projekt äger sina kopior och tar själv initiativ till att pröva nyheter
 
 ## Ursprung
 
-Version 1.8.0, 2026-12-22. Grindarna för arkitektur, täckning och kravmatris, oberoende av språk med adaptrar för Python, och måtten i varje PR (R8). Tidigare: 1.7.1 (2026-12-22, `specify init` med flaggorna i Spec Kit v1.5.1), 1.7.0 (2026-12-22, repot är en mall på GitHub och nya projekt är publika repon, R7), 1.6.0 (2026-12-21, sandlådan för autonoma sessioner från DJ Piggvar, med projektets inställningar i `agent/projekt.json`, och kontrollen *Ägarens godkännande*), 1.5.0 (2026-12-21, kontrollerna i CI), 1.4.0 (2026-12-21, roller, granskningsflöde och startspec), 1.3.0 (2026-12-21, säkerhetsanalysen), 1.2.0 (2026-12-20), 1.1.0 (2026-12-14, constitution 2.6.0) och 1.0.0 (2026-12-12, constitution 2.3.1).
+Version 1.9.0, 2026-12-22. Beslutens nummer tas med `nasta-research`, kontrolleras i CI och märks med `konflikt` vid en krock (R5). Tidigare: 1.8.0 (2026-12-22, grindarna för arkitektur, täckning och kravmatris med adaptrar för Python, och måtten i varje PR, R8), 1.7.1 (2026-12-22, `specify init` med flaggorna i Spec Kit v1.5.1), 1.7.0 (2026-12-22, repot är en mall på GitHub och nya projekt är publika repon, R7), 1.6.0 (2026-12-21, sandlådan för autonoma sessioner från DJ Piggvar, med projektets inställningar i `agent/projekt.json`, och kontrollen *Ägarens godkännande*), 1.5.0 (2026-12-21, kontrollerna i CI), 1.4.0 (2026-12-21, roller, granskningsflöde och startspec), 1.3.0 (2026-12-21, säkerhetsanalysen), 1.2.0 (2026-12-20), 1.1.0 (2026-12-14, constitution 2.6.0) och 1.0.0 (2026-12-12, constitution 2.3.1).

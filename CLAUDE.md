@@ -46,12 +46,12 @@ den här filen. Lägg projektets egna regler under "Projektet" längst ner.
 - Fråga vilket konto och vilken organisation som ska äga repot innan `gh repo create`.
 - Ett godkännande att merga gäller bara de PR-nummer som nämndes.
 - Paxa uppgiften (assignee eller rad i `tasks.md`) innan du börjar, och ta nya task-id med
-  `python3 scripts/uppgifter.py nasta`. Det gäller alla löpnummer (beslut, krav, scenarier),
-  och de som verktyget inte räknar tas för hand efter samma kontroll. Kontrollera öppna grenar
-  och PR:er efter dina id innan du börjar. Bocka inte av i `tasks.md` i PR:en, skriv
+  `python3 scripts/uppgifter.py nasta`, och nya beslutsnummer med `nasta-research`. Krav och
+  scenarier numreras i sin spec, där git ger en textkonflikt om två sessioner tar samma nummer.
+  Kontrollera öppna grenar och PR:er efter dina id innan du börjar. Bocka inte av i `tasks.md` i PR:en, skriv
   "Klara uppgifter: …" i beskrivningen. Etiketten `konflikt` betyder att CI inte körs förrän
-  grenen är ombaserad på `main`, eller att PR:ens nya uppgifts-id har tagits på `main`: ta då
-  ett nytt id med `nasta`.
+  grenen är ombaserad på `main`, eller att PR:ens nya uppgifts-id eller beslutsnummer har
+  tagits på `main`: ta då ett nytt med `nasta` eller `nasta-research`.
 
 ## Efter push och merge
 
