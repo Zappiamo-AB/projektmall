@@ -62,10 +62,14 @@ UPPGIFTSRAD = re.compile(r"^- \[[ Xx]\] (T\d+)\b", re.MULTILINE)
 TASKS_FIL = re.compile(r"specs/[^/]+/tasks\.md")
 TASKS_FIL_I_DIFF = re.compile(r"^\+\+\+ b/(specs/[^/]+/tasks\.md)$", re.MULTILINE)
 RESEARCH_FIL = re.compile(r"specs/[^/]+/research/R(\d+)-[^/]*\.md")
-# En fil som diffen skapar eller ändrar, och en som den tar bort eller ändrar. Ett omdöpt beslut
-# utan ändrat innehåll har bara raderna `rename from` och `rename to`.
-NY_FIL_I_DIFF = re.compile(r"^(?:\+\+\+ b/|rename to )(\S+)$", re.MULTILINE)
-GAMMAL_FIL_I_DIFF = re.compile(r"^(?:--- a/|rename from )(\S+)$", re.MULTILINE)
+# Filerna i en diff. Ett omdöpt beslut utan ändrat innehåll har bara raderna `rename from` och
+# `rename to`. Git citerar en sökväg med tecken över ASCII: `+++ "b/…spr\303\245k.md"`.
+NY_FIL_I_DIFF = re.compile(r"^\+\+\+ (.+)$", re.MULTILINE)
+GAMMAL_FIL_I_DIFF = re.compile(r"^--- (.+)$", re.MULTILINE)
+DOPT_TILL_I_DIFF = re.compile(r"^rename to (.+)$", re.MULTILINE)
+DOPT_FRAN_I_DIFF = re.compile(r"^rename from (.+)$", re.MULTILINE)
+DIFFENS_FILER = re.compile(r"^diff --git ", re.MULTILINE)
+CITERAD_SOKVAG = re.compile(r'".*"')
 OPPEN_UPPGIFT = r"^- \[ \] {id}\b"
 KLARA_RAD = re.compile(r"^Klara uppgifter:(.*)$", re.MULTILINE | re.IGNORECASE)
 UPPGIFTS_ID = re.compile(r"\bT\d+\b")
@@ -251,19 +255,37 @@ def research_filer_i_katalog(katalog: Path) -> set[str]:
     return {fil.relative_to(katalog).as_posix() for fil in filer}
 
 
-def _beslut_i_diff(monster: re.Pattern[str], diff: str) -> list[str]:
-    filer = set(monster.findall(diff))
-    return sorted(fil for fil in filer if researchnumret(fil) is not None)
+def avciterad_sokvag(sokvag: str) -> str:
+    """Sökvägen utan gits citattecken. `"spr\\303\\245k.md"` blir `språk.md`."""
+    if not CITERAD_SOKVAG.fullmatch(sokvag):
+        return sokvag
+    utan_escape = sokvag[1:-1].encode("ascii").decode("unicode_escape")
+    return utan_escape.encode("latin-1").decode("utf-8")
+
+
+def _sokvagar(monster: re.Pattern[str], text: str, prefix: str = "") -> set[str]:
+    """Sökvägarna som `monster` hittar i `text`, avciterade och utan `prefix` (`a/` eller `b/`)."""
+    sokvagar = (avciterad_sokvag(traff.strip()) for traff in monster.findall(text))
+    return {sokvag.removeprefix(prefix) for sokvag in sokvagar}
+
+
+def _bara_beslut(filer: Iterable[str]) -> list[str]:
+    return sorted(fil for fil in set(filer) if researchnumret(fil) is not None)
 
 
 def research_filer_i_diff(diff: str) -> list[str]:
     """Besluten som en diff skapar, ändrar eller döper om till."""
-    return _beslut_i_diff(NY_FIL_I_DIFF, diff)
+    nya = _sokvagar(NY_FIL_I_DIFF, diff, "b/") | _sokvagar(DOPT_TILL_I_DIFF, diff)
+    return _bara_beslut(nya)
 
 
 def borttagna_research_filer_i_diff(diff: str) -> list[str]:
-    """Besluten som en diff tar bort, ändrar eller döper om från."""
-    return _beslut_i_diff(GAMMAL_FIL_I_DIFF, diff)
+    """Besluten som en diff tar bort eller döper om från. Ett ändrat beslut räknas inte."""
+    borttagna = _sokvagar(DOPT_FRAN_I_DIFF, diff)
+    for fil in DIFFENS_FILER.split(diff):
+        if "\ndeleted file mode " in fil:
+            borttagna |= _sokvagar(GAMMAL_FIL_I_DIFF, fil, "a/")
+    return _bara_beslut(borttagna)
 
 
 def dubbla_researchnummer(filer: Iterable[str]) -> dict[str, list[str]]:
@@ -444,7 +466,10 @@ def _uppgifter_i_oppna_pr() -> set[str]:
 
 def _filer_pa_main(monster: re.Pattern[str]) -> list[str]:
     """Filerna under `specs/` på `origin/main` vars sökväg är hela `monster`."""
-    utskrift = _kor("git", "ls-tree", "-r", "--name-only", "origin/main", "--", "specs")
+    utskrift = _kor(
+        "git", "-c", "core.quotePath=false",
+        "ls-tree", "-r", "--name-only", "origin/main", "--", "specs",
+    )  # fmt: skip
     return [fil for fil in utskrift.splitlines() if monster.fullmatch(fil)]
 
 

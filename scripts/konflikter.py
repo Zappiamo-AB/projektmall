@@ -197,7 +197,8 @@ def krockande_researchnummer(diff: str, pa_main: list[str]) -> list[str]:
     `pa_main` är sökvägarna från roten till besluten i `specs/*/research/` på `main`. Numren är
     unika i hela repot, så samma nummer i en annan spec är också en krock. Ett beslut med samma
     sökväg som på `main` räknas inte: en staplad PR vars bas har squash-mergats har kvar basens
-    filer i sin diff. Ett nummer vars gamla fil diffen tar bort eller döper om räknas inte heller.
+    filer i sin diff. Ett nummer vars gamla fil diffen tar bort eller döper om räknas inte heller,
+    men ett nummer vars fil bara ändras gör det.
     """
     nya_filer = [fil for fil in research_filer_i_diff(diff) if fil not in pa_main]
     borttagna = researchnummer_i_filer(borttagna_research_filer_i_diff(diff))
