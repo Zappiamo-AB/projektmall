@@ -16,7 +16,12 @@ Del av [research för 001-arbetssatt](../research.md).
    för alla språk. Testfilerna i historiken är de som matchar `.claude/omraden.json`.
 5. Grindarna, inställningen, baslinjerna och `scripts/adaptrar/` hör till kärnans skydd för
    autonoma sessioner (R6).
-6. Spårningen av anrop i ett scenarios tester (`make spar`) och täckningen per scenario tas inte
+6. Varje PR får en kommentar med måtten och trenden över de senaste mergarna, och historiken
+   sparas i `docs/matt/historik.json` efter varje merge. Måtten räknas utan skrivrätt i jobbet
+   som kör PR:ens kod, och kommentaren skrivs i ett eget jobb med skripten från `main` (R7
+   punkt 5). Täckningen av TypeScript under e2e i DJ Piggvar ersätts av täckningen med alla
+   nivåer.
+7. Spårningen av anrop i ett scenarios tester (`make spar`) och täckningen per scenario tas inte
    med, eftersom de kräver språkets egen instrumentering. De står som kända begränsningar.
 
 **Motivering**: Grindarna i DJ Piggvar (research R42 och R43 där) var skrivna för Python, med
@@ -24,7 +29,8 @@ grimp, coverage.py och pytests insamling. Mallen ska fungera för Go och Rust oc
 valde 2026-12-22 en gemensam kärna med adaptrar framför en kopia per språk. Jämförelsen med
 baslinjen, cyklerna, dubbletterna och historiken är samma i alla språk, så den skrivs en gång.
 Det som skiljer, hur beroenden och märkningar läses, är litet och går att skriva i projektets
-eget språk. Ägaren valde också att alla tre grindarna kommer i en PR.
+eget språk. Ägaren valde också att alla tre grindarna kommer i en PR, och bad sedan att måtten i varje PR
+skulle följa med.
 
 **Alternativ som övervägdes**:
 

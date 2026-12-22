@@ -14,7 +14,8 @@ Kärnan är Python med bara standardbiblioteket, som hookarna, och fungerar med 
 `/usr/bin/python3` (3.9). Det som beror på domänkodens språk lämnas av en *adapter*, ett
 kommando som skriver JSON på stdout, och av testverktygets LCOV-fil. Inställningen står i
 `config/grindar.json`. Grindarna, inställningen, baslinjerna och `scripts/adaptrar/` hör till
-kärnans skydd, så en autonom session kan inte sänka ribban.
+kärnans skydd, liksom måtten i varje PR (`scripts/matt.py`, `scripts/matt_insamling.py` och
+`docs/matt/historik.json`), så en autonom session kan inte sänka ribban.
 
 ## Inställningen
 
@@ -139,6 +140,28 @@ kontroller* i `.github/workflows/ci.yml` hämtar därför med `fetch-depth: 0`. 
 räknas som en commit, som de blir efter squash-mergen, och avbockningarna (`chore(tasks)`)
 räknas inte.
 
+## Måtten i varje PR
+
+Varje PR får en kommentar med måtten, värdet på `main` och skillnaden, och trendgrafer i
+Mermaid över de senaste 20 mergarna. Måtten är täckningen för grindens nivåer och för alla
+nivåer, scenarierna med test, luckorna, avvikelserna, cyklerna, beroendena, paren som ändras
+ihop och de dubblerade blocken. En grind utan avsnitt i `config/grindar.json` ger mått som
+saknas.
+
+- Jobbet *Projektets kontroller* kör `scripts/matt_insamling.py` efter `make check`, också när
+  den fallerar, och sparar måtten som artefakten `matt`. Rapporterna för täckningen och
+  kravmatrisen står i jobbets sammanfattning. Jobbet har bara läsrätt, eftersom det kör PR:ens
+  kod.
+- Jobbet *Måtten i PR:en* checkar ut `main` (PR:ens bas), läser artefakten och skriver eller
+  uppdaterar kommentaren med `scripts/matt.py`. Det har rätt att skriva på PR:er men kör ingen
+  kod från PR:en, och `matt.py` tar bara emot tal för de kända måtten. Det körs inte för PR:er
+  från forkar eller från Dependabot.
+- *Bocka av* lägger efter varje merge till en rad i `docs/matt/historik.json` med måtten från
+  PR:ens sista körning, i samma commit som avbockningen.
+
+Kommentaren och historiken kommer igång av sig själva när projektet har en `Makefile` med
+`check` och en ifylld `config/grindar.json`. Historiken börjar med den första mergen efter det.
+
 ## Första baslinjen
 
 1. Fyll i `config/grindar.json` för projektets språk och kontexter.
@@ -154,5 +177,3 @@ räknas inte.
   täckningen per scenario finns inte i mallen. Båda kräver språkets egen instrumentering.
 - Python-adaptern för beroenden räknar bara importer i filerna under kontexternas kataloger,
   inte dynamiska importer (`importlib`).
-- Måtten i varje PR (kommentaren med tabell och trend, och historiken efter merge) finns inte
-  i mallen än.
