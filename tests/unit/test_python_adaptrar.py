@@ -50,7 +50,9 @@ def _paketet(rot: Path) -> None:
 
 def test_beroendena_mellan_kontexterna(tmp_path: Path) -> None:
     _paketet(tmp_path)
-    resultat = kor_adapter("python_beroenden.py", "--rot", str(tmp_path), "--kontexter", "src/exempel")
+    resultat = kor_adapter(
+        "python_beroenden.py", "--rot", str(tmp_path), "--kontexter", "src/exempel"
+    )
     assert resultat.returncode == 0, resultat.stderr
     assert json.loads(resultat.stdout) == {
         "beroenden": {
@@ -68,7 +70,7 @@ def test_en_katalog_som_inte_finns_ger_ett_tydligt_fel(tmp_path: Path) -> None:
     assert "src/x" in resultat.stderr
 
 
-TESTFILEN = '''
+TESTFILEN = """
 import pytest
 
 def bevis(page, id_):
@@ -86,12 +88,12 @@ def test_us1_s2_avbokar(x):
 
 def test_utan_markning():
     pass
-'''
+"""
 
-CONFTEST = '''
+CONFTEST = """
 def pytest_configure(config):
     config.addinivalue_line("markers", "scenario(spec, id): acceptansscenariot")
-'''
+"""
 
 
 def _testerna(rot: Path) -> dict:

@@ -31,7 +31,7 @@ BEROENDEN = {
     "gemensamt": [],
 }
 
-FALSK_JSCPD = '''
+FALSK_JSCPD = """
 import json, sys
 from pathlib import Path
 argument = sys.argv[1:]
@@ -39,7 +39,7 @@ ut = Path(argument[argument.index("--output") + 1])
 block = json.loads(Path({block!r}).read_text(encoding="utf-8"))
 (ut / "jscpd-report.json").write_text(json.dumps({{"duplicates": block}}), encoding="utf-8")
 Path({anrop!r}).write_text(json.dumps(argument), encoding="utf-8")
-'''
+"""
 
 
 def _git(rot: Path, *argument: str) -> None:
@@ -78,7 +78,9 @@ def _projekt(
         arkitektur={
             "kontexter": "src/exempel",
             "kompositionsrot": "ingangar",
-            "beroenden": adapter_som_skriver(rot, "beroenden", {"beroenden": beroenden or BEROENDEN}),
+            "beroenden": adapter_som_skriver(
+                rot, "beroenden", {"beroenden": beroenden or BEROENDEN}
+            ),
             "dubbletter": {
                 "kataloger": ["src"] if kataloger is None else kataloger,
                 "format": ["python"],
@@ -160,7 +162,7 @@ def test_grinden_fallerar_vid_ny_fan_out(tmp_path: Path) -> None:
     _nya_beroenden(rot, {**BEROENDEN, "bokning": ["gemensamt", "mejl"]})
     kod, text = _grinden(rot)
     assert kod == 1
-    assert "Försämring: bokning har fan-out 2 (baslinjen 1), nya som den importerar: mejl" in text
+    assert "Försämring: bokning har fan-out 2 (baslinjen 1), nya som den beror på: mejl" in text
 
 
 def test_grinden_fallerar_vid_en_ny_kontext(tmp_path: Path) -> None:

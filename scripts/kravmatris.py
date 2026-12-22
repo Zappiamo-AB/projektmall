@@ -1,39 +1,33 @@
-"""Kravmatrisen: scenarier och FR-krav med tester, bevis, luckor och avvikelser (T289, R43).
+"""Kravmatrisen: scenarier och FR-krav med tester, bevis, luckor och avvikelser (beslut R8).
 
 Skriptet läser acceptansscenarierna (de numrerade punkterna under *Acceptance Scenarios* i
-varje user story) och FR-kraven i varje `specs/*/spec.md`, och testerna med märkningen
-`@pytest.mark.scenario("<spec>", "<id>")` med pytests insamling i samma process, också
-`tests/e2e` (research R43 punkt 5 och 6). Rapporten är text på stdout:
+varje user story) och FR-kraven i varje `specs/*/spec.md`, och testerna från adaptern i
+`kravmatris.tester` (`config/grindar.json`, `kravmatris_data.py`). Rapporten är text på stdout:
 
-- ett scenario per rad med antalet tester per nivå och om något av dem anropar
-  `bevis(page, ...)` med scenariots id eller id:t följt av `_` (R30). Ett bevis-id som inte är
-  en sträng i koden räknas för testets märkta scenarier. En parametriserad testfunktion är ett
-  test. Ett scenario utan test är en `lucka`, eller `manuellt` när specen säger att det
-  kontrolleras för hand,
+- ett scenario per rad med antalet tester per nivå och om något av dem tar ett bevis med
+  scenariots id eller id:t följt av `_`. Ett bevis vars id inte är en sträng i koden räknas
+  för testets märkta scenarier. Ett scenario utan test är en `lucka`, eller `manuellt` när
+  specen säger att det kontrolleras för hand,
 - ett FR-krav per rad med scenarierna som nämner det, eller `lucka`,
 - avvikelserna: en märkning med ett scenario som inte finns, ett id i namnet som inte stämmer
-  med märkningen och ett id i namnet utan märkning,
-- täckningen per scenario ur coverage.py:s kontexter (`--cov-context=test`, punkt 8): filerna i
-  `src/djpiggvar/` som scenariots tester kör, och raderna som inget scenariotest kör.
+  med märkningen och ett id i namnet utan märkning.
 
-Matrisen är en rapport och lyckas också när den visar luckor (punkt 7). Samma commit och samma
-data ger samma text. Grinden är `scripts/kravmatrisgrind.py` (T290, punkt 16–19). Med
+Nivåerna står i ordningen från `tackning.nivaer`, när det avsnittet finns. Med
 `--skriv-baslinjen` skrivs dagens luckor till `config/kravmatris-baslinje.json`
-(`make kravmatrisbaslinje`): en sorterad lista med spec och id, utan scenarierna som
-kontrolleras för hand.
+(`make kravmatrisbaslinje`).
 
-    uv run python scripts/kravmatris.py [--rot KATALOG] [--data KATALOG] [--skriv-baslinjen]
+    python3 scripts/kravmatris.py [--rot KATALOG] [--skriv-baslinjen]
 """
 
+# Grindarna ska gå att köra med macOS `/usr/bin/python3`, som är Python 3.9.
 from __future__ import annotations
 
 import json
 import sys
 from pathlib import Path
 
+import grindinstallning
 from kravmatris_data import Scenario, Specen, Testet, las_specarna, samla_testerna
-from kravmatris_tackning import tackningens_rader
-from tackning import NIVAERNA, datakatalogen, tolken
 
 LUCKA = "lucka"
 BASLINJEN = Path("config") / "kravmatris-baslinje.json"
@@ -48,30 +42,36 @@ def _ar_bevis_for(bevis_id: str, scenario: Scenario) -> bool:
 
 
 def har_bevis(scenario: Scenario, testerna: list[Testet]) -> bool:
-    """Om något av scenariots tester anropar `bevis(page, ...)` med scenariots id."""
-    for testet in testerna:
-        if testet.bevis_utan_strang:
-            return True
-        if any(_ar_bevis_for(bevis_id, scenario) for bevis_id in testet.bevis):
-            return True
-    return False
+    """Om något av scenariots tester tar ett bevis med scenariots id."""
+    return any(
+        testet.bevis_utan_strang or any(_ar_bevis_for(i, scenario) for i in testet.bevis)
+        for testet in testerna
+    )
 
 
-def _antalen_per_niva(testerna: list[Testet]) -> str:
+def nivaernas_ordning(rot: Path) -> list[str]:
+    """Testnivåerna i ordningen från `tackning.nivaer`, eller ingen ordning utan avsnittet."""
+    fil = rot / grindinstallning.INSTALLNINGEN
+    tackning = grindinstallning.las_json_om_den_finns(fil).get("tackning", {})
+    nivaer = tackning.get("nivaer", []) if isinstance(tackning, dict) else []
+    return [niva for niva in nivaer if isinstance(niva, str)]
+
+
+def _antalen_per_niva(testerna: list[Testet], ordning: list[str]) -> str:
     nivaerna = sorted(
         {testet.niva for testet in testerna},
-        key=lambda niva: (NIVAERNA.index(niva) if niva in NIVAERNA else len(NIVAERNA), niva),
+        key=lambda niva: (ordning.index(niva) if niva in ordning else len(ordning), niva),
     )
     return " ".join(
         f"{niva}={sum(1 for testet in testerna if testet.niva == niva)}" for niva in nivaerna
     )
 
 
-def scenariots_rad(scenario: Scenario, testerna: list[Testet]) -> str:
+def scenariots_rad(scenario: Scenario, testerna: list[Testet], ordning: list[str]) -> str:
     rubrik = f"{scenario.spec} {scenario.id}"
     if testerna:
         bevis = "ja" if har_bevis(scenario, testerna) else "nej"
-        return f"{rubrik}  {_antalen_per_niva(testerna)} bevis={bevis}"
+        return f"{rubrik}  {_antalen_per_niva(testerna, ordning)} bevis={bevis}"
     return f"{rubrik}  {'manuellt' if scenario.manuellt else LUCKA}"
 
 
@@ -110,6 +110,10 @@ def avvikelsernas_rader(testerna: list[Testet], specarna: list[Specen]) -> list[
 # --- Matrisen --------------------------------------------------------------------
 
 
+def testerna_for(scenario: Scenario, testerna: list[Testet]) -> list[Testet]:
+    return [t for t in testerna if (scenario.spec, scenario.id) in t.markningar]
+
+
 def sammanfattningen(specen: Specen, testerna: list[Testet]) -> str:
     """Antalen för en spec, som huvudagenten och PR:en kan läsa av."""
     med_test = [s for s in specen.scenarier if testerna_for(s, testerna)]
@@ -123,16 +127,12 @@ def sammanfattningen(specen: Specen, testerna: list[Testet]) -> str:
     )
 
 
-def testerna_for(scenario: Scenario, testerna: list[Testet]) -> list[Testet]:
-    return [t for t in testerna if (scenario.spec, scenario.id) in t.markningar]
-
-
-def matrisen(specarna: list[Specen], testerna: list[Testet]) -> list[str]:
+def matrisen(specarna: list[Specen], testerna: list[Testet], ordning: list[str]) -> list[str]:
     scenarierna = sorted((s for spec in specarna for s in spec.scenarier), key=_id_nyckel)
     avvikelserna = avvikelsernas_rader(testerna, specarna)
     return [
-        "Scenarierna: antalet tester per nivå och bevis (research R43 punkt 6):",
-        *(scenariots_rad(s, testerna_for(s, testerna)) for s in scenarierna),
+        "Scenarierna: antalet tester per nivå och bevis:",
+        *(scenariots_rad(s, testerna_for(s, testerna), ordning) for s in scenarierna),
         "",
         "FR-kraven och scenarierna som nämner dem:",
         *(kravets_rad(spec.nummer, krav, scenarierna) for spec in specarna for krav in spec.krav),
@@ -145,7 +145,7 @@ def matrisen(specarna: list[Specen], testerna: list[Testet]) -> list[str]:
     ]
 
 
-# --- Luckorna och baslinjen (T290, research R43 punkt 17 och 18) --------------------------
+# --- Luckorna och baslinjen ------------------------------------------------------
 
 
 def luckorna(specarna: list[Specen], testerna: list[Testet]) -> list[str]:
@@ -166,14 +166,8 @@ def las_baslinjen(rot: Path) -> list[str] | None:
     return luckor
 
 
-def skriv_baslinjen(rot: Path, luckor: list[str]) -> None:
-    text = json.dumps({"luckor": luckor}, indent=2, ensure_ascii=False) + "\n"
-    (rot / BASLINJEN).parent.mkdir(parents=True, exist_ok=True)
-    (rot / BASLINJEN).write_text(text, encoding="utf-8")
-
-
 def fel_vid_insamlingen(fel: list[str]) -> str:
-    return f"Matrisen saknar testerna i filerna som pytest inte kunde samla in: {', '.join(fel)}"
+    return f"Matrisen saknar testerna i filerna som adaptern inte kunde läsa: {', '.join(fel)}"
 
 
 def _skriv_dagens_luckor(rot: Path) -> None:
@@ -182,12 +176,12 @@ def _skriv_dagens_luckor(rot: Path) -> None:
     if insamlade.fel:
         sys.exit(fel_vid_insamlingen(insamlade.fel))
     luckor = luckorna(las_specarna(rot), insamlade.testerna)
-    skriv_baslinjen(rot, luckor)
+    grindinstallning.skriv_json(rot / BASLINJEN, {"luckor": luckor})
     print(f"Skrev {len(luckor)} luckor till {BASLINJEN}.")
 
 
 def main() -> None:
-    tolk = tolken("Skriver kravmatrisen för specarna och testerna (research R43).")
+    tolk = grindinstallning.tolken("Skriver kravmatrisen för specarna och testerna (beslut R8).")
     tolk.add_argument(
         "--skriv-baslinjen",
         action="store_true",
@@ -197,13 +191,8 @@ def main() -> None:
     if args.skriv_baslinjen:
         _skriv_dagens_luckor(args.rot)
         return
-    specarna = las_specarna(args.rot)
     insamlade = samla_testerna(args.rot)
-    rader = [
-        *matrisen(specarna, insamlade.testerna),
-        "",
-        *tackningens_rader(args.rot, datakatalogen(args), specarna, insamlade.testerna),
-    ]
+    rader = matrisen(las_specarna(args.rot), insamlade.testerna, nivaernas_ordning(args.rot))
     sys.stdout.write("\n".join(rader) + "\n")
     if insamlade.fel:
         sys.exit(fel_vid_insamlingen(insamlade.fel))

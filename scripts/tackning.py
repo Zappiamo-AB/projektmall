@@ -1,48 +1,37 @@
-"""Täckningen per testnivå och totalt (T288, spec 002 US5, research R43 punkt 1–4).
+"""Täckningen per testnivå och totalt, ur LCOV-filer (beslut R8).
 
-Skriptet läser täckningsdata i en katalog (`.tackning/` i repot, eller `--data`):
+Skriptet läser en LCOV-fil per testnivå i datakatalogen (`<niva>.lcov`, som projektets
+`make test` skriver). LCOV går att få från de flesta språk: coverage.py (`coverage lcov`), Go
+(`gcov2lcov`), Rust (`cargo llvm-cov --lcov`) och JavaScript (`c8`, `nyc`). Avsnittet
+`tackning` i `config/grindar.json` säger:
 
-- `<niva>.coverage`: coverage.py:s data för en testnivå, som `make test`, `make sajttest` och
-  `make e2e` skriver. Nivåerna är mapparna under `tests/`.
-- `e2e-typescript.json`: täckningen av `frontend/src/*.ts` under e2e, i Istanbuls format.
+- `data`: datakatalogen, `.tackning` som standard,
+- `nivaer`: testnivåerna i rapportens ordning,
+- `grindens_nivaer`: nivåerna som grinden jämför tillsammans, till exempel utan e2e,
+- `kallor`: katalogerna som räknas, som `src` och `scripts`. Tom lista räknar alla filer.
 
-Rapporten är text på stdout: en rad per testnivå med täckningen per källa (`src/djpiggvar/`,
-`scripts/` och för e2e `frontend/src/`), en rad med totalen som grinden jämför och en rad per
-fil. Täckningen räknar rader och grenar, som coverage.py. Totalen gäller nivåerna i
-`make test` och `make sajttest`, utan e2e (punkt 4). Raderna per fil räknar alla nivåer.
+Täckningen räknar rader (`DA`) och grenar (`BRDA`). En rad eller gren är körd när någon nivå
+har kört den. Sökvägarna görs om till projektets rot, också när datan skrevs i en annan
+katalog eller ett annat CI-jobb. Med `--skriv-baslinjen` skrivs totalen till
+`config/tackning-baslinje.json` (`make tackningsbaslinje`).
 
-Sökvägarna i datan görs om till projektets rot, så att data från en annan katalog eller ett
-annat CI-jobb går att läsa. Rapporten räknar filerna som finns i datan. Med `source` i
-pyproject.toml har datan också filerna som inget test har kört. Med `--skriv-baslinjen`
-skrivs totalen till `config/tackning-baslinje.json` (`make tackningsbaslinje`).
-
-    uv run python scripts/tackning.py [--rot KATALOG] [--data KATALOG] [--skriv-baslinjen]
+    python3 scripts/tackning.py [--rot KATALOG] [--data KATALOG] [--skriv-baslinjen]
 """
 
+# Grindarna ska gå att köra med macOS `/usr/bin/python3`, som är Python 3.9.
 from __future__ import annotations
 
 import argparse
-import json
-import os
-import subprocess
 import sys
-import tempfile
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-REPOTS_ROT = Path(__file__).resolve().parents[1]
-DATAKATALOGEN = Path(".tackning")
+import grindinstallning
+
 BASLINJEN = Path("config") / "tackning-baslinje.json"
-TYPESCRIPT_DATA = "e2e-typescript.json"
-PYTHON_KALLOR = ("src/djpiggvar", "scripts")
-TYPESCRIPT_KALLA = "frontend/src"
-MAKE_TEST = ("unit", "integration", "arkitektur", "infra", "innehall")
-GRINDENS_NIVAER = (*MAKE_TEST, "sajt")
-NIVAERNA = (*GRINDENS_NIVAER, "e2e")
 INTE_KORD = "inte körd"
-INGA_DATA = "inga data"
 
 
 @dataclass(frozen=True)
@@ -70,253 +59,227 @@ def summan(andelar: Iterable[Andelen]) -> Andelen:
     return sum(andelar, Andelen())
 
 
-# --- Python ------------------------------------------------------------------
+@dataclass(frozen=True)
+class Installningen:
+    """Avsnittet `tackning` i `config/grindar.json`."""
+
+    data: str
+    nivaer: list[str]
+    grindens_nivaer: list[str]
+    kallor: list[str]
+
+    @classmethod
+    def las(cls, rot: Path) -> Installningen:
+        avsnittet = grindinstallning.las_avsnittet(rot, "tackning")
+        data = avsnittet.get("data", ".tackning")
+        return cls(
+            data=data if isinstance(data, str) else ".tackning",
+            nivaer=grindinstallning.kravda_texter(avsnittet, "nivaer"),
+            grindens_nivaer=grindinstallning.kravda_texter(avsnittet, "grindens_nivaer"),
+            kallor=grindinstallning.texterna(avsnittet, "kallor", []),
+        )
 
 
-def datafilen(data: Path, niva: str) -> Path:
-    return data / f"{niva}.coverage"
+# --- LCOV ----------------------------------------------------------------------
 
 
-def datafilerna(data: Path, nivaer: Iterable[str]) -> list[Path]:
-    """Datafilerna som finns för nivåerna."""
-    return [datafilen(data, niva) for niva in nivaer if datafilen(data, niva).exists()]
+@dataclass
+class Filen:
+    """En fils rader och grenar, och om någon nivå har kört dem."""
+
+    rader: dict[str, bool]
+    grenar: dict[str, bool]
+
+    def andelen(self) -> Andelen:
+        korda = [*self.rader.values(), *self.grenar.values()]
+        return Andelen(sum(1 for kord in korda if kord), len(korda))
 
 
-def _installningarna(rot: Path) -> str:
-    """coverage.py:s inställningar: källorna var som helst blir källorna under projektets rot."""
-    omvagar = {kalla: [str(rot / kalla), f"**/{kalla}"] for kalla in PYTHON_KALLOR}
-    rader = [f"{json.dumps(kalla)} = {json.dumps(monster)}" for kalla, monster in omvagar.items()]
-    return "\n".join(["[tool.coverage.paths]", *rader]) + "\n"
+def _relativ(rot: Path, namn: str, kallor: list[str]) -> str | None:
+    """Sökvägen relativt roten, eller None när filen ligger utanför källorna.
+
+    En absolut sökväg som inte ligger under roten, till exempel från ett CI-jobb, görs om
+    från den sista källkatalogen i sökvägen."""
+    sokvag: Path | None = Path(namn)
+    if sokvag is not None and sokvag.is_absolute():
+        sokvag = _under_roten(rot, sokvag, kallor)
+    if sokvag is None:
+        return None
+    relativ = sokvag.as_posix()
+    if kallor and not any(relativ.startswith(f"{kalla}/") for kalla in kallor):
+        return None
+    return relativ
 
 
-def _miljo_utan_coverage() -> dict[str, str]:
-    """Miljön utan coverage.py:s variabler, så att kommandot inte mäts av testerna."""
-    return {namn: varde for namn, varde in os.environ.items() if not namn.startswith("COVERAGE_")}
+def _under_roten(rot: Path, sokvag: Path, kallor: list[str]) -> Path | None:
+    try:
+        return sokvag.resolve().relative_to(rot.resolve())
+    except ValueError:
+        pass
+    text = sokvag.as_posix()
+    start = max((text.rfind(f"/{kalla}/") for kalla in kallor), default=-1)
+    return Path(text[start + 1 :]) if start >= 0 else None
 
 
-def _kor_coverage(rot: Path, *argument: str) -> None:
-    resultat = subprocess.run(
-        [sys.executable, "-m", "coverage", *argument],
-        cwd=rot,
-        env=_miljo_utan_coverage(),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if resultat.returncode != 0:
-        raise SystemExit(f"coverage {argument[0]} misslyckades: {resultat.stderr.strip()}")
+def _kord(antal: str) -> bool:
+    return antal not in ("-", "") and int(antal) > 0
 
 
-def json_rapporten(rot: Path, filerna: list[Path], *flaggor: str) -> dict[str, Any]:
-    """coverage.py:s JSON-rapport per fil, med datan i filerna ihopslagen.
-
-    coverage.py körs som ett eget kommando. Ett skript som skapar ett `Coverage`-objekt mäts
-    inte självt när testerna kör det i en underprocess, eftersom coverage.py då stänger av
-    mätningen i den processen."""
-    with tempfile.TemporaryDirectory() as namn:
-        katalog = Path(namn)
-        installningar = katalog / "tackning.toml"
-        installningar.write_text(_installningarna(rot.resolve()), encoding="utf-8")
-        gemensamma = [f"--rcfile={installningar}", f"--data-file={katalog / '.coverage'}"]
-        _kor_coverage(rot, "combine", "--keep", *gemensamma, *map(str, filerna))
-        rapporten = katalog / "rapport.json"
-        _kor_coverage(rot, "json", "-i", *gemensamma, "-o", str(rapporten), *flaggor)
-        filer: dict[str, Any] = json.loads(rapporten.read_text(encoding="utf-8"))["files"]
-    return filer
+def _las_posten(rad: str, filen: Filen) -> None:
+    """Lägger till en rad (`DA:rad,antal`) eller en gren (`BRDA:rad,block,gren,antal`)."""
+    falt, _, varde = rad.partition(":")
+    delar = varde.split(",")
+    if falt == "DA" and len(delar) >= 2:
+        filen.rader[delar[0]] = filen.rader.get(delar[0], False) or _kord(delar[1])
+    elif falt == "BRDA" and len(delar) == 4:
+        nyckel = ",".join(delar[:3])
+        filen.grenar[nyckel] = filen.grenar.get(nyckel, False) or _kord(delar[3])
 
 
-def relativ_sokvag(rot: Path, namn: str) -> str:
-    """Sökvägen relativt projektets rot, för ett namn som är absolut eller relativt roten."""
-    return (rot / namn).resolve().relative_to(rot.resolve()).as_posix()
+def las_lcov(rot: Path, fil: Path, kallor: list[str], filerna: dict[str, Filen]) -> None:
+    """Läser LCOV-filen och lägger till dess rader och grenar i `filerna`."""
+    aktuell: Filen | None = None
+    for rad in fil.read_text(encoding="utf-8").splitlines():
+        if rad.startswith("SF:"):
+            namn = _relativ(rot, rad[3:], kallor)
+            aktuell = filerna.setdefault(namn, Filen({}, {})) if namn else None
+        elif rad == "end_of_record":
+            aktuell = None
+        elif aktuell is not None:
+            _las_posten(rad, aktuell)
 
 
-def _andelen_ur_sammanfattningen(sammanfattning: dict[str, Any]) -> Andelen:
-    korda = sammanfattning["covered_lines"] + sammanfattning.get("covered_branches", 0)
-    alla = sammanfattning["num_statements"] + sammanfattning.get("num_branches", 0)
-    return Andelen(korda, alla)
+def andelarna(rot: Path, filer: list[Path], kallor: list[str] | None = None) -> dict[str, Andelen]:
+    """Andelen per fil relativt roten, med datan i alla filerna ihopslagen."""
+    if kallor is None:
+        kallor = Installningen.las(rot).kallor
+    filerna: dict[str, Filen] = {}
+    for fil in filer:
+        las_lcov(rot, fil, kallor, filerna)
+    return {namn: filen.andelen() for namn, filen in sorted(filerna.items())}
 
 
-def pythonandelarna(rot: Path, filerna: list[Path]) -> dict[str, Andelen]:
-    """Andelen per Python-fil relativt roten, med datan i filerna. Tom utan data."""
-    if not filerna:
-        return {}
-    return {
-        relativ_sokvag(rot, namn): _andelen_ur_sammanfattningen(fil["summary"])
-        for namn, fil in json_rapporten(rot, filerna).items()
-    }
+# --- Nivåerna och totalen --------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Tackningen:
+    """Inställningen och datakatalogen, med det som rapporten och grinden räknar."""
+
+    rot: Path
+    data: Path
+    installningen: Installningen
+
+    def datafilen(self, niva: str) -> Path:
+        return self.data / f"{niva}.lcov"
+
+    def datafilerna(self, nivaer: Iterable[str]) -> list[Path]:
+        return [self.datafilen(niva) for niva in nivaer if self.datafilen(niva).exists()]
+
+    def andelarna(self, nivaer: Iterable[str]) -> dict[str, Andelen]:
+        return andelarna(self.rot, self.datafilerna(nivaer), self.installningen.kallor)
+
+    def saknade_nivaer(self) -> list[str]:
+        nivaer = self.installningen.grindens_nivaer
+        return [niva for niva in nivaer if not self.datafilen(niva).exists()]
+
+    def grindens_total(self) -> Andelen:
+        """Totalen för grindens nivåer. Stannar med ett fel när data saknas för någon."""
+        saknade = self.saknade_nivaer()
+        if saknade:
+            raise SystemExit(
+                f"Täckningsdata saknas i {self.data} för {', '.join(saknade)}. "
+                "Kör testerna med täckning först, så jämförs ingen för låg siffra."
+            )
+        return summan(self.andelarna(self.installningen.grindens_nivaer).values())
 
 
 def andelen_i_kallan(andelar: dict[str, Andelen], kalla: str) -> Andelen:
     return summan(andel for fil, andel in andelar.items() if fil.startswith(f"{kalla}/"))
 
 
-# --- TypeScript ----------------------------------------------------------------
+def _kallorna_i_texten(tackningen: Tackningen, andelar: dict[str, Andelen]) -> str:
+    kallor = tackningen.installningen.kallor
+    if not kallor:
+        return summan(andelar.values()).text()
+    return "   ".join(f"{kalla}/ {andelen_i_kallan(andelar, kalla).text()}" for kalla in kallor)
 
 
-def _typescriptfilen(namn: str) -> str:
-    """Sökvägen från `frontend/src/`, var Istanbul-filen än skrevs."""
-    return namn[namn.find(f"{TYPESCRIPT_KALLA}/") :]
-
-
-def _istanbul_andelen(tackning: dict[str, Any]) -> Andelen:
-    """Satserna och grenarna i en fil i Istanbuls format."""
-    satser = list(tackning["s"].values())
-    grenar = [antal for grenen in tackning["b"].values() for antal in grenen]
-    raknade = satser + grenar
-    return Andelen(sum(1 for antal in raknade if antal > 0), len(raknade))
-
-
-def typescriptandelarna(data: Path) -> dict[str, Andelen] | None:
-    """Andelen per fil i `frontend/src/`, eller None när datan saknas."""
-    fil = data / TYPESCRIPT_DATA
-    if not fil.exists():
-        return None
-    istanbul = json.loads(fil.read_text(encoding="utf-8"))
-    return {
-        _typescriptfilen(tackning.get("path", namn)): _istanbul_andelen(tackning)
-        for namn, tackning in istanbul.items()
-        if f"{TYPESCRIPT_KALLA}/" in tackning.get("path", namn)
-    }
-
-
-# --- Totalen som grinden jämför ----------------------------------------------------
-
-
-def saknade_nivaer_for_grinden(data: Path) -> list[str]:
-    return [niva for niva in GRINDENS_NIVAER if not datafilen(data, niva).exists()]
-
-
-def grindens_total(rot: Path, data: Path) -> Andelen:
-    """Totalen för `make test` och `make sajttest`. Stannar med ett fel när data saknas."""
-    saknade = saknade_nivaer_for_grinden(data)
-    if saknade:
-        nivaerna = ", ".join(
-            f"{niva} ({'make sajttest' if niva == 'sajt' else 'make test'})" for niva in saknade
-        )
-        raise SystemExit(
-            f"Täckningsdata saknas i {data} för {nivaerna}. "
-            "Kör make test och make sajttest först, så jämförs ingen för låg siffra."
-        )
-    return summan(pythonandelarna(rot, datafilerna(data, GRINDENS_NIVAER)).values())
-
-
-# --- Rapporten -----------------------------------------------------------------
-
-
-def _kallorna_i_texten(andelar: dict[str, Andelen]) -> str:
-    return "   ".join(
-        f"{kalla}/ {andelen_i_kallan(andelar, kalla).text()}" for kalla in PYTHON_KALLOR
-    )
-
-
-def _typescript_i_texten(typescript: dict[str, Andelen] | None) -> str:
-    """TypeScript på e2e-raden. Utan data mättes inget i Chromium vid den senaste körningen,
-    eftersom mätningen tar bort en gammal fil när e2e börjar (T293)."""
-    if typescript is None:
-        return f"   {TYPESCRIPT_KALLA}/ {INTE_KORD}"
-    return f"   {TYPESCRIPT_KALLA}/ {summan(typescript.values()).text()}"
-
-
-def nivans_rad(rot: Path, data: Path, niva: str) -> str:
+def nivans_rad(tackningen: Tackningen, niva: str) -> str:
     """Raden för en testnivå: täckningen per källa, eller att nivån inte är körd."""
-    if not datafilen(data, niva).exists():
+    if not tackningen.datafilen(niva).exists():
         return f"  {niva:<12} {INTE_KORD}"
-    rad = f"  {niva:<12} {_kallorna_i_texten(pythonandelarna(rot, [datafilen(data, niva)]))}"
-    if niva == "e2e":
-        rad += _typescript_i_texten(typescriptandelarna(data))
-    return rad
+    return f"  {niva:<12} {_kallorna_i_texten(tackningen, tackningen.andelarna([niva]))}"
 
 
-def totalens_rad(rot: Path, data: Path) -> str:
+def totalens_rad(tackningen: Tackningen) -> str:
     """Raden med totalen för grinden, eller att data saknas för den."""
-    saknade = saknade_nivaer_for_grinden(data)
+    saknade = tackningen.saknade_nivaer()
     if saknade:
         return f"total          saknas: ingen data för {', '.join(saknade)}"
-    andelar = pythonandelarna(rot, datafilerna(data, GRINDENS_NIVAER))
+    andelar = tackningen.andelarna(tackningen.installningen.grindens_nivaer)
     total = summan(andelar.values())
-    return f"total          {total.text()}   {_kallorna_i_texten(andelar)}   (grindens tal)"
+    return f"total          {total.text()}   {_kallorna_i_texten(tackningen, andelar)}"
 
 
 def _filens_rad(fil: str, andel: Andelen) -> str:
     return f"  {fil:<58} {andel.text():>8}   ({andel.korda} av {andel.alla})"
 
 
-def filernas_rader(rot: Path, data: Path) -> list[str]:
-    """En rad per fil med täckningen från alla nivåer, också e2e och TypeScript."""
-    python = pythonandelarna(rot, datafilerna(data, NIVAERNA))
-    typescript = typescriptandelarna(data) or {}
-    rader = [_filens_rad(fil, andel) for fil, andel in sorted(python.items()) if andel.alla]
-    for fil in sorted((rot / TYPESCRIPT_KALLA).glob("*.ts")):
-        namn = fil.relative_to(rot).as_posix()
-        andel = typescript.get(namn)
-        rader.append(_filens_rad(namn, andel) if andel else f"  {namn:<58} {INGA_DATA}")
-    return rader
-
-
-def rapporten(rot: Path, data: Path) -> list[str]:
+def rapporten(tackningen: Tackningen) -> list[str]:
+    installningen = tackningen.installningen
+    alla = tackningen.andelarna(installningen.nivaer)
     return [
-        "Täckningen per testnivå, rader och grenar (research R43 punkt 4):",
-        *(nivans_rad(rot, data, niva) for niva in NIVAERNA),
+        "Täckningen per testnivå, rader och grenar:",
+        *(nivans_rad(tackningen, niva) for niva in installningen.nivaer),
         "",
-        "Grinden jämför make test och make sajttest tillsammans, utan e2e:",
-        totalens_rad(rot, data),
+        f"Grinden jämför {', '.join(installningen.grindens_nivaer)} tillsammans:",
+        totalens_rad(tackningen),
         "",
-        "Filerna, med alla nivåer och e2e:",
-        *filernas_rader(rot, data),
+        "Filerna, med alla nivåer:",
+        *(_filens_rad(fil, andel) for fil, andel in alla.items() if andel.alla),
     ]
 
 
-# --- Baslinjen -------------------------------------------------------------------
+# --- Baslinjen och argumenten ------------------------------------------------------
 
 
 def las_baslinjen(rot: Path) -> dict[str, Any]:
-    fil = rot / BASLINJEN
-    if not fil.exists():
-        return {}
-    baslinjen: dict[str, Any] = json.loads(fil.read_text(encoding="utf-8"))
-    return baslinjen
+    return grindinstallning.las_json_om_den_finns(rot / BASLINJEN)
 
 
 def skriv_baslinjen(rot: Path, total: Andelen) -> None:
     """Skriver totalen till baslinjen och behåller det andra som står där."""
-    baslinjen = las_baslinjen(rot) | {"total": total.procent}
-    text = json.dumps(baslinjen, indent=2, ensure_ascii=False) + "\n"
-    (rot / BASLINJEN).write_text(text, encoding="utf-8")
-
-
-# --- Argumenten ------------------------------------------------------------------
+    grindinstallning.skriv_json(rot / BASLINJEN, {**las_baslinjen(rot), "total": total.procent})
 
 
 def tolken(beskrivning: str) -> argparse.ArgumentParser:
-    """Tolken för argumenten som täckningen, grinden och kravmatrisen tar."""
-    tolk = argparse.ArgumentParser(description=beskrivning)
-    tolk.add_argument("--rot", type=Path, default=REPOTS_ROT, help="projektets rot")
-    tolk.add_argument(
-        "--data", type=Path, default=None, help="katalogen med täckningsdata (<rot>/.tackning)"
-    )
+    """Tolken för argumenten som täckningen och grinden tar."""
+    tolk = grindinstallning.tolken(beskrivning)
+    tolk.add_argument("--data", type=Path, default=None, help="katalogen med LCOV-filerna")
     return tolk
 
 
-def datakatalogen(args: argparse.Namespace) -> Path:
-    data: Path = args.data if args.data is not None else args.rot / DATAKATALOGEN
-    return data
+def tackningen(args: argparse.Namespace) -> Tackningen:
+    installningen = Installningen.las(args.rot)
+    data = args.data if args.data is not None else args.rot / installningen.data
+    return Tackningen(args.rot, data, installningen)
 
 
 def main() -> None:
-    tolk = tolken("Skriver täckningen per testnivå och totalt (research R43).")
+    tolk = tolken("Skriver täckningen per testnivå och totalt (beslut R8).")
     tolk.add_argument(
         "--skriv-baslinjen",
         action="store_true",
         help="skriv totalen till config/tackning-baslinje.json (make tackningsbaslinje)",
     )
     args = tolk.parse_args()
-    data = datakatalogen(args)
     if args.skriv_baslinjen:
-        total = grindens_total(args.rot, data)
+        total = tackningen(args).grindens_total()
         skriv_baslinjen(args.rot, total)
         print(f"Skrev baslinjen {total.text()} till {BASLINJEN}.")
         return
-    sys.stdout.write("\n".join(rapporten(args.rot, data)) + "\n")
+    sys.stdout.write("\n".join(rapporten(tackningen(args))) + "\n")
 
 
 if __name__ == "__main__":

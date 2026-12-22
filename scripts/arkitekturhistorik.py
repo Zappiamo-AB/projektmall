@@ -1,23 +1,23 @@
-"""Historiken i arkitekturmåtten: gitloggen per fil och per commit (T274, research R42).
+"""Historiken i arkitekturmåtten: gitloggen per fil och per commit (beslut R8).
 
-Historiken läses med `git log --numstat` i projektets rot (research R42 punkt 1, 4 och 13):
+Historiken läses med `git log --numstat` i projektets rot och fungerar för alla språk:
 
-- fönstret är de senaste commitarna (200 i baslinjen), utan avbockningarna, alltså commits
+- fönstret är de senaste commitarna (200 som standard), utan avbockningarna, alltså commits
   vars meddelande börjar med `chore(tasks)`, och utan merge-commits, som inte ändrar något
   själva,
 - ändringsfrekvensen är antalet commits i fönstret som har ändrat varje fil,
-- ett par är två filer i olika kontexter under `src/<paket>/` som har ändrats i samma commit
-  minst så många gånger som tröskeln anger. Kompositionsroten `ingangar` är ingen kontext,
-- en testfil (`tests/**/test_*`) är ofta ändrad när den har ändrats i minst så många commits
-  som tröskeln anger.
+- ett par är två filer i olika kontexter (katalogerna under `arkitektur.kontexter` i
+  `config/grindar.json`) som har ändrats i samma commit minst så många gånger som tröskeln
+  anger. Kompositionsroten är ingen kontext,
+- en testfil (mönstren i `.claude/omraden.json`) är ofta ändrad när den har ändrats i minst så
+  många commits som tröskeln anger.
 
 Grenens commits som inte finns på `main` (`origin/main..HEAD`) räknas som en enda commit, som
 de blir efter squash-mergen. Saknas `origin/main`, som i ett temporärt repo, räknas varje
-commit för sig.
-
-En grund klon saknar historiken, och då stannar skriptet med ett fel som säger det.
+commit för sig. En grund klon saknar historiken, och då stannar skriptet med ett fel.
 """
 
+# Grindarna ska gå att köra med macOS `/usr/bin/python3`, som är Python 3.9.
 from __future__ import annotations
 
 import subprocess
@@ -27,7 +27,8 @@ from itertools import combinations
 from pathlib import Path
 from typing import Any
 
-KOMPOSITIONSROTEN = "ingangar"
+import omradesskydd
+
 AVBOCKNING = "chore(tasks)"
 MAIN = "refs/remotes/origin/main"
 COMMITENS_BORJAN = "\x1e"  # står före ämnesraden i varje commit i loggen
@@ -38,7 +39,7 @@ Commit = list[str]
 
 @dataclass(frozen=True)
 class Trosklarna:
-    """Historikens trösklar ur baslinjen (research R42 punkt 4)."""
+    """Historikens trösklar ur baslinjen."""
 
     fonster: int = 200
     min_commits_par: int = 5
@@ -57,6 +58,24 @@ class Trosklarna:
         )
 
 
+@dataclass(frozen=True)
+class Kontexterna:
+    """Var kontexterna ligger: katalogen med en underkatalog per kontext, och
+    kompositionsroten, som inte är någon kontext."""
+
+    katalog: str
+    kompositionsrot: str | None
+
+    def kontexten_for_filen(self, fil: str) -> str | None:
+        """Kontexten som filen ligger i, eller None utanför kontexterna."""
+        bas = Path(self.katalog).parts
+        delar = Path(fil).parts
+        if len(delar) < len(bas) + 2 or delar[: len(bas)] != bas:
+            return None
+        kontext = delar[len(bas)]
+        return None if kontext == self.kompositionsrot else kontext
+
+
 # --- Gitloggen ---------------------------------------------------------------
 
 
@@ -70,7 +89,7 @@ def _git(rot: Path, *argument: str) -> str:
 
 
 def kontrollera_att_loggen_ar_hel(rot: Path) -> None:
-    """Stannar med ett tydligt fel när projektet är en grund klon (spec 002 US4, Edge Cases)."""
+    """Stannar med ett tydligt fel när projektet är en grund klon."""
     if _git(rot, "rev-parse", "--is-shallow-repository").strip() == "true":
         raise SystemExit(
             f"Historiken behöver hela gitloggen, men {rot} är en grund klon. Hämta hela "
@@ -114,22 +133,14 @@ def _commitarna_utan_avbockningar(rot: Path, *urval: str) -> list[Commit]:
 
 
 def _grenens_commit(rot: Path) -> list[Commit]:
-    """Grenens commits som inte finns på `main` som en enda commit, som efter squash-mergen.
-
-    Commiten har alla filer som grenens commits ändrar. En gren utan egna ändringar ger
-    ingen commit.
-    """
+    """Grenens commits som inte finns på `main` som en enda commit, som efter squash-mergen."""
     grenens_commits = _commitarna_utan_avbockningar(rot, f"{MAIN}..HEAD")
     filerna = sorted({fil for filer in grenens_commits for fil in filer})
     return [filerna] if filerna else []
 
 
 def commitarna_i_fonstret(rot: Path, fonster: int) -> list[Commit]:
-    """Filerna i varje commit i fönstret, den nyaste först, utan avbockningarna.
-
-    Finns `origin/main` står grenens commits först som en enda commit, och sedan commitarna
-    på `main` (research R42 punkt 13). Annars räknas varje commit för sig.
-    """
+    """Filerna i varje commit i fönstret, den nyaste först, utan avbockningarna."""
     if not _main_finns(rot):
         return _commitarna_utan_avbockningar(rot)[:fonster]
     commitarna = _grenens_commit(rot) + _commitarna_utan_avbockningar(rot, MAIN)
@@ -139,20 +150,12 @@ def commitarna_i_fonstret(rot: Path, fonster: int) -> list[Commit]:
 # --- Måtten ------------------------------------------------------------------
 
 
-def _kontexten_for_filen(fil: str, paket: str) -> str | None:
-    """Kontexten som filen ligger i under `src/<paket>/`, eller None utanför kontexterna."""
-    delar = fil.split("/")
-    if len(delar) < 4 or delar[:2] != ["src", paket]:
-        return None
-    if delar[2] == KOMPOSITIONSROTEN:
-        return None
-    return delar[2]
-
-
-def _paren_i_commiten(filer: Commit, paket: str) -> set[tuple[str, str]]:
+def _paren_i_commiten(filer: Commit, kontexterna: Kontexterna) -> set[tuple[str, str]]:
     """Paren av filer i olika kontexter, med filerna i bokstavsordning."""
     i_kontexterna = sorted(
-        {(fil, kontext) for fil in filer if (kontext := _kontexten_for_filen(fil, paket))}
+        (fil, kontext)
+        for fil in set(filer)
+        if (kontext := kontexterna.kontexten_for_filen(fil)) is not None
     )
     return {
         (forsta, andra)
@@ -161,9 +164,9 @@ def _paren_i_commiten(filer: Commit, paket: str) -> set[tuple[str, str]]:
     }
 
 
-def paren(commitarna: list[Commit], paket: str, minst: int) -> list[dict[str, Any]]:
+def paren(commitarna: list[Commit], kontexterna: Kontexterna, minst: int) -> list[dict[str, Any]]:
     """Paren som har ändrats ihop i minst `minst` commits, sorterade efter filerna."""
-    antal = Counter(par for filer in commitarna for par in _paren_i_commiten(filer, paket))
+    antal = Counter(par for filer in commitarna for par in _paren_i_commiten(filer, kontexterna))
     return [
         {"filer": list(par), "antal_commits": antal_commits}
         for par, antal_commits in sorted(antal.items())
@@ -177,20 +180,28 @@ def andringsfrekvensen(commitarna: list[Commit]) -> dict[str, int]:
     return dict(sorted(antal.items()))
 
 
-def _ar_testfil(fil: str) -> bool:
-    return fil.startswith("tests/") and Path(fil).name.startswith("test_")
+def testmonstren(rot: Path) -> tuple[str, ...]:
+    """Testfilernas mönster i `.claude/omraden.json`, som hookarna läser."""
+    monster = omradesskydd.las_testmonster(rot)
+    if monster is None:
+        raise SystemExit(".claude/omraden.json går inte att läsa (nyckeln tester).")
+    return monster
 
 
-def ofta_andrade_testfiler(frekvensen: dict[str, int], minst: int) -> list[dict[str, Any]]:
+def ofta_andrade_testfiler(
+    frekvensen: dict[str, int], monster: tuple[str, ...], minst: int
+) -> list[dict[str, Any]]:
     """Testfilerna som har ändrats i minst `minst` commits, de oftast ändrade först."""
     testfilerna = [
-        (fil, antal) for fil, antal in frekvensen.items() if _ar_testfil(fil) and antal >= minst
+        (fil, antal)
+        for fil, antal in frekvensen.items()
+        if antal >= minst and omradesskydd.ar_testfil(tuple(fil.split("/")), monster)
     ]
     testfilerna.sort(key=lambda rad: (-rad[1], rad[0]))
     return [{"fil": fil, "antal_commits": antal} for fil, antal in testfilerna]
 
 
-def historiken(rot: Path, paket: str, trosklarna: Trosklarna) -> dict[str, Any]:
+def historiken(rot: Path, kontexterna: Kontexterna, trosklarna: Trosklarna) -> dict[str, Any]:
     """Rapportens del om historiken, med trösklarna som den räknades med."""
     kontrollera_att_loggen_ar_hel(rot)
     commitarna = commitarna_i_fonstret(rot, trosklarna.fonster)
@@ -201,7 +212,7 @@ def historiken(rot: Path, paket: str, trosklarna: Trosklarna) -> dict[str, Any]:
         "min_commits_par": trosklarna.min_commits_par,
         "min_commits_testfil": trosklarna.min_commits_testfil,
         "ofta_andrade_testfiler": ofta_andrade_testfiler(
-            frekvensen, trosklarna.min_commits_testfil
+            frekvensen, testmonstren(rot), trosklarna.min_commits_testfil
         ),
-        "par": paren(commitarna, paket, trosklarna.min_commits_par),
+        "par": paren(commitarna, kontexterna, trosklarna.min_commits_par),
     }

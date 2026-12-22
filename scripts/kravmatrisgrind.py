@@ -1,25 +1,24 @@
-"""Kravmatrisens grind: avvikelser och nya luckor fäller den (T290, spec 002 US5 scenario
-15–17, 19 och 20, FR-019, research R43 punkt 16–19, 21 och 22, T301, T306).
+"""Kravmatrisens grind: avvikelser och nya luckor fäller den (beslut R8).
 
-Grinden läser specarna och de märkta testerna som `scripts/kravmatris.py` och jämför luckorna,
+Grinden läser specarna och testerna som `scripts/kravmatris.py` och jämför luckorna,
 scenarierna utan test, med de kända luckorna i `config/kravmatris-baslinje.json`. Den fallerar
 vid varje avvikelse (ett test med ett scenario som inte finns, eller ett id i namnet som inte
 stämmer med märkningen) och vid varje lucka som inte står i baslinjen, och namnger dem. En
 lucka i baslinjen som har fått ett test är stängd: grinden säger det och lyckas, men ändrar
 aldrig baslinjen själv. En lucka vars scenario inte längre finns i specen, till exempel efter en
-omnumrering, är inte stängd: grinden skriver att scenariot har försvunnit, lyckas och ber om
-baslinjen på nytt (scenario 19, T301). En lucka vars scenario nu kontrolleras för hand är inte
-heller stängd: grinden skriver att scenariot kontrolleras för hand, lyckas och ber om baslinjen
-på nytt (scenario 20, T306). FR-krav utan scenario fäller inte grinden.
+omnumrering, eller som nu kontrolleras för hand, är inte heller stängd: grinden säger det,
+lyckas och ber om baslinjen på nytt. FR-krav utan scenario fäller inte grinden.
 
-    uv run python scripts/kravmatrisgrind.py [--rot KATALOG]
+    python3 scripts/kravmatrisgrind.py [--rot KATALOG]
 """
 
+# Grindarna ska gå att köra med macOS `/usr/bin/python3`, som är Python 3.9.
 from __future__ import annotations
 
 import sys
 from dataclasses import dataclass
 
+import grindinstallning
 from kravmatris import (
     BASLINJEN,
     avvikelsernas_rader,
@@ -28,7 +27,6 @@ from kravmatris import (
     luckorna,
 )
 from kravmatris_data import Specen, las_specarna, samla_testerna
-from tackning import tolken
 
 UPPDATERA = "Uppdatera baslinjen med `make kravmatrisbaslinje` och motivera ändringen i PR:en."
 
@@ -102,7 +100,8 @@ def _scenarierna(specarna: list[Specen]) -> Scenarierna:
 
 
 def main() -> None:
-    args = tolken("Jämför kravmatrisens luckor med baslinjen (research R43).").parse_args()
+    tolk = grindinstallning.tolken("Jämför kravmatrisens luckor med baslinjen (beslut R8).")
+    args = tolk.parse_args()
     kanda = las_baslinjen(args.rot)
     if kanda is None:
         raise SystemExit(f"{BASLINJEN} saknas. Skriv den med make kravmatrisbaslinje.")

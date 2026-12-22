@@ -1,24 +1,24 @@
-"""Arkitekturgrinden: måtten jämförs med baslinjen (T273, T274, T276, T280, T282, R42).
+"""Arkitekturgrinden: måtten jämförs med baslinjen (beslut R8).
 
 Grinden räknar fram rapporten med `arkitekturmatt.py` och jämför den med
 `config/arkitektur-baslinje.json`. Varje försämring blir ett fynd som namnger kontexten,
 cykeln eller filerna, värdet och baslinjens värde:
 
 - en kontext som inte finns i baslinjen,
-- en ny kontext bland dem som importerar en kontext (fan-in) eller som den importerar (fan-out),
+- en ny kontext bland dem som beror på en kontext (fan-in) eller som den beror på (fan-out),
 - en ny cykel mellan kontexter, eller en ny kontext i en cykel som finns i baslinjen,
 - ett nytt filpar med dubbletter, eller fler block i ett par än i baslinjen,
 - en kommentar `jscpd:ignore-start` eller `jscpd:ignore-end`, som gömmer dubbletter för jscpd,
 - ett nytt par filer i olika kontexter som ändras ihop minst så ofta som tröskeln anger.
 
-Instabiliteten, de publicerade modulernas användare, kompositionsroten, ändringsfrekvensen och
-de ofta ändrade testfilerna styr inte grinden (research R42 punkt 7, 10 och 13). Det som blev
-bättre skrivs ut med ett förslag att uppdatera baslinjen, men grinden ändrar den aldrig själv.
-Returkoden är 1 när något blev sämre.
+Instabiliteten, användarna av varje kontext, kompositionsroten, ändringsfrekvensen och de ofta
+ändrade testfilerna styr inte grinden. Det som blev bättre skrivs ut med ett förslag att
+uppdatera baslinjen, men grinden ändrar den aldrig själv. Returkoden är 1 när något blev sämre.
 
-    uv run python scripts/arkitekturgrind.py [--rot KATALOG] [--paket NAMN]
+    python3 scripts/arkitekturgrind.py [--rot KATALOG]
 """
 
+# Grindarna ska gå att köra med macOS `/usr/bin/python3`, som är Python 3.9.
 from __future__ import annotations
 
 import json
@@ -28,7 +28,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from arkitekturmatt import BASLINJEN, Dubblettblock, Matningen, argumenten, mat
+import grindinstallning
+from arkitekturdubbletter import Dubblettblock
+from arkitekturmatt import BASLINJEN, Matningen, mat
 
 UPPDATERA = "Uppdatera baslinjen med `make arkitekturbaslinje` och motivera ändringen i PR:en."
 
@@ -49,7 +51,7 @@ class Mangden:
     """Kontexterna i ett mått för en kontext, nu och i baslinjen.
 
     `namn` är måttet (`fan-in` eller `fan-out`) och `relation` vad kontexterna i mängden gör,
-    till exempel "importerar den".
+    till exempel "beror på den".
     """
 
     kontext: str
@@ -74,14 +76,14 @@ def _jamfor_mangd(mangden: Mangden, fynd: Jamforelsen) -> None:
 def _jamfor_kontext(
     kontext: str, nu: dict[str, Any], bas: dict[str, Any], fynd: Jamforelsen
 ) -> None:
-    fan_in = Mangden(kontext, "fan-in", "importerar den", nu["fan_in"], bas["fan_in"])
-    fan_out = Mangden(kontext, "fan-out", "den importerar", nu["fan_out"], bas["fan_out"])
+    fan_in = Mangden(kontext, "fan-in", "beror på den", nu["fan_in"], bas["fan_in"])
+    fan_out = Mangden(kontext, "fan-out", "den beror på", nu["fan_out"], bas["fan_out"])
     _jamfor_mangd(fan_in, fynd)
     _jamfor_mangd(fan_out, fynd)
 
 
 def jamfor_kontexterna(nu: dict[str, Any], bas: dict[str, Any], fynd: Jamforelsen) -> None:
-    """En ny kontext är en försämring tills baslinjen har uppdaterats (spec 002 US4)."""
+    """En ny kontext är en försämring tills baslinjen har uppdaterats."""
     tom: dict[str, list[str]] = {"fan_in": [], "fan_out": []}
     for kontext in sorted(nu):
         if kontext not in bas:
@@ -126,7 +128,7 @@ def _finns_kvar_i_nagon(cykel: Cykel, cykler: set[Cykel]) -> bool:
 
 
 def jamfor_cyklerna(nu: list[list[str]], bas: list[list[str]], fynd: Jamforelsen) -> None:
-    """Jämför cyklerna. En cykel som har vuxit eller krympt jämförs med den gamla (T282)."""
+    """Jämför cyklerna. En cykel som har vuxit eller krympt jämförs med den gamla."""
     cykler_nu = {frozenset(cykel) for cykel in nu}
     cykler_bas = {frozenset(cykel) for cykel in bas}
     for cykel in sorted(cykler_nu - cykler_bas, key=_namnen):
@@ -174,7 +176,7 @@ def jamfor_dubbletterna(
 
 
 def jamfor_ignore(ignorerade: list[str], fynd: Jamforelsen) -> None:
-    """Varje kommentar som gömmer dubbletter för jscpd är en försämring (T280)."""
+    """Varje kommentar som gömmer dubbletter för jscpd är en försämring."""
     for rad in ignorerade:
         fynd.samre.append(
             f"Försämring: {rad} har jscpd:ignore, som gömmer dubbletter för grinden. "
@@ -192,7 +194,7 @@ def _antal_commits_per_par(par: list[dict[str, Any]]) -> dict[tuple[str, ...], i
 def jamfor_historiken(
     nu: list[dict[str, Any]], bas: list[dict[str, Any]], fynd: Jamforelsen
 ) -> None:
-    """Ett nytt par filer i olika kontexter över tröskeln är en försämring (R42 punkt 13)."""
+    """Ett nytt par filer i olika kontexter över tröskeln är en försämring."""
     antal_nu = _antal_commits_per_par(nu)
     antal_bas = _antal_commits_per_par(bas)
     for par in sorted(set(antal_nu) - set(antal_bas)):
@@ -243,9 +245,10 @@ def skriv_ut(fynd: Jamforelsen) -> None:
 
 
 def main() -> None:
-    args = argumenten("Jämför arkitekturmåtten med baslinjen (research R42).")
+    tolk = grindinstallning.tolken("Jämför arkitekturmåtten med baslinjen (beslut R8).")
+    args = tolk.parse_args()
     baslinjen = las_baslinjen(args.rot)
-    matningen = mat(args.rot, args.paket)
+    matningen = mat(args.rot)
     fynd = jamfor(matningen, baslinjen)
     skriv_ut(fynd)
     sys.exit(1 if fynd.samre else 0)
