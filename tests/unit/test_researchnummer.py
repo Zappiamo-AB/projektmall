@@ -234,13 +234,27 @@ def _r52_i_en_annan_worktree(repo: Repo) -> None:
     _skriv(annan, R52_I_SPEC_002)
 
 
+def _r52_med_a_ring_pa_main(repo: Repo) -> None:
+    """Git citerar sökvägar med å i `ls-tree` om inte `core.quotePath` är av."""
+    annan = repo.rot.parent / "annan-klon"
+    _git(repo.rot.parent, repo.miljo, "clone", "--quiet", str(repo.origin), str(annan))
+    _skriv(annan, f"{SPEC_002}/R52-språkval.md")
+    _committa_och_pusha(annan, repo.miljo, "R52 med å")
+
+
 def _r52_i_arbetskopian(repo: Repo) -> None:
     _skriv(repo.rot, R52_I_SPEC_002)
 
 
 @pytest.mark.parametrize(
     "lagg_till_r52",
-    [_r52_i_en_oppen_pr, _r52_pa_main, _r52_i_en_annan_worktree, _r52_i_arbetskopian],
+    [
+        _r52_i_en_oppen_pr,
+        _r52_pa_main,
+        _r52_med_a_ring_pa_main,
+        _r52_i_en_annan_worktree,
+        _r52_i_arbetskopian,
+    ],
     ids=lambda kalla: kalla.__name__.removeprefix("_r52_"),
 )
 def test_nasta_research_raknar_med_nummer_som_redan_ar_tagna(

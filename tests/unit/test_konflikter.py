@@ -351,3 +351,43 @@ def test_kommentaren_vid_researchkrock_namnger_numret_och_kommandot() -> None:
 
 def test_etikettens_beskrivning_ryms_hos_github() -> None:
     assert len(skript.BESKRIVNING) <= 100, skript.BESKRIVNING
+
+
+SPRAKVAL = "specs/002-exempel/research/R8-språkval.md"
+CITERAD_SPRAKVAL = '"b/specs/002-exempel/research/R8-spr\\303\\245kval.md"'
+
+
+def test_ett_citerat_filnamn_med_a_ring_ar_en_krock() -> None:
+    """Git citerar sökvägar med tecken över ASCII, som `+++ "b/…\\303\\245…"`."""
+    diff = "\n".join(
+        [
+            f'diff --git "a/{SPRAKVAL}" {CITERAD_SPRAKVAL}',
+            "new file mode 100644",
+            "--- /dev/null",
+            f"+++ {CITERAD_SPRAKVAL}",
+            "@@ -0,0 +1 @@",
+            "+# Beslut",
+            "",
+        ]
+    )
+
+    assert skript.krockande_researchnummer(diff, RESEARCH_PA_MAIN) == ["R8"]
+
+
+def test_ett_andrat_beslut_raknas_inte_som_borttaget() -> None:
+    """PR:en ändrar R8 på main och lägger till ett nytt R8: numret finns två gånger efter merge."""
+    andrat = "specs/001-arbetssatt/research/R8-grindar.md"
+    diff = "\n".join(
+        [
+            f"diff --git a/{andrat} b/{andrat}",
+            "index 1111111..2222222 100644",
+            f"--- a/{andrat}",
+            f"+++ b/{andrat}",
+            "@@ -1 +1 @@",
+            "-# Grindar",
+            "+# Grindarna",
+            _diff_med_nytt_beslut("specs/002-exempel/research/R8-exempelbeslut.md"),
+        ]
+    )
+
+    assert skript.krockande_researchnummer(diff, RESEARCH_PA_MAIN) == ["R8"]
