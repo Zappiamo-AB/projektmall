@@ -228,3 +228,126 @@ def test_tomt_nummer_betyder_alla_pr() -> None:
     assert skript.las_nummer([""]) is None
     assert skript.las_nummer([]) is None
     assert skript.las_nummer(["51"]) == 51
+
+
+# --- Beslutsnummer som redan finns på main (beslut R5) ------------------------------------
+# Ett beslut är en fil `specs/<spec>/research/R<nummer>-<namn>.md`. En PR som lägger till ett
+# beslut med ett nummer som en annan fil på `main` har, i vilken spec som helst, får etiketten.
+# En fil som redan finns på `main` med samma sökväg är ingen krock: en staplad PR vars bas har
+# squash-mergats har kvar basens filer i sin diff. Ett beslut som byter namn och behåller sitt
+# nummer är inte heller en krock.
+
+RESEARCH_PA_MAIN = [
+    "specs/001-arbetssatt/research/R7-publika-repon.md",
+    "specs/001-arbetssatt/research/R8-grindar.md",
+]
+
+
+def _diff_med_nytt_beslut(fil: str) -> str:
+    return "\n".join(
+        [
+            f"diff --git a/{fil} b/{fil}",
+            "new file mode 100644",
+            "--- /dev/null",
+            f"+++ b/{fil}",
+            "@@ -0,0 +1 @@",
+            "+# Beslut",
+            "",
+        ]
+    )
+
+
+NYTT_BESLUT = [
+    ("specs/001-arbetssatt/research/R7-annat-beslut.md", ["R7"]),
+    ("specs/002-exempel/research/R8-exempelbeslut.md", ["R8"]),
+    ("specs/001-arbetssatt/research/R9-nytt-beslut.md", []),
+    ("specs/001-arbetssatt/research/R8-grindar.md", []),
+]
+
+
+@pytest.mark.parametrize(
+    ("fil", "krockar"),
+    NYTT_BESLUT,
+    ids=["samma-spec", "annan-spec", "nytt-nummer", "samma-fil-som-pa-main"],
+)
+def test_krockande_researchnummer_ar_nya_beslut_vars_nummer_finns_pa_main(
+    fil: str, krockar: list[str]
+) -> None:
+    diff = _diff_med_nytt_beslut(fil)
+
+    assert skript.krockande_researchnummer(diff, RESEARCH_PA_MAIN) == krockar
+
+
+GAMMALT = "specs/001-arbetssatt/research/R8-grindar.md"
+NYTT = "specs/001-arbetssatt/research/R8-grindar-och-matt.md"
+
+OMDOPT_MED_ANDRING = f"""diff --git a/{GAMMALT} b/{NYTT}
+similarity index 90%
+rename from {GAMMALT}
+rename to {NYTT}
+index 1111111..2222222 100644
+--- a/{GAMMALT}
++++ b/{NYTT}
+@@ -1 +1 @@
+-# Grindar
++# Grindar och mått
+"""
+
+OMDOPT_UTAN_ANDRING = f"""diff --git a/{GAMMALT} b/{NYTT}
+similarity index 100%
+rename from {GAMMALT}
+rename to {NYTT}
+"""
+
+
+@pytest.mark.parametrize(
+    "diff", [OMDOPT_MED_ANDRING, OMDOPT_UTAN_ANDRING], ids=["med-andring", "utan-andring"]
+)
+def test_ett_omdopt_beslut_ar_ingen_krock(diff: str) -> None:
+    assert skript.krockande_researchnummer(diff, RESEARCH_PA_MAIN) == []
+
+
+def test_ett_beslut_som_tar_ett_borttaget_nummer_i_en_annan_fil_ar_ingen_krock() -> None:
+    """PR:en tar bort R7 och lägger till ett nytt R7: numret finns bara en gång efter merge."""
+    borttaget = "specs/001-arbetssatt/research/R7-publika-repon.md"
+    diff = "\n".join(
+        [
+            f"diff --git a/{borttaget} b/{borttaget}",
+            "deleted file mode 100644",
+            f"--- a/{borttaget}",
+            "+++ /dev/null",
+            "@@ -1 +0,0 @@",
+            "-# Beslut",
+            _diff_med_nytt_beslut("specs/002-exempel/research/R7-flyttat.md"),
+        ]
+    )
+
+    assert skript.krockande_researchnummer(diff, RESEARCH_PA_MAIN) == []
+
+
+def _pr_med_researchkrock(etiketter: tuple[str, ...] = ()) -> skript.Pr:
+    return skript.Pr(
+        nummer=1,
+        mergeable="MERGEABLE",
+        etiketter=frozenset(etiketter),
+        research_krockar=("R7",),
+    )
+
+
+def test_researchkrock_utan_etikett_far_etikett_och_kommentar() -> None:
+    assert skript.atgard(_pr_med_researchkrock()) == skript.Atgard.MARK
+
+
+def test_researchkrock_med_etikett_behaller_etiketten() -> None:
+    assert skript.atgard(_pr_med_researchkrock((ETIKETT,))) == skript.Atgard.INGEN
+
+
+def test_kommentaren_vid_researchkrock_namnger_numret_och_kommandot() -> None:
+    text = skript.kommentar(_pr_med_researchkrock())
+
+    assert "R7" in text, text
+    assert "scripts/uppgifter.py nasta-research" in text, text
+
+
+def test_etikettens_beskrivning_ryms_hos_github() -> None:
+    assert len(skript.BESKRIVNING) <= 100, skript.BESKRIVNING
