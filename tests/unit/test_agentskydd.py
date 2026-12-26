@@ -1119,7 +1119,9 @@ def test_en_katalog_som_inte_ar_ett_git_repo_ger_ett_fel_och_ingen_fil(
 
 
 # Handlistan står oberoende av konstanterna och fångar att en post tas bort ur
-# KARNANS_FILER eller KARNANS_KATALOGER.
+# KARNANS_FILER eller KARNANS_KATALOGER. En ny post i KARNANS_FILER ska föras in i
+# handlistan, och en ny katalog i KARNANS_KATALOGER får en fil under katalogen i handlistan.
+# Proven nedan fallerar annars.
 KARNANS_HANDLISTA = (
     ".specify/memory/constitution.md",
     "specs/001-arbetssatt/spec.md",
@@ -1173,6 +1175,22 @@ KARNANS_POSTER = (
 def test_karnans_skydd_galler_i_alla_projekt(fil: str) -> None:
     skyddat, _ = skript.skyddade_monster(Projekt(namn="tomt", repo="Zappiamo-AB/tomt"))
     assert skyddat.fullmatch(fil.casefold())
+
+
+def test_varje_fil_i_karnan_star_i_handlistan() -> None:
+    saknas = sorted(set(agentskyddat.KARNANS_FILER) - set(KARNANS_HANDLISTA))
+    assert not saknas, f"för in i KARNANS_HANDLISTA: {saknas}"
+
+
+def _har_post_i_handlistan(katalog: str) -> bool:
+    return any(post.startswith(f"{katalog}/") for post in KARNANS_HANDLISTA)
+
+
+def test_varje_katalog_i_karnan_har_en_post_i_handlistan() -> None:
+    saknas = sorted(
+        katalog for katalog in agentskyddat.KARNANS_KATALOGER if not _har_post_i_handlistan(katalog)
+    )
+    assert not saknas, f"för in en fil under katalogen i KARNANS_HANDLISTA: {saknas}"
 
 
 def test_projektets_filer_och_kataloger_skyddas() -> None:
