@@ -100,7 +100,8 @@ En ny adapter läggs i `scripts/adaptrar/` med prov i `tests/unit/`, och kommand
 
 Grindarna körs från projektets `Makefile`, så att `make check` och CI kör dem. Exempel för
 Python med två testnivåer. Målet `pythonversion` står först i `install` och `check`, så att
-en för gammal `python3` stoppar med ett fel som säger vilken version som krävs (R1):
+en för gammal `python3` stoppar med ett fel som säger vilken version som krävs (R1). Med
+`make -j` körs målen parallellt, och då kan ett annat fel komma först:
 
 ```make
 pythonversion:  ## Arbetssättets skript och grindarna kräver Python 3.12 eller nyare (R1)

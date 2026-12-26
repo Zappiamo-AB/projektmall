@@ -37,7 +37,8 @@ brutet i ett projekt.
    `/opt/homebrew/bin/python3.12 -E -s` i stället för `/usr/bin/python3`: starten
    (`agent/start.sh`, `agent/i_sandladan.sh`), hookarna som `scripts/agentskydd.py` skriver till
    sessionen och proxyns `scripts/agenttoken.py` i profilen från `scripts/agentprofil.py`.
-   Starten avbryter om tolken saknas. Den fasta sökvägen och `-E -s` gör att PATH och
+   Starten avbryter om tolken saknas. Sökvägen är Homebrews på en Mac med Apple-chip, så den
+   autonoma sessionen kräver en sådan. Den fasta sökvägen och `-E -s` gör att PATH och
    miljövariabler inte kan byta tolk.
 3. `/opt/homebrew` ägs av användaren, inte av systemet, och `-E -s` stänger inte `.pth`-filer
    i tolkens egen `site-packages`. Skyddet bygger därför på att sessionen inte får skriva under
