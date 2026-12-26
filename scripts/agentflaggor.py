@@ -7,10 +7,10 @@ de räknas också. `ln` med bara en källa skriver länken i katalogen som komma
 flagga som tar ett värde (`-t`, `-S`, `--target-directory`, `--suffix`) går målet inte att peka
 ut, och då prövar hooken alla argument.
 
-Skriptet använder bara standardbiblioteket och körs med datorns egen `python3`.
+Skriptet använder bara standardbiblioteket och körs med Homebrews Python 3.12 (beslut R1).
 """
 
-# Datorns egen `python3` på macOS är 3.9.
+# Skripten kräver Python 3.12 eller nyare (beslut R1).
 from __future__ import annotations
 
 import os

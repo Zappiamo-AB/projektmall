@@ -28,12 +28,19 @@
 # läser uppgiftens text som ett av sina värden.
 set -eu
 
+# Skydden körs med den fasta tolken och -E -s (beslut R1). Saknas den startar ingen session.
+TOLKEN="/opt/homebrew/bin/python3.12"
+if [ ! -x "${TOLKEN}" ]; then
+  echo "i_sandladan: ${TOLKEN} saknas (docs/autonomt.md)." >&2
+  exit 1
+fi
+
 REGLER="$(cd "$(dirname "$0")/.." && pwd -P)"
 REVISIONSSPAR="$(dirname "${CLAUDE_CONFIG_DIR}")/revisionsspar.jsonl"
-INSTALLNINGAR="$(/usr/bin/python3 -E -s "${REGLER}/scripts/agentskydd.py" installningar "${PWD}" "${REVISIONSSPAR}")"
+INSTALLNINGAR="$("${TOLKEN}" -E -s "${REGLER}/scripts/agentskydd.py" installningar "${PWD}" "${REVISIONSSPAR}")"
 [ -n "${INSTALLNINGAR}" ] || exit 1
 
-BETRODDA="$(/usr/bin/python3 -E -s "${REGLER}/scripts/agentskydd.py" betrodda "${PWD}")"
+BETRODDA="$("${TOLKEN}" -E -s "${REGLER}/scripts/agentskydd.py" betrodda "${PWD}")"
 [ -n "${BETRODDA}" ] || exit 1
 
 mkdir -p "${CLAUDE_CONFIG_DIR}"

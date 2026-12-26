@@ -11,7 +11,7 @@ formatet som `scripts/kravmatris_data.py` läser. Kräver pytest i projektets mi
     uv run python scripts/adaptrar/python_tester.py [--rot KATALOG]
 """
 
-# Grindarna ska gå att köra med macOS `/usr/bin/python3`, som är Python 3.9.
+# Grindarna kräver Python 3.12 eller nyare (beslut R1).
 from __future__ import annotations
 
 import argparse

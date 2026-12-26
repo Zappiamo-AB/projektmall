@@ -29,8 +29,7 @@ nämner då variabelns namn. Ta bort den för körningen med `env -u`:
 Skriptet använder bara standardbiblioteket, så att det går att köra utan `uv sync`.
 """
 
-# Nonos proxy kör skriptet med datorns egen `python3`. På macOS är det Python 3.9, som inte
-# förstår `bytes | None` utan den här raden.
+# Nonos proxy kör skriptet med Homebrews Python 3.12 (beslut R1).
 from __future__ import annotations
 
 import base64

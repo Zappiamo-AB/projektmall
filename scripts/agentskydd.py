@@ -34,13 +34,13 @@ Starten (`agent/i_sandladan.sh`) kopplar in hooken från klonen av `main`, tills
 Stop-hooken `scripts/agentstopp.py`, med
 `claude --setting-sources project --settings "$(agentskydd.py installningar <worktree> <logg>)"`.
 Skriptet körs alltså aldrig från worktreen, och sessionens egna användarinställningar läses
-inte. Det använder bara standardbiblioteket och körs med datorns egen `python3`.
+inte. Det använder bara standardbiblioteket och körs med Homebrews Python 3.12 (beslut R1).
 
 Starten skriver också sessionens `.claude.json` med `agentskydd.py betrodda <worktree>`
 (`scripts/agentbetrodda.py`).
 """
 
-# Datorns egen `python3` på macOS är 3.9.
+# Hookarna kör skriptet med Homebrews Python 3.12 (beslut R1).
 from __future__ import annotations
 
 import dataclasses
@@ -78,7 +78,8 @@ from agentsession import (
     starttid,
 )
 
-SYSTEMETS_PYTHON = "/usr/bin/python3"
+# Den fasta tolken (beslut R1). Sökvägen är hel, så att PATH inte kan byta tolk.
+FASTA_TOLKEN = "/opt/homebrew/bin/python3.12"
 # `-E` och `-s` gör att python inte läser `PYTHONPATH` och liknande ur miljön. Katalogen som
 # skriptet ligger i (klonens `scripts/`) är kvar i sökvägen, så att modulerna hittar varandra.
 PYTHONFLAGGOR = ("-E", "-s")
@@ -86,11 +87,12 @@ STOPPSKRIPT = "agentstopp.py"
 # Stop-hooken avbryter själv `make check` när tiden är slut. Claude Codes egen gräns för
 # hooken ligger en minut efter, så att det är skriptet som svarar.
 STOPP_TIDSGRANS = GRANS_MINUTER * 60 + 60
-# Kommandot `fraga` känns bara igen i den form som dokumentationen anger: `python3` utan
-# flaggor och utan variabler framför, och worktreens egen kopia av skriptet, som är
-# skrivskyddad i sandlådan. Annars kunde ett eget skript med samma namn köras efter 30 minuter.
+# Kommandot `fraga` känns bara igen i den form som dokumentationen anger: `python3` eller den
+# fasta tolken, utan flaggor och utan variabler framför, och worktreens egen kopia av skriptet,
+# som är skrivskyddad i sandlådan. Annars kunde ett eget skript med samma namn köras efter
+# 30 minuter.
 SKRIPT_I_WORKTREEN = "scripts/agentskydd.py"
-PYTHON = frozenset({"python3", SYSTEMETS_PYTHON})
+PYTHON = frozenset({"python3", FASTA_TOLKEN})
 # Samma lista som `CS_ENABLED_TOOLS` i `scripts/agentprofil.py`. Ett test håller dem lika.
 CODESCENE_VERKTYG = (
     "code_health_review",
@@ -762,7 +764,7 @@ def hookkommando(skriptfil: Path, handelse: str, plats: Plats) -> str:
     2026-12-13). Kommandot svarar 2 om skriptet kraschar eller inte startar, annars hade
     Claude Code släppt igenom.
     """
-    delar = [SYSTEMETS_PYTHON, *PYTHONFLAGGOR, str(skriptfil), handelse]
+    delar = [FASTA_TOLKEN, *PYTHONFLAGGOR, str(skriptfil), handelse]
     return f"{shlex.join([*delar, *dataclasses.astuple(plats)])} || exit {NEKA}"
 
 

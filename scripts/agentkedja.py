@@ -11,10 +11,10 @@ började också, eftersom `cd` kan ha misslyckats.
 Här finns också sessionen som hooken prövar ett anrop i, med katalogerna som en relativ
 sökväg räknas från.
 
-Skriptet använder bara standardbiblioteket och körs med datorns egen `python3`.
+Skriptet använder bara standardbiblioteket och körs med Homebrews Python 3.12 (beslut R1).
 """
 
-# Datorns egen `python3` på macOS är 3.9.
+# Skripten kräver Python 3.12 eller nyare (beslut R1).
 from __future__ import annotations
 
 import dataclasses
@@ -109,7 +109,6 @@ def med_platserna(
     """De enkla kommandona med sina platser. Kommandona på översta nivån, med orden `alla_ord`,
     kommer först, och kommandona i andra skal efter dem får ingen plats."""
     platser = platserna(alla_ord)
-    # Utan `zip`, vars `strict=` saknas i datorns Python 3.9.
     return [
         (enkelt, platser[plats] if plats < len(platser) else None)
         for plats, enkelt in enumerate(kommandon)

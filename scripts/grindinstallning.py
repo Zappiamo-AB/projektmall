@@ -7,7 +7,7 @@ skriver JSON på stdout (`docs/grindar.md`). I ett kommando byts `{rot}` mot pro
     from grindinstallning import las_avsnittet, kor_adaptern
 """
 
-# Grindarna ska gå att köra med macOS `/usr/bin/python3`, som är Python 3.9.
+# Grindarna kräver Python 3.12 eller nyare (beslut R1).
 from __future__ import annotations
 
 import argparse

@@ -9,7 +9,7 @@ för att jämföra en för låg siffra.
     python3 scripts/tackningsgrind.py [--rot KATALOG] [--data KATALOG]
 """
 
-# Grindarna ska gå att köra med macOS `/usr/bin/python3`, som är Python 3.9.
+# Grindarna kräver Python 3.12 eller nyare (beslut R1).
 from __future__ import annotations
 
 import sys

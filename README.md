@@ -54,7 +54,7 @@ körs i det nya repot, aldrig här.
 
 3. Lägg till repot som projekt i Orca och starta en Claude Code-session där.
 4. Installera Spec Kit låst till en release, om `specify version` inte visar v1.5.1, och kör init
-   i repot. Det kräver `uv` och Python 3.11 eller senare. `--force` byter ut en äldre
+   i repot. Det kräver `uv` och Python 3.12 eller nyare (R1). `--force` byter ut en äldre
    installation, som annars ligger kvar och saknar `--integration`:
 
    ```sh
@@ -75,7 +75,7 @@ körs i det nya repot, aldrig här.
    (`docs/autonomt.md`).
 7. Välj teknikstacken med ägaren och skriv beslutet i `specs/001-arbetssatt/research/R1-teknikstack.md`.
    Fyll sedan i `config/grindar.json` för språket och kontexterna (`docs/grindar.md`).
-   Mallen är oberoende av domänkodens språk. Arbetssättets verktyg kräver `python3`.
+   Mallen är oberoende av domänkodens språk. Arbetssättets verktyg kräver `python3` 3.12 eller nyare (R1).
 8. Kör `/speckit-constitution` och fyll i alla `[PROJEKT: …]`-platshållare.
 9. Fortsätt med checklistans avsnitt B och C. En kopia från mallen får inte med rulesetet,
    etiketterna, hemligheterna, variablerna eller miljöerna. De står i avsnitt C.
@@ -103,4 +103,4 @@ Varje projekt äger sina kopior och tar själv initiativ till att pröva nyheter
 
 ## Ursprung
 
-Version 1.10.0, 2026-12-26. Skillen `boardkort`: uppstartslappar per område med sub-issues, och produktens första spec på boarden från början (R3 punkt 6). Avbockningen känner igen PR-mallens rad i fetstil. Tidigare: 1.9.0 (2026-12-22, beslutens nummer med `nasta-research`, kontroll i CI och etiketten `konflikt` vid en krock, R5), 1.8.0 (2026-12-22, grindarna för arkitektur, täckning och kravmatris med adaptrar för Python, och måtten i varje PR, R8), 1.7.1 (2026-12-22, `specify init` med flaggorna i Spec Kit v1.5.1), 1.7.0 (2026-12-22, repot är en mall på GitHub och nya projekt är publika repon, R7), 1.6.0 (2026-12-21, sandlådan för autonoma sessioner från DJ Piggvar, med projektets inställningar i `agent/projekt.json`, och kontrollen *Ägarens godkännande*), 1.5.0 (2026-12-21, kontrollerna i CI), 1.4.0 (2026-12-21, roller, granskningsflöde och startspec), 1.3.0 (2026-12-21, säkerhetsanalysen), 1.2.0 (2026-12-20), 1.1.0 (2026-12-14, constitution 2.6.0) och 1.0.0 (2026-12-12, constitution 2.3.1).
+Version 1.11.0, 2026-12-26. Arbetssättets skript och hookar kräver Python 3.12 eller nyare, och den autonoma sessionen kör dem med `/opt/homebrew/bin/python3.12 -E -s`, som sandlådan inte får skriva i (R1). Tidigare: 1.10.0 (2026-12-26, skillen `boardkort`: uppstartslappar per område med sub-issues, och produktens första spec på boarden från början (R3 punkt 6). Avbockningen känner igen PR-mallens rad i fetstil), 1.9.0 (2026-12-22, beslutens nummer med `nasta-research`, kontroll i CI och etiketten `konflikt` vid en krock, R5), 1.8.0 (2026-12-22, grindarna för arkitektur, täckning och kravmatris med adaptrar för Python, och måtten i varje PR, R8), 1.7.1 (2026-12-22, `specify init` med flaggorna i Spec Kit v1.5.1), 1.7.0 (2026-12-22, repot är en mall på GitHub och nya projekt är publika repon, R7), 1.6.0 (2026-12-21, sandlådan för autonoma sessioner från DJ Piggvar, med projektets inställningar i `agent/projekt.json`, och kontrollen *Ägarens godkännande*), 1.5.0 (2026-12-21, kontrollerna i CI), 1.4.0 (2026-12-21, roller, granskningsflöde och startspec), 1.3.0 (2026-12-21, säkerhetsanalysen), 1.2.0 (2026-12-20), 1.1.0 (2026-12-14, constitution 2.6.0) och 1.0.0 (2026-12-12, constitution 2.3.1).

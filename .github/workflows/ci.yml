@@ -1,8 +1,8 @@
 # Kvalitetsgrindar för varje PR (constitution: Arbetsflöde och kvalitetsgrindar).
 #
 # Två jobb med fasta namn, så att rulesetet kan kräva dem:
-# - "Arbetssättets verktyg" kör proven för hookarna och skripten i scripts/ med Python, oavsett
-#   projektets språk (beslut R1). Proven kontrollerar också att uppgifts-id:na är unika i alla
+# - "Arbetssättets verktyg" kör proven för hookarna och skripten i scripts/ med Python 3.12, golvet,
+#   oavsett projektets språk (beslut R1). Proven kontrollerar också att uppgifts-id:na är unika i alla
 #   specs/*/tasks.md (beslut R5).
 # - "Projektets kontroller" kör `make check`, som är projektets gemensamma gränssnitt för lint,
 #   typkontroll, arkitektur och tester. Mallen har ingen Makefile, så jobbet säger det och är grönt.
@@ -40,7 +40,7 @@ jobs:
           version: "0.14.0"
       - name: Proven för hookarna och skripten
         run: >-
-          uv run --no-project --with pytest==8.4.2 --with pyyaml==6.0.4
+          uv run --no-project --python 3.12 --with pytest==8.4.2 --with pyyaml==6.0.4
           python -m pytest -q -p no:cacheprovider tests/unit
 
   projekt:

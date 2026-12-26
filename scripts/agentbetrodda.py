@@ -6,10 +6,10 @@ betros. Claude Code räknar subagenternas definitioner i `.claude/agents/` som k
 huvudklonen, och kör en rolls egna hooks bara när den mappen är betrodd (beslut R3).
 
 Kommandot `betrodda` i `scripts/agentskydd.py` kör `skriver_betrodda`. Skriptet använder bara
-standardbiblioteket och körs med datorns egen `python3`.
+standardbiblioteket och körs med Homebrews Python 3.12 (beslut R1).
 """
 
-# Datorns egen `python3` på macOS är 3.9.
+# Skripten kräver Python 3.12 eller nyare (beslut R1).
 from __future__ import annotations
 
 import json

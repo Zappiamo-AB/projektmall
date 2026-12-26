@@ -24,6 +24,37 @@ arbetssättet är skrivna i Python med bara standardbiblioteket och kräver `pyt
 oavsett domänkodens språk. `Makefile` är det gemensamma gränssnittet (`install`, `check`, `test`,
 `e2e`).
 
+**Python 3.12 eller nyare** för arbetssättets skript och hookar (ägarens beslut 2026-12-26,
+issue #12). Kravet att de ska fungera med macOS `/usr/bin/python3` (3.9) släpps, utan undantag:
+3.9 får inga säkerhetsrättelser sedan oktober 2025, löftet kontrollerades inte i CI och var redan
+brutet i ett projekt.
+
+1. `python3` först i PATH ska vara 3.12 eller nyare. Målet `pythonversion` i projektets
+   `Makefile` kontrollerar det först i `make install` och `make check` och stannar med ett fel
+   som säger vad som saknas (exemplet i `docs/grindar.md`). CI kör arbetssättets prov med
+   Python 3.12, så att golvet provas. Kravet gäller också i den autonoma sessionen, som ärver
+   PATH från starten: rollernas hookar (`scripts/omradesskydd.py`, `scripts/subagentskydd.py`)
+   och kommandot `fraga` körs med `python3` först i PATH, inte med den fasta tolken.
+2. Den autonoma sessionen anropar tolken med den fasta sökvägen
+   `/opt/homebrew/bin/python3.12 -E -s` i stället för `/usr/bin/python3`: starten
+   (`agent/start.sh`, `agent/i_sandladan.sh`), hookarna som `scripts/agentskydd.py` skriver till
+   sessionen och proxyns `scripts/agenttoken.py` i profilen från `scripts/agentprofil.py`.
+   Starten avbryter om tolken saknas. Sökvägen är Homebrews på en Mac med Apple-chip, så den
+   autonoma sessionen kräver en sådan. Den fasta sökvägen och `-E -s` gör att PATH och
+   miljövariabler inte kan byta tolk.
+3. `/opt/homebrew` ägs av användaren, inte av systemet, och `-E -s` stänger inte `.pth`-filer
+   i tolkens egen `site-packages`. Skyddet bygger därför på att sessionen inte får skriva under
+   `/opt/homebrew`. Profilen har en egen Seatbelt-regel som nekar skrivning där, så att skyddet
+   gäller oavsett nonos bas och grupperna i `agent/projekt.json`. Proven kontrollerar profilen,
+   nonos upplösta profil och ett riktigt skrivförsök i sandlådan.
+
+Underlag, kontrollerat 2026-12-26: nono 0.84.0 med basen `python-dev` nekade skrivförsök på
+`/opt/homebrew/.nono-prov`, `/opt/homebrew/lib/python3.12/site-packages/nono-prov.pth` och
+`/opt/homebrew/Cellar/python@3.12/nono-prov` (`Operation not permitted`), medan arbetskatalogen
+gick att skriva i. Gruppen `homebrew_macos` ger bara läsrätt (`nono profile groups
+homebrew_macos`). `ubuntu-latest` (24.04) har Python 3.12.3 enligt actions/runner-images.
+Samma ändring gjordes i ett projekt från mallen innan den togs hit.
+
 **Alternativ som övervägdes**: [PROJEKT: de språk och moln som valdes bort, och varför.]
 
 *Erfarenhet från DJ Piggvar*: Python och AWS valdes. TypeScript hade troligen gett något mer

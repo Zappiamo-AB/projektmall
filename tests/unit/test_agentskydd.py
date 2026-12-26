@@ -963,8 +963,8 @@ def _kommando(installningar: dict[str, Any]) -> str:
 
 def test_installningarna_kor_skriptet_for_alla_verktyg_och_nekar_om_det_kraschar() -> None:
     assert _kommando(_installningar()) == (
-        "/usr/bin/python3 -E -s /klon/regler/scripts/agentskydd.py hook /w/gren 1000000 "
-        "/hem/session/revisionsspar.jsonl || exit 2"
+        "/opt/homebrew/bin/python3.12 -E -s /klon/regler/scripts/agentskydd.py hook "
+        "/w/gren 1000000 /hem/session/revisionsspar.jsonl || exit 2"
     )
 
 
@@ -1010,7 +1010,7 @@ def test_hookkommandot_fran_installningarna_gar_att_kora(projekt: Path) -> None:
     skriptfil = Path(skript.__file__).resolve()
     plats = skript.Plats(str(projekt), str(int(time.time())), str(_logg(projekt)))
     kommando = _kommando(skript.installningar(skriptfil, plats))
-    kommando = kommando.replace("/usr/bin/python3", shlex.quote(sys.executable), 1)
+    kommando = kommando.replace("/opt/homebrew/bin/python3.12", shlex.quote(sys.executable), 1)
 
     def kor(bash: str) -> int:
         anrop = json.dumps({"tool_name": "Bash", "tool_input": {"command": bash}})
@@ -1023,15 +1023,15 @@ def test_hookkommandot_fran_installningarna_gar_att_kora(projekt: Path) -> None:
 def test_hookkommandot_nekar_nar_skriptet_inte_startar(projekt: Path) -> None:
     plats = skript.Plats(str(projekt), "0", str(_logg(projekt)))
     kommando = _kommando(skript.installningar(projekt / "saknas.py", plats))
-    kommando = kommando.replace("/usr/bin/python3", shlex.quote(sys.executable), 1)
+    kommando = kommando.replace("/opt/homebrew/bin/python3.12", shlex.quote(sys.executable), 1)
     assert _i_skalet(kommando, "{}") == 2
 
 
 def test_installningarna_har_en_stop_hook_som_far_ta_langre_an_sessionen() -> None:
     hook = _hook(_installningar(), "Stop")
     assert hook["command"] == (
-        "/usr/bin/python3 -E -s /klon/regler/scripts/agentstopp.py stopp /w/gren 1000000 "
-        "/hem/session/revisionsspar.jsonl || exit 2"
+        "/opt/homebrew/bin/python3.12 -E -s /klon/regler/scripts/agentstopp.py stopp "
+        "/w/gren 1000000 /hem/session/revisionsspar.jsonl || exit 2"
     )
     assert hook["timeout"] > skript.GRANS_MINUTER * 60
 

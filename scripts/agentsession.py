@@ -8,10 +8,11 @@ sandlådan, så sessionen kan själv skriva i filen. Loggen är underlag för at
 inte ett bevis.
 
 Används av `scripts/agentskydd.py` (hooken före varje verktygsanrop) och `scripts/agentstopp.py`
-(Stop-hooken). Skriptet använder bara standardbiblioteket och körs med datorns egen `python3`.
+(Stop-hooken). Skriptet använder bara standardbiblioteket och körs med Homebrews
+Python 3.12 (beslut R1).
 """
 
-# Datorns egen `python3` på macOS är 3.9.
+# Skripten kräver Python 3.12 eller nyare (beslut R1).
 from __future__ import annotations
 
 import json
@@ -82,7 +83,6 @@ def subagenten(anrop: Mapping[str, Any]) -> dict[str, str]:
 def rad(anrop: Mapping[str, Any], verktyg: str, tillatet: bool, regel: str) -> dict[str, str]:
     """En rad i revisionsspåret, utan frågan. Subagentens id och typ står sist när de finns."""
     raden = {
-        # `time` och inte `datetime.UTC`, som saknas i datorns Python 3.9.
         "tid": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(time.time())),
         "session": str(anrop.get("session_id", "")),
         "verktyg": verktyg,

@@ -218,9 +218,17 @@ def test_token_hamtas_med_skriptet_i_klonen_inte_i_worktreen() -> None:
     assert isinstance(hamtning, dict)
     for namn in ("github", "github_git"):
         kommando = hamtning[namn]["command"]
-        assert kommando[1] == f"{KLON}/scripts/agenttoken.py"
+        assert kommando[3] == f"{KLON}/scripts/agenttoken.py"
         assert WORKTREE not in " ".join(kommando)
     assert hamtning["github_git"]["command"][-1] == "--git"
+
+
+def test_proxyn_kor_token_skriptet_med_den_fasta_tolken_och_e_s() -> None:
+    """Den fasta sökvägen och `-E -s` gör att PATH och miljövariabler inte kan byta tolk."""
+    hamtning = _profil()["credential_capture"]
+    assert isinstance(hamtning, dict)
+    for namn in ("github", "github_git"):
+        assert hamtning[namn]["command"][:3] == ["/opt/homebrew/bin/python3.12", "-E", "-s"]
 
 
 def test_natverket_ar_en_lista_over_tillatna_vardar() -> None:

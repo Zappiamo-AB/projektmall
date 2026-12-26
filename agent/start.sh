@@ -25,11 +25,17 @@ avbryt() {
   exit 1
 }
 
+# Skripten körs med den fasta tolken (beslut R1). Sökvägen är hel och -E -s gör att python
+# inte läser PYTHONPATH och liknande, så att PATH och miljövariabler inte kan byta tolk.
+TOLKEN="/opt/homebrew/bin/python3.12"
+[ -x "${TOLKEN}" ] ||
+  avbryt "${TOLKEN} saknas. Installera med: brew install python@3.12 (docs/autonomt.md)"
+
 # Projektets namn och repo läses ur agent/projekt.json bredvid skriptet. Efter omstarten nedan
 # är det klonens, som är main.
 REGLER="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 las_projektet() {
-  /usr/bin/python3 -E -s "${REGLER}/scripts/agentprojekt.py" falt "$1" ||
+  "${TOLKEN}" -E -s "${REGLER}/scripts/agentprojekt.py" falt "$1" ||
     avbryt "agent/projekt.json går inte att läsa (docs/autonomt.md)."
 }
 PROJEKTNAMN="$(las_projektet namn)"
@@ -97,7 +103,7 @@ skriv_gitconfig() {
   mkdir -p "${SESSION}/delat"
   cp "${KLON}/agent/gitconfig" "${GITCONFIG}"
   # Commits görs i appens namn, så att det syns vem som skrev dem.
-  /usr/bin/python3 -E -s "${KLON}/scripts/agentprojekt.py" gitanvandare >>"${GITCONFIG}" ||
+  "${TOLKEN}" -E -s "${KLON}/scripts/agentprojekt.py" gitanvandare >>"${GITCONFIG}" ||
     avbryt "Sessionens git-identitet saknas. Fyll i appen i agent/projekt.json."
   # Om adressen till origin har ett användarnamn tas det bort, så att proxyn loggar in som appen.
   local origin anvandare
@@ -112,7 +118,7 @@ skapa_profil() {
   local claude_token codescene_token
   claude_token="$(las_installning AGENT_CLAUDE_TOKEN)"
   codescene_token="$(las_installning AGENT_CODESCENE_TOKEN)"
-  /usr/bin/python3 "${KLON}/scripts/agentprofil.py" \
+  "${TOLKEN}" -E -s "${KLON}/scripts/agentprofil.py" \
     --worktree "${WORKTREE}" --gitdir "${GITDIR}" --egen-gitdata "${EGEN_GITDATA}" \
     --gitconfig "${GITCONFIG}" --klon "${KLON}" --hem "${SESSIONSHEM}" \
     --claude-token "${claude_token}" --codescene-token "${codescene_token}" \
