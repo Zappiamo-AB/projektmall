@@ -74,7 +74,8 @@ Stäng inga issues; huvudagenten säger vilka kort som ska stå på Done.
   pipes och kedjor: `gh` med läsande underkommandon, läsande `git`, `grep`, `cat`, `jq` och
   liknande. Utöver det får du köra `gh issue create`, `gh project item-edit` och
   `gh issue edit` med bara flaggorna `--title`, `--body`, `--parent`, `--add-sub-issue` och
-  `--repo` (beslut R3 punkt 6).
+  `--repo` (beslut R3 punkt 6). Ett värde som börjar med `-` nekas, så låt inte en text börja
+  med en punktlista.
 - `Read` och `grep` visar arbetskopian. Det som står på `main` läser du med
   `git show origin/main:<fil>` eller `git diff`.
 - Nya issues hamnar på boarden av sig själva, utan status. Du behöver inte lägga dit dem.
