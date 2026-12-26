@@ -76,8 +76,9 @@ OPPEN_UPPGIFT = r"^- \[ \] {id}\b"
 # Raden står med fetstil i PR-mallen: `**Klara uppgifter:** T001`.
 KLARA_RAD = re.compile(r"^(?:\*\*)?Klara uppgifter:(?:\*\*)?(.*)$", re.MULTILINE | re.IGNORECASE)
 # En HTML-kommentar på raden räknas inte, så att id:t i PR-mallens kommentar inte bockas av.
-# En kommentar som inte stängs på raden räcker till radens slut.
-HTML_KOMMENTAR = re.compile(r"<!--.*?(?:-->|$)")
+# En kommentar som inte stängs på raden räcker till radens slut (`utan_kommentarer`).
+KOMMENTAR_START = "<!--"
+KOMMENTAR_SLUT = "-->"
 UPPGIFTS_ID = re.compile(r"\bT\d+\b")
 AVSNITT_I_ISSUE = re.compile(r'avsnittet "([^"]+)"')
 SPEC_I_TITEL = re.compile(r"^\[(\d{3})\]")
@@ -309,13 +310,27 @@ def nasta_researchnummer(filer: Iterable[str]) -> str:
     return f"R{max(tal, default=0) + 1}"
 
 
+def utan_kommentarer(rad: str) -> str:
+    """Raden utan HTML-kommentarerna. En kommentar som inte stängs räcker till radens slut."""
+    delar: list[str] = []
+    plats = 0
+    while (start := rad.find(KOMMENTAR_START, plats)) != -1:
+        delar.append(rad[plats:start])
+        slut = rad.find(KOMMENTAR_SLUT, start + len(KOMMENTAR_START))
+        if slut == -1:
+            return "".join(delar)
+        plats = slut + len(KOMMENTAR_SLUT)
+    delar.append(rad[plats:])
+    return "".join(delar)
+
+
 def klara_uppgifter(pr_text: str) -> list[str]:
     """Id:n på raderna `Klara uppgifter: ...` i PR-texten, i den ordning de står, utom de som
     står i en HTML-kommentar (`<!-- … -->`)."""
     id_lista: list[str] = []
     for rad in KLARA_RAD.findall(pr_text):
-        utan_kommentarer = HTML_KOMMENTAR.sub("", rad)
-        id_lista += [id_ for id_ in UPPGIFTS_ID.findall(utan_kommentarer) if id_ not in id_lista]
+        id_pa_raden = UPPGIFTS_ID.findall(utan_kommentarer(rad))
+        id_lista += [id_ for id_ in id_pa_raden if id_ not in id_lista]
     return id_lista
 
 
