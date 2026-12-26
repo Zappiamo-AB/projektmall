@@ -9,7 +9,7 @@ skrivningar i allt detta, och profilen (scripts/agentprofil.py) skrivskyddar det
 Går inställningen inte att läsa är `PROJEKTFEL` skälet, och hooken nekar då alla anrop.
 """
 
-# Starten kör skripten med datorns egen `python3`. På macOS är det Python 3.9.
+# Starten kör skripten med Homebrews Python 3.12 (beslut R1).
 from __future__ import annotations
 
 import re

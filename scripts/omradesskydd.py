@@ -69,7 +69,7 @@ Skriptet använder bara standardbiblioteket och `scripts/subagentskydd.py`, så 
 köras utan `uv`.
 """
 
-# Så att skriptet går att läsa in med äldre python3, till exempel macOS egen 3.9.
+# Hookarna kräver Python 3.12 eller nyare (beslut R1).
 from __future__ import annotations
 
 import json

@@ -13,7 +13,7 @@ klonen av `main`, och skriver profilen som JSON på stdout:
   behöver skriva: objekt, referenser, loggar och sessionens egen gitdata.
 - Skrivskyddat: kärnan och projektets skyddade filer (`scripts/agentskyddat.py`) och allt
   annat i `.git`, till exempel `config`, `hooks` och pekarfilerna. Inget eget repo kan
-  skapas under worktreen.
+  skapas under worktreen. Inget under `/opt/homebrew`, där den fasta tolken ligger (beslut R1).
 - Nätverk: bara GitHub, Anthropic och projektets värdar i `agent/projekt.json`. GitHub och
   Anthropic nås genom nonos proxy, som lägger på inloggningen. Sessionen ser bara en skenbar
   token.
@@ -22,7 +22,7 @@ klonen av `main`, och skriver profilen som JSON på stdout:
 Skriptet använder bara standardbiblioteket, så att det går att köra utan `uv sync`.
 """
 
-# Starten kör skriptet med datorns egen `python3`. På macOS är det Python 3.9.
+# Starten kör skriptet med Homebrews Python 3.12 (beslut R1).
 from __future__ import annotations
 
 import argparse
@@ -34,7 +34,12 @@ from dataclasses import dataclass
 import agentprojekt
 import agentskyddat
 
-SYSTEMETS_PYTHON = "/usr/bin/python3"
+# Den fasta tolken (beslut R1). `-E` och `-s` gör att python inte läser `PYTHONPATH` och
+# liknande ur miljön, så att PATH och miljövariabler inte kan byta tolk eller moduler.
+TOLKEN = ("/opt/homebrew/bin/python3.12", "-E", "-s")
+# `-E -s` stänger inte `.pth`-filer i tolkens egen `site-packages`, så sessionen får inte
+# skriva någonstans under Homebrew, oavsett vad nonos bas och grupperna tillåter (beslut R1).
+HOMEBREW = "/opt/homebrew"
 MONSTERTECKEN = frozenset(".^$*+?()[]{}|")
 ARGUMENT = (
     "worktree",
@@ -191,11 +196,12 @@ def skyddade_filer() -> tuple[str, ...]:
 
 
 def skrivskydd(session: Session) -> list[str]:
-    """Seatbelt-regler som gör skydden läsbara men inte skrivbara."""
+    """Seatbelt-regler som gör skydden och Homebrew läsbara men inte skrivbara."""
     kataloger = [f"{session.worktree}/{namn}" for namn in skyddade_kataloger()]
     filer = [f"{session.worktree}/{namn}" for namn in skyddade_filer()]
     regler = [_skrivskydda_katalog(k) for k in kataloger] + [_skrivskydda_fil(f) for f in filer]
-    return regler + _skydda_worktreens_git(session) + skydda_git(session)
+    homebrew = [_skrivskydda_katalog(HOMEBREW)]
+    return homebrew + regler + _skydda_worktreens_git(session) + skydda_git(session)
 
 
 def github_anrop() -> list[dict[str, str]]:
@@ -258,8 +264,8 @@ def _hamtning(session: Session) -> dict[str, object]:
     skriptfil = f"{session.klon}/scripts/agenttoken.py"
     installningar = {"timeout_secs": HAMTNING_TIDSGRANS, "cache_ttl_secs": HAMTNING_SPARAS}
     return {
-        "github": {"command": [SYSTEMETS_PYTHON, skriptfil], **installningar},
-        "github_git": {"command": [SYSTEMETS_PYTHON, skriptfil, "--git"], **installningar},
+        "github": {"command": [*TOLKEN, skriptfil], **installningar},
+        "github_git": {"command": [*TOLKEN, skriptfil, "--git"], **installningar},
     }
 
 

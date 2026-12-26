@@ -57,7 +57,7 @@ startar (`|| exit 2`). Skriptet använder bara standardbiblioteket, så att hook
 `uv`. Efterarbetarens hook (`scripts/omradesskydd.py`) använder samma spärrlista.
 """
 
-# Så att skriptet går att läsa in med äldre python3, till exempel macOS egen 3.9.
+# Hookarna kräver Python 3.12 eller nyare (beslut R1).
 from __future__ import annotations
 
 import json
@@ -369,7 +369,6 @@ def metod_i_flaggan(ordet: str, nasta: str) -> str | None:
 
 def gh_api_metod(ord_: list[str]) -> str | None:
     """Metoden som `gh api` anropas med, eller None om ingen står."""
-    # Inte `zip(..., strict=...)`, som inte finns i python3 3.9.
     for plats, ordet in enumerate(ord_):
         nasta = ord_[plats + 1] if plats + 1 < len(ord_) else ""
         metod = metod_i_flaggan(ordet, nasta)

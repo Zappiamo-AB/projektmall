@@ -18,7 +18,7 @@ Kommandona:
         | python3 scripts/matt.py kommentar-id
     python3 scripts/matt.py historik --matten matt.json --commit SHA --datum DATUM --pr NUMMER
 
-Skriptet använder bara standardbiblioteket och fungerar med macOS `/usr/bin/python3` (3.9).
+Skriptet använder bara standardbiblioteket och kräver Python 3.12 eller nyare (beslut R1).
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ import json
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional, Union
+from typing import Any
 
 REPOTS_ROT = Path(__file__).resolve().parents[1]
 HISTORIKEN = Path("docs") / "matt" / "historik.json"
@@ -38,8 +38,7 @@ SAKNAS = "saknas"
 # Bara kommentarer från CI räknas, så att en kopierad markör inte tar över.
 CI_ANVANDAREN = "github-actions[bot]"
 
-# Ett alias körs, så det skrivs med Optional och Union för Python 3.9.
-Varde = Optional[Union[float, int]]  # noqa: UP007, UP045
+Varde = float | int | None
 
 
 @dataclass(frozen=True)

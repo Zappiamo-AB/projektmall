@@ -99,9 +99,16 @@ En ny adapter läggs i `scripts/adaptrar/` med prov i `tests/unit/`, och kommand
 ## Makefile och CI
 
 Grindarna körs från projektets `Makefile`, så att `make check` och CI kör dem. Exempel för
-Python med två testnivåer:
+Python med två testnivåer. Målet `pythonversion` står först i `install` och `check`, så att
+en för gammal `python3` stoppar med ett fel som säger vilken version som krävs (R1):
 
 ```make
+pythonversion:  ## Arbetssättets skript och grindarna kräver Python 3.12 eller nyare (R1)
+	@python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else "Python 3.12 eller nyare krävs (R1), python3 är " + sys.version.split()[0])'
+
+install: pythonversion  ## Projektets beroenden
+	uv sync
+
 test:  ## Testerna med täckning per nivå i .tackning/
 	mkdir -p .tackning
 	for niva in unit integration; do \
@@ -118,7 +125,7 @@ tackningsgrind: test  ## Den totala täckningen mot config/tackning-baslinje.jso
 kravmatrisgrind:  ## Luckorna och avvikelserna i kravmatrisen mot baslinjen
 	python3 scripts/kravmatrisgrind.py
 
-check: lint arkitekturgrind kravmatrisgrind tackningsgrind
+check: pythonversion lint arkitekturgrind kravmatrisgrind tackningsgrind
 
 # Rapporterna och baslinjerna. En ny baslinje motiveras i PR:en.
 arkitekturmatt:
