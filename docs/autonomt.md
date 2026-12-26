@@ -69,7 +69,9 @@ lägger på dem utanför sandlådan.
 
 ## Installera på datorn (en gång per dator och projekt)
 
-1. Verktyg: `brew install nono 1password-cli`. I 1Password-appen: Inställningar → Utvecklare →
+1. Verktyg: `brew install nono 1password-cli python@3.12`. Starten, hookarna och proxyn kör
+   skripten med `/opt/homebrew/bin/python3.12 -E -s` och avbryter om den saknas (R1). Sandlådan
+   får inte skriva under `/opt/homebrew`. I 1Password-appen: Inställningar → Utvecklare →
    *Integrera med 1Password CLI*. nono ska vara minst den version som står i `LAGSTA_NONO`
    i `agent/start.sh`. Starten stannar med en äldre, se *Starta en session*.
 2. Klonen med reglerna. Den ligger utanför alla worktrees, och ingen sandlåda kan skriva i den:

@@ -10,8 +10,8 @@ till när något blir bättre och ändrar aldrig baslinjen själva.
 | `scripts/tackningsgrind.py` | den totala täckningen (rader och grenar) är lägre | `config/tackning-baslinje.json` |
 | `scripts/kravmatrisgrind.py` | ett acceptansscenario utan test som inte står bland de kända luckorna, eller ett test vars märkning eller namn inte stämmer med specen | `config/kravmatris-baslinje.json` |
 
-Kärnan är Python med bara standardbiblioteket, som hookarna, och fungerar med macOS
-`/usr/bin/python3` (3.9). Det som beror på domänkodens språk lämnas av en *adapter*, ett
+Kärnan är Python med bara standardbiblioteket, som hookarna, och kräver Python 3.12 eller
+nyare (R1). Det som beror på domänkodens språk lämnas av en *adapter*, ett
 kommando som skriver JSON på stdout, och av testverktygets LCOV-fil. Inställningen står i
 `config/grindar.json`. Grindarna, inställningen, baslinjerna och `scripts/adaptrar/` hör till
 kärnans skydd, liksom måtten i varje PR (`scripts/matt.py`, `scripts/matt_insamling.py` och
