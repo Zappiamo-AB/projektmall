@@ -168,7 +168,8 @@ Sessionen som tar sig an en issue är huvudagent, i sessioner där ägaren godk�
 - Boardens inbyggda arbetsflöden flyttar en issue till Review när en PR länkas med
   `Closes #n`, och till Done när issuen stängs. En PR med `Refs #n` länkas inte, så då behövs
   `Flytta #n till Review` från `efterarbetare`.
-- Nya idéer och buggar läggs som issues utan status (inkorgen).
+- En detalj som hör till en pågående fas blir sub-issue under fasens kort. Allt annat, som
+  nya idéer, buggar och uppskjutna fynd, läggs som issues utan status (inkorgen).
 
 ## Lärdomar
 

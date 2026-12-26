@@ -75,4 +75,6 @@ Boarden ska från början visa vad som ska byggas, inte bara uppstart och teknis
    - titel och text, eller nummer på en befintlig issue och dess nya titel och text,
    - Status, Spec och Prioritet,
    - sub-issues: titel och text för nya, nummer för befintliga.
-3. Läs svaret och kontrollera på boarden att korten och deras sub-issues finns.
+3. Börja inte en titel eller text med `-`, till exempel med en punktlista. Efterarbetarens
+   hook nekar ett värde som börjar med `-`.
+4. Läs svaret och kontrollera på boarden att korten och deras sub-issues finns.
