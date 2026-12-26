@@ -532,6 +532,26 @@ def test_forgranskaren_och_utforskaren_skapar_inga_issues_och_flyttar_inga_kort(
     assert namnges(namn, nekas_med_namnet(monkeypatch, capsys, kommando))
 
 
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "gh issue edit 13 --title '[001] Fas 2: Uppstart, drift och CI'",
+        "gh issue edit 13 -b 'Spec 001'",
+        "gh issue edit 14 --parent 13",
+        "gh issue edit 13 --add-sub-issue=14",
+        "gh issue create --title 'US1: Pris' --body 'Spec 001' --parent 13",
+    ],
+)
+def test_forgranskaren_och_utforskaren_nekas_efterarbetarens_gh_issue_edit_och_parent(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    kommando: str,
+) -> None:
+    """Flaggorna som efterarbetaren får använda gäller bara efterarbetaren (beslut R3 punkt 6)."""
+    namn = " ".join(kommando.split()[:3])
+    assert namnges(namn, nekas_med_namnet(monkeypatch, capsys, kommando))
+
+
 # --- det som hooken inte kan avgöra nekas ---
 
 

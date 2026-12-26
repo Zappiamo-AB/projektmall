@@ -408,6 +408,71 @@ def test_kommandot_historik_skapar_historiken_med_den_forsta_raden(
     ]
 
 
+@pytest.mark.parametrize("plats", [0, -1], ids=["forsta_raden", "sista_raden"])
+def test_historiken_far_ingen_ny_rad_for_en_merge_commit_som_redan_star_dar(
+    tmp_path: Path, plats: int
+) -> None:
+    """Issue #11: *Bocka av* kan köras igen för samma merge."""
+    fil = tmp_path / "historik.json"
+    tidigare = _historik(2)
+    fil.write_text(json.dumps(tidigare, indent=2), encoding="utf-8")
+
+    skript.lagg_till_i_historiken(
+        fil, commit=tidigare[plats]["commit"], datum="2026-12-20", pr=150, matten=PR_MATTEN
+    )
+
+    assert json.loads(fil.read_text(encoding="utf-8")) == tidigare
+
+
+def test_kommandot_historik_hoppar_over_en_merge_commit_som_redan_star_dar_och_sager_det(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Issue #11: raden läggs inte till en gång till, och utskriften nämner merge-commiten."""
+    fil = _historiken_i(tmp_path)
+    tidigare = _historik(2)
+    fil.write_text(json.dumps(tidigare, indent=2), encoding="utf-8")
+    commit = tidigare[-1]["commit"]
+
+    _kor_kommandot(
+        monkeypatch,
+        tmp_path,
+        "historik",
+        "--matten",
+        _skriv_matten(tmp_path),
+        "--commit",
+        commit,
+        "--datum",
+        "2026-12-20",
+        "--pr",
+        "102",
+    )
+
+    assert json.loads(fil.read_text(encoding="utf-8")) == tidigare
+    utskriften = capsys.readouterr()
+    assert commit in utskriften.out + utskriften.err, utskriften
+
+
+def test_kommandot_historik_avslutas_med_noll_nar_merge_commiten_redan_star_dar(
+    tmp_path: Path,
+) -> None:
+    """Issue #11: en ny körning av *Bocka av* för samma merge är inget fel."""
+    fil = _historiken_i(tmp_path)
+    tidigare = _historik(2)
+    fil.write_text(json.dumps(tidigare, indent=2), encoding="utf-8")
+    kommandot = [sys.executable, str(SKRIPTET), "--rot", str(tmp_path), "historik"]
+    flaggorna = ["--matten", str(_skriv_matten(tmp_path)), "--commit", tidigare[-1]["commit"]]
+
+    resultat = subprocess.run(
+        [*kommandot, *flaggorna, "--datum", "2026-12-20", "--pr", "102"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    assert resultat.returncode == 0, resultat.stderr
+    assert json.loads(fil.read_text(encoding="utf-8")) == tidigare
+
+
 def test_samma_tackning_pa_main_och_i_pr_en_ger_ingen_skillnad() -> None:
     historiken = [_rad(1, MAIN_MATTEN | {"tackning": 87.4})]
 
