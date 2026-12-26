@@ -1118,37 +1118,58 @@ def test_en_katalog_som_inte_ar_ett_git_repo_ger_ett_fel_och_ingen_fil(
 # --- Projektets inställning ------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "fil",
-    [
-        ".specify/memory/constitution.md",
-        "specs/001-arbetssatt/spec.md",
-        ".claude/agents/testskrivare.md",
-        ".github/workflows/ci.yml",
-        "agent/projekt.json",
-        "scripts/agentskydd.py",
-        "scripts/agentprojekt.py",
-        "Makefile",
-        ".mcp.json",
-        "config/grindar.json",
-        "config/arkitektur-baslinje.json",
-        "config/tackning-baslinje.json",
-        "config/kravmatris-baslinje.json",
-        "scripts/arkitekturgrind.py",
-        "scripts/arkitekturmatt.py",
-        "scripts/arkitekturhistorik.py",
-        "scripts/tackning.py",
-        "scripts/tackningsgrind.py",
-        "scripts/kravmatris.py",
-        "scripts/kravmatris_data.py",
-        "scripts/kravmatrisgrind.py",
-        "scripts/grindinstallning.py",
-        "scripts/adaptrar/python_tester.py",
-        "scripts/matt.py",
-        "scripts/matt_insamling.py",
-        "docs/matt/historik.json",
-    ],
+# Handlistan står oberoende av konstanterna och fångar att en post tas bort ur
+# KARNANS_FILER eller KARNANS_KATALOGER.
+KARNANS_HANDLISTA = (
+    ".specify/memory/constitution.md",
+    "specs/001-arbetssatt/spec.md",
+    ".claude/agents/testskrivare.md",
+    ".github/workflows/ci.yml",
+    "agent/projekt.json",
+    "scripts/agentskydd.py",
+    "scripts/agentskyddat.py",
+    "scripts/agentbetrodda.py",
+    "scripts/agentflaggor.py",
+    "scripts/agentkedja.py",
+    "scripts/agentprojekt.py",
+    "scripts/agentsession.py",
+    "scripts/agentstopp.py",
+    "scripts/agenttoken.py",
+    "scripts/agentprofil.py",
+    "scripts/subagentskydd.py",
+    "scripts/omradesskydd.py",
+    "Makefile",
+    ".mcp.json",
+    "config/grindar.json",
+    "config/arkitektur-baslinje.json",
+    "config/tackning-baslinje.json",
+    "config/kravmatris-baslinje.json",
+    "scripts/arkitekturgrind.py",
+    "scripts/arkitekturmatt.py",
+    "scripts/arkitekturhistorik.py",
+    "scripts/arkitekturdubbletter.py",
+    "scripts/tackning.py",
+    "scripts/tackningsgrind.py",
+    "scripts/kravmatris.py",
+    "scripts/kravmatris_data.py",
+    "scripts/kravmatrisgrind.py",
+    "scripts/grindinstallning.py",
+    "scripts/adaptrar/python_tester.py",
+    "scripts/adaptrar/python_beroenden.py",
+    "scripts/matt.py",
+    "scripts/matt_insamling.py",
+    "docs/matt/historik.json",
 )
+
+# Ur konstanterna, så att en fil eller katalog som läggs till senare skyddas utan att provet
+# behöver ändras.
+KARNANS_POSTER = (
+    *agentskyddat.KARNANS_FILER,
+    *(f"{katalog}/exempel.py" for katalog in agentskyddat.KARNANS_KATALOGER),
+)
+
+
+@pytest.mark.parametrize("fil", sorted({*KARNANS_HANDLISTA, *KARNANS_POSTER}))
 def test_karnans_skydd_galler_i_alla_projekt(fil: str) -> None:
     skyddat, _ = skript.skyddade_monster(Projekt(namn="tomt", repo="Zappiamo-AB/tomt"))
     assert skyddat.fullmatch(fil.casefold())
