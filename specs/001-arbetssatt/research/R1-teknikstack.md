@@ -32,7 +32,9 @@ brutet i ett projekt.
 1. `python3` först i PATH ska vara 3.12 eller nyare. Målet `pythonversion` i projektets
    `Makefile` kontrollerar det först i `make install` och `make check` och stannar med ett fel
    som säger vad som saknas (exemplet i `docs/grindar.md`). CI kör arbetssättets prov med
-   Python 3.12, så att golvet provas.
+   Python 3.12, så att golvet provas. Kravet gäller också i den autonoma sessionen, som ärver
+   PATH från starten: rollernas hookar (`scripts/omradesskydd.py`, `scripts/subagentskydd.py`)
+   och kommandot `fraga` körs med `python3` först i PATH, inte med den fasta tolken.
 2. Den autonoma sessionen anropar tolken med den fasta sökvägen
    `/opt/homebrew/bin/python3.12 -E -s` i stället för `/usr/bin/python3`: starten
    (`agent/start.sh`, `agent/i_sandladan.sh`), hookarna som `scripts/agentskydd.py` skriver till
