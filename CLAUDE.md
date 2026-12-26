@@ -158,8 +158,8 @@ Sessionen som tar sig an en issue är huvudagent, i sessioner där ägaren godk�
   efter skillen `boardkort` och skapas av `efterarbetare`.
 - Uppstarten har ett fåtal lappar per område, och produktens första spec skapas samtidigt så
   att dess user stories syns från början. Detaljerna är sub-issues, som ligger kvar öppna
-  under kortet tills de är klara. En lapp får titeln `[001] Fas N: Uppstart, …` först när
-  fasen står i `tasks.md`.
+  under kortet tills de är klara. Varje lapp har en egen fas i `tasks.md` och får titeln
+  `[001] Fas N: Uppstart, <område>` först när fasen står där.
 - Fälten: **Status** följer Spec Kit (Specify, Clarify, Plan, Tasks, Implement, Review, Done),
   **Spec** är specens nummer, **Prioritet** kommer från specen och **Framdrift** är
   klara/alla uppgifter i fasen.

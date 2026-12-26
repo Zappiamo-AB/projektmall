@@ -40,11 +40,15 @@ Boarden ska från början visa vad som ska byggas, inte bara uppstart och teknis
    Slå ihop eller dela områden efter projektet, men håll dem få.
 3. Varje detalj som återstår blir en sub-issue under sin lapp. Detaljer som redan är klara
    bockas av i checklistan och blir ingen issue.
-4. När uppstartsfasen läggs i `specs/001-arbetssatt/tasks.md` byter lappen titel till
-   `[001] Fas N: Uppstart, <område>`, och texten får raden
-   `Uppgifterna står i avsnittet "Phase N: …"` med rubriken ordagrant som i `tasks.md`.
-   Först då hittar avbockningen avsnittet och räknar framdriften. Före det har lappen ingen
-   `[001]` i titeln.
+4. Varje område får en egen fas i `specs/001-arbetssatt/tasks.md`, till exempel
+   `## Phase 9: Uppstart, drift och CI-driftsättning` och
+   `## Phase 10: Uppstart, beroenden och repohygien`. Två lappar pekar aldrig på samma fas,
+   eftersom avbockningen räknar framdriften per avsnitt och båda då skulle visa samma siffror.
+5. När områdets fas står i `tasks.md` byter lappen titel från `Uppstart: <område>` till
+   `[001] Fas N: Uppstart, <område>`, med samma `<område>`, och texten får raden
+   `Uppgifterna står i avsnittet "Phase N: Uppstart, <område>"` med rubriken ordagrant som i
+   `tasks.md`. Först då hittar avbockningen avsnittet. Före det har lappen ingen `[001]` i
+   titeln.
 
 ## Kort per user story och fas
 
