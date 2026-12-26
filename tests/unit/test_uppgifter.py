@@ -95,6 +95,15 @@ def test_klara_uppgifter_raknar_inte_id_i_pr_mallens_kommentar() -> None:
     assert skript.klara_uppgifter(pr_text) == ["T042", "T043"]
 
 
+def test_klara_uppgifter_raknar_inte_id_efter_en_kommentar_som_inte_stangs() -> None:
+    """En `<!--` utan `-->` på raden räcker till radens slut: id:n före den läses, inte de efter."""
+    rad = _mallens_klara_rad()
+    rubrik, kommentar = rad.split("<!--", 1)
+    ifylld = f"{rubrik}T042, T043 <!--{kommentar.replace('-->', '')} T044"
+    pr_text = PR_MALLEN.read_text().replace(rad, ifylld)
+    assert skript.klara_uppgifter(pr_text) == ["T042", "T043"]
+
+
 def test_bocka_av_markerar_bara_angivna_oppna_uppgifter() -> None:
     ny_text, bockade = skript.bocka_av(TASKS, ["T002", "T001", "T404"])
     assert "- [X] T002 [P] Skriv testet" in ny_text

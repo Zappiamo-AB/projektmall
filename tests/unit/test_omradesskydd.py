@@ -996,6 +996,27 @@ def test_efterarbetaren_nekas_gh_issue_edit_nar_en_tillaten_flagga_star_med_en_f
     assert kor_hooken(monkeypatch, EFTERARBETARE, bash(kommando)) == NEKA
 
 
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "gh issue edit 13 --title '-x'",
+        "gh issue edit 13 --body '--add-label konflikt'",
+        "gh issue edit 13 -t -x",
+        "gh issue edit 13 --title 'Fas 2' -- --add-label konflikt",
+        "gh issue edit 13 -- 14",
+        "gh issue edit 13 -tFoo",
+        "gh issue edit 13 -bText",
+        "gh issue edit 13 -RZappiamo-AB/projekt --title 'Fas 2'",
+    ],
+)
+def test_efterarbetaren_nekas_gh_issue_edit_med_bindestreck_i_vardet_dubbelstreck_och_kortform(
+    monkeypatch: pytest.MonkeyPatch, kommando: str
+) -> None:
+    """Huvudagentens beslut: ett värde som börjar med `-`, `--` och en sammanskriven kortform
+    som `-tFoo` nekas, eftersom hooken inte kan avgöra om det är en flagga."""
+    assert kor_hooken(monkeypatch, EFTERARBETARE, bash(kommando)) == NEKA
+
+
 @pytest.mark.parametrize("roll", SKRIVANDE_ROLLER)
 @pytest.mark.parametrize(
     "kommando",
