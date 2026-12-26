@@ -18,7 +18,7 @@ Nya lärdomar skrivs in där först och förs sedan in här.
 | `SECURITY.md` | Hur säkerhetshål i mallen rapporteras. Repot är publikt |
 | `specs/001-arbetssatt/` | Startspec för arbetssättet: besluten om teknikstack, mallen, roller, granskning, parallella sessioner, autonoma sessioner och publika repon och språkoberoende grindar |
 | `.claude/agents/` | Subagenterna `utforskare`, `testskrivare`, `implementerare`, `forgranskare` och `efterarbetare` |
-| `.claude/skills/` | `granska-pr`, `kodhalsa`, `acceptanstester`, `lager-och-kontexter` och `autonom-session` |
+| `.claude/skills/` | `granska-pr`, `kodhalsa`, `acceptanstester`, `lager-och-kontexter`, `autonom-session` och `boardkort` |
 | `scripts/omradesskydd.py`, `scripts/subagentskydd.py` | Hookarna som håller subagenterna till sina områden (Python, bara standardbiblioteket) |
 | `.claude/omraden.json` | Testfilernas mönster. Ta med `tests/**` i alla språk, så att hookarnas prov i `tests/unit/` hör till testskrivaren, till exempel `["tests/**"]` (Python), `["**/*_test.go", "tests/**"]` (Go) eller `["tests/**", "src/**/tests.rs"]` (Rust) |
 | `scripts/uppgifter.py` | Nästa lediga uppgifts-id (`python3 scripts/uppgifter.py nasta`) och beslutsnummer (`nasta-research`), kontrollen av unika beslutsnummer (`kontrollera-research`), avbockning efter merge och framdriften i fasernas issues och på boarden |
@@ -79,6 +79,9 @@ körs i det nya repot, aldrig här.
 8. Kör `/speckit-constitution` och fyll i alla `[PROJEKT: …]`-platshållare.
 9. Fortsätt med checklistans avsnitt B och C. En kopia från mallen får inte med rulesetet,
    etiketterna, hemligheterna, variablerna eller miljöerna. De står i avsnitt C.
+10. Kör `/speckit-specify` på produktens behov och lägg korten på boarden efter skillen
+    `boardkort`: uppstartslappar per område med detaljerna som sub-issues, och ett kort per
+    user story i produktens första spec.
 
 ## Mallen och projekten
 

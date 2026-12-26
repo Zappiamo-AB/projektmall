@@ -154,7 +154,12 @@ Sessionen som tar sig an en issue är huvudagent, i sessioner där ägaren godk�
 `spec.md`, uppgifterna i `tasks.md`. Boarden kopierar dem inte.
 
 - Ett kort (issue) per fas och user story i en spec, med titeln `[NNN] US1: …` eller
-  `[NNN] Fas 1: …`. Issuen länkar till avsnitten i `tasks.md` och `spec.md`.
+  `[NNN] Fas 1: …`. Issuen länkar till avsnitten i `tasks.md` och `spec.md`. Korten tas fram
+  efter skillen `boardkort` och skapas av `efterarbetare`.
+- Uppstarten har ett fåtal lappar per område, och produktens första spec skapas samtidigt så
+  att dess user stories syns från början. Detaljerna är sub-issues, som ligger kvar öppna
+  under kortet tills de är klara. En lapp får titeln `[001] Fas N: Uppstart, …` först när
+  fasen står i `tasks.md`.
 - Fälten: **Status** följer Spec Kit (Specify, Clarify, Plan, Tasks, Implement, Review, Done),
   **Spec** är specens nummer, **Prioritet** kommer från specen och **Framdrift** är
   klara/alla uppgifter i fasen.

@@ -2,6 +2,10 @@
 
 Bocka av och skriv datum. Manuella och externa steg sorteras efter ledtid och loggas i `docs/drift.md`.
 
+Det som återstår efter avsnitt A blir inte en issue per rad. Skillen `boardkort` samlar det i
+ett fåtal uppstartslappar per område, med raderna som sub-issues, och produktens första spec
+skapas samtidigt med `/speckit-specify` så att boarden visar vad som ska byggas från början.
+
 ## A. Innan repot skapas
 
 - [ ] GitHub-organisation och ägarkonto bestämda
@@ -60,6 +64,8 @@ Bocka av och skriv datum. Manuella och externa steg sorteras efter ledtid och lo
 - [ ] `python3` finns för arbetssättets hookar, och `tests/unit/test_*skydd*.py` är gröna
 - [ ] `.claude/omraden.json` har testfilernas mönster för det valda språket
 - [ ] Projektboard med fälten Status, Spec, Prioritet och Framdrift, och platshållarna i `.claude/agents/efterarbetare.md` ifyllda
+- [ ] Uppstartslapparna per område med sub-issues och korten för produktens första spec på
+      boarden (skillen `boardkort`)
 - [ ] Budgetlarm skapat
 - [ ] CI-driftsättning och OIDC (låst till repot) provade med en tom ändring
 - [ ] Drift utan nyckelfiler: tjänsten kör med en identitet knuten till resursen, och nyckelskapande är avstängt där det går
