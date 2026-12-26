@@ -29,7 +29,9 @@ som tar samma nummer ändrar samma rader i `spec.md`, så git ger en textkonflik
 
 `bocka-av` körs av `.github/workflows/bocka-av.yml` efter merge. Den läser raden
 `Klara uppgifter: T169, T170` i PR-texten (miljövariabeln `PR_TEXT`) och bockar av uppgifterna
-i `specs/*/tasks.md`. Bara arbetsflödet skriver avbockningar, så de kan inte ge konflikter:
+i `specs/*/tasks.md`. Raden får ha fetstil som i PR-mallen (`**Klara uppgifter:**`), och id
+i en HTML-kommentar (`<!-- … -->`) räknas inte. Bara arbetsflödet skriver avbockningar, så de
+kan inte ge konflikter:
 
     PR_TEXT="Klara uppgifter: T169" python3 scripts/uppgifter.py bocka-av
 
@@ -71,7 +73,11 @@ DOPT_FRAN_I_DIFF = re.compile(r"^rename from (.+)$", re.MULTILINE)
 DIFFENS_FILER = re.compile(r"^diff --git ", re.MULTILINE)
 CITERAD_SOKVAG = re.compile(r'".*"')
 OPPEN_UPPGIFT = r"^- \[ \] {id}\b"
-KLARA_RAD = re.compile(r"^Klara uppgifter:(.*)$", re.MULTILINE | re.IGNORECASE)
+# Raden står med fetstil i PR-mallen: `**Klara uppgifter:** T001`.
+KLARA_RAD = re.compile(r"^(?:\*\*)?Klara uppgifter:(?:\*\*)?(.*)$", re.MULTILINE | re.IGNORECASE)
+# En HTML-kommentar på raden räknas inte, så att id:t i PR-mallens kommentar inte bockas av.
+# En kommentar som inte stängs på raden räcker till radens slut.
+HTML_KOMMENTAR = re.compile(r"<!--.*?(?:-->|$)")
 UPPGIFTS_ID = re.compile(r"\bT\d+\b")
 AVSNITT_I_ISSUE = re.compile(r'avsnittet "([^"]+)"')
 SPEC_I_TITEL = re.compile(r"^\[(\d{3})\]")
@@ -304,10 +310,12 @@ def nasta_researchnummer(filer: Iterable[str]) -> str:
 
 
 def klara_uppgifter(pr_text: str) -> list[str]:
-    """Id:n på raderna `Klara uppgifter: ...` i PR-texten, i den ordning de står."""
+    """Id:n på raderna `Klara uppgifter: ...` i PR-texten, i den ordning de står, utom de som
+    står i en HTML-kommentar (`<!-- … -->`)."""
     id_lista: list[str] = []
     for rad in KLARA_RAD.findall(pr_text):
-        id_lista += [id_ for id_ in UPPGIFTS_ID.findall(rad) if id_ not in id_lista]
+        utan_kommentarer = HTML_KOMMENTAR.sub("", rad)
+        id_lista += [id_ for id_ in UPPGIFTS_ID.findall(utan_kommentarer) if id_ not in id_lista]
     return id_lista
 
 
