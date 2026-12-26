@@ -60,6 +60,50 @@ def test_klara_uppgifter_lases_fran_pr_texten() -> None:
     assert skript.klara_uppgifter("Uppgift: T167") == []
 
 
+PR_MALLEN = ROT / ".github" / "pull_request_template.md"
+
+
+def _mallens_klara_rad() -> str:
+    """Raden för klara uppgifter i PR-mallen, ordagrant som den står i filen."""
+    rader = [rad for rad in PR_MALLEN.read_text().splitlines() if "Klara uppgifter:" in rad]
+    assert len(rader) == 1, rader
+    return rader[0]
+
+
+def _ifylld(rad: str, id_text: str) -> str:
+    """Raden med kommentaren `<!-- … -->` utbytt mot id:na, som när PR:en fylls i."""
+    return rad.split("<!--")[0] + id_text
+
+
+@pytest.mark.parametrize("utan_fetstil", [False, True], ids=["med_fetstil", "utan_fetstil"])
+def test_klara_uppgifter_lases_fran_pr_mallens_rad(utan_fetstil: bool) -> None:
+    """Issue #11: raden i `.github/pull_request_template.md` har `**` runt rubriken."""
+    rad = _ifylld(_mallens_klara_rad(), "T042, T043")
+    if utan_fetstil:
+        rad = rad.replace("**", "")
+    pr_text = PR_MALLEN.read_text().replace(_mallens_klara_rad(), rad)
+    assert skript.klara_uppgifter(pr_text) == ["T042", "T043"]
+
+
+def test_klara_uppgifter_raknar_inte_id_i_pr_mallens_kommentar() -> None:
+    """Issue #11: kommentaren `<!-- … -->` står kvar efter de riktiga id:na, och dess id räknas
+    inte."""
+    rad = _mallens_klara_rad()
+    rubrik, kommentar = rad.split("<!--", 1)
+    ifylld = f"{rubrik}T042, T043 <!--{kommentar}"
+    pr_text = PR_MALLEN.read_text().replace(rad, ifylld)
+    assert skript.klara_uppgifter(pr_text) == ["T042", "T043"]
+
+
+def test_klara_uppgifter_raknar_inte_id_efter_en_kommentar_som_inte_stangs() -> None:
+    """En `<!--` utan `-->` på raden räcker till radens slut: id:n före den läses, inte de efter."""
+    rad = _mallens_klara_rad()
+    rubrik, kommentar = rad.split("<!--", 1)
+    ifylld = f"{rubrik}T042, T043 <!--{kommentar.replace('-->', '')} T044"
+    pr_text = PR_MALLEN.read_text().replace(rad, ifylld)
+    assert skript.klara_uppgifter(pr_text) == ["T042", "T043"]
+
+
 def test_bocka_av_markerar_bara_angivna_oppna_uppgifter() -> None:
     ny_text, bockade = skript.bocka_av(TASKS, ["T002", "T001", "T404"])
     assert "- [X] T002 [P] Skriv testet" in ny_text

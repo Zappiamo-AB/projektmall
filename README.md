@@ -18,7 +18,7 @@ Nya lärdomar skrivs in där först och förs sedan in här.
 | `SECURITY.md` | Hur säkerhetshål i mallen rapporteras. Repot är publikt |
 | `specs/001-arbetssatt/` | Startspec för arbetssättet: besluten om teknikstack, mallen, roller, granskning, parallella sessioner, autonoma sessioner och publika repon och språkoberoende grindar |
 | `.claude/agents/` | Subagenterna `utforskare`, `testskrivare`, `implementerare`, `forgranskare` och `efterarbetare` |
-| `.claude/skills/` | `granska-pr`, `kodhalsa`, `acceptanstester`, `lager-och-kontexter` och `autonom-session` |
+| `.claude/skills/` | `granska-pr`, `kodhalsa`, `acceptanstester`, `lager-och-kontexter`, `autonom-session` och `boardkort` |
 | `scripts/omradesskydd.py`, `scripts/subagentskydd.py` | Hookarna som håller subagenterna till sina områden (Python, bara standardbiblioteket) |
 | `.claude/omraden.json` | Testfilernas mönster. Ta med `tests/**` i alla språk, så att hookarnas prov i `tests/unit/` hör till testskrivaren, till exempel `["tests/**"]` (Python), `["**/*_test.go", "tests/**"]` (Go) eller `["tests/**", "src/**/tests.rs"]` (Rust) |
 | `scripts/uppgifter.py` | Nästa lediga uppgifts-id (`python3 scripts/uppgifter.py nasta`) och beslutsnummer (`nasta-research`), kontrollen av unika beslutsnummer (`kontrollera-research`), avbockning efter merge och framdriften i fasernas issues och på boarden |
@@ -79,6 +79,9 @@ körs i det nya repot, aldrig här.
 8. Kör `/speckit-constitution` och fyll i alla `[PROJEKT: …]`-platshållare.
 9. Fortsätt med checklistans avsnitt B och C. En kopia från mallen får inte med rulesetet,
    etiketterna, hemligheterna, variablerna eller miljöerna. De står i avsnitt C.
+10. Kör `/speckit-specify` på produktens behov och lägg korten på boarden efter skillen
+    `boardkort`: uppstartslappar per område med detaljerna som sub-issues, och ett kort per
+    user story i produktens första spec.
 
 ## Mallen och projekten
 
@@ -100,4 +103,4 @@ Varje projekt äger sina kopior och tar själv initiativ till att pröva nyheter
 
 ## Ursprung
 
-Version 1.9.0, 2026-12-22. Beslutens nummer tas med `nasta-research`, kontrolleras i CI och märks med `konflikt` vid en krock (R5). Tidigare: 1.8.0 (2026-12-22, grindarna för arkitektur, täckning och kravmatris med adaptrar för Python, och måtten i varje PR, R8), 1.7.1 (2026-12-22, `specify init` med flaggorna i Spec Kit v1.5.1), 1.7.0 (2026-12-22, repot är en mall på GitHub och nya projekt är publika repon, R7), 1.6.0 (2026-12-21, sandlådan för autonoma sessioner från DJ Piggvar, med projektets inställningar i `agent/projekt.json`, och kontrollen *Ägarens godkännande*), 1.5.0 (2026-12-21, kontrollerna i CI), 1.4.0 (2026-12-21, roller, granskningsflöde och startspec), 1.3.0 (2026-12-21, säkerhetsanalysen), 1.2.0 (2026-12-20), 1.1.0 (2026-12-14, constitution 2.6.0) och 1.0.0 (2026-12-12, constitution 2.3.1).
+Version 1.10.0, 2026-12-26. Skillen `boardkort`: uppstartslappar per område med sub-issues, och produktens första spec på boarden från början (R3 punkt 6). Avbockningen känner igen PR-mallens rad i fetstil. Tidigare: 1.9.0 (2026-12-22, beslutens nummer med `nasta-research`, kontroll i CI och etiketten `konflikt` vid en krock, R5), 1.8.0 (2026-12-22, grindarna för arkitektur, täckning och kravmatris med adaptrar för Python, och måtten i varje PR, R8), 1.7.1 (2026-12-22, `specify init` med flaggorna i Spec Kit v1.5.1), 1.7.0 (2026-12-22, repot är en mall på GitHub och nya projekt är publika repon, R7), 1.6.0 (2026-12-21, sandlådan för autonoma sessioner från DJ Piggvar, med projektets inställningar i `agent/projekt.json`, och kontrollen *Ägarens godkännande*), 1.5.0 (2026-12-21, kontrollerna i CI), 1.4.0 (2026-12-21, roller, granskningsflöde och startspec), 1.3.0 (2026-12-21, säkerhetsanalysen), 1.2.0 (2026-12-20), 1.1.0 (2026-12-14, constitution 2.6.0) och 1.0.0 (2026-12-12, constitution 2.3.1).

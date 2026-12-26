@@ -914,6 +914,124 @@ def test_efterarbetaren_far_inte_kora_kommandon_pa_sparrlistan(
     assert kor_hooken(monkeypatch, EFTERARBETARE, bash(kommando)) == NEKA
 
 
+# --- efterarbetare: korten på boarden med gh issue edit och create (beslut R3 punkt 6) ---
+
+TILLATNA_ISSUE_EDIT = [
+    "gh issue edit 13 --title '[001] Fas 2: Uppstart, drift och CI'",
+    "gh issue edit 13 -t '[001] Fas 2: Uppstart, drift och CI'",
+    "gh issue edit 13 --title='[001] Fas 2: Uppstart, drift och CI'",
+    "gh issue edit 13 --body 'Spec 001, avsnittet \"Phase 2: Uppstart\"'",
+    "gh issue edit 13 -b 'Spec 001'",
+    "gh issue edit 13 --body='Spec 001'",
+    "gh issue edit 14 --parent 13",
+    "gh issue edit 14 --parent=13",
+    "gh issue edit 13 --add-sub-issue 14",
+    "gh issue edit 13 --add-sub-issue=14",
+    "gh issue edit 13 --repo Zappiamo-AB/projekt --title 'Fas 2'",
+    "gh issue edit 13 -R Zappiamo-AB/projekt -t 'Fas 2'",
+    "gh issue edit 13 --repo=Zappiamo-AB/projekt --body='Spec 001'",
+    "gh issue edit 13 --title 'Fas 2' --body 'Spec 001' --add-sub-issue 14 --repo Zappiamo-AB/p",
+]
+
+
+@pytest.mark.parametrize("kommando", TILLATNA_ISSUE_EDIT)
+def test_efterarbetaren_far_andra_titel_text_och_foralder_med_gh_issue_edit(
+    monkeypatch: pytest.MonkeyPatch, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, EFTERARBETARE, bash(kommando)) == TILLAT
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "gh issue create --title 'US1: Pris' --body 'Spec 001' --parent 13",
+        "gh issue create --title 'US1: Pris' --body 'Spec 001' --parent=13",
+    ],
+)
+def test_efterarbetaren_far_skapa_ett_kort_under_en_forelder(
+    monkeypatch: pytest.MonkeyPatch, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, EFTERARBETARE, bash(kommando)) == TILLAT
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "gh issue edit 13 --add-label konflikt",
+        "gh issue edit 13 --add-label=konflikt",
+        "gh issue edit 13 --remove-label konflikt",
+        "gh issue edit 13 --add-assignee @me",
+        "gh issue edit 13 --remove-assignee agaren",
+        "gh issue edit 13 --milestone v1",
+        "gh issue edit 13 --remove-milestone",
+        "gh issue edit 14 --remove-parent",
+        "gh issue edit 13 --remove-sub-issue 14",
+        "gh issue edit 13 --state closed",
+        "gh issue edit 13 --add-project Board",
+        "gh issue edit 13 --body-file text.md",
+        "gh issue edit 13 --body-file=text.md",
+    ],
+)
+def test_efterarbetaren_nekas_gh_issue_edit_med_andra_flaggor(
+    monkeypatch: pytest.MonkeyPatch, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, EFTERARBETARE, bash(kommando)) == NEKA
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "gh issue edit 13 --title 'Fas 2' --add-label konflikt",
+        "gh issue edit 13 -t 'Fas 2' --add-assignee @me",
+        "gh issue edit 13 --body='Spec 001' --milestone v1",
+        "gh issue edit 14 --parent 13 --remove-parent",
+        "gh issue edit 13 --add-sub-issue 14 --remove-sub-issue 15",
+        "gh issue edit 13 --repo Zappiamo-AB/projekt --state closed",
+        "gh issue edit 13 --title 'Fas 2'; gh issue edit 13 --add-label konflikt",
+    ],
+)
+def test_efterarbetaren_nekas_gh_issue_edit_nar_en_tillaten_flagga_star_med_en_forbjuden(
+    monkeypatch: pytest.MonkeyPatch, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, EFTERARBETARE, bash(kommando)) == NEKA
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "gh issue edit 13 --title '-x'",
+        "gh issue edit 13 --body '--add-label konflikt'",
+        "gh issue edit 13 -t -x",
+        "gh issue edit 13 --title 'Fas 2' -- --add-label konflikt",
+        "gh issue edit 13 -- 14",
+        "gh issue edit 13 -tFoo",
+        "gh issue edit 13 -bText",
+        "gh issue edit 13 -RZappiamo-AB/projekt --title 'Fas 2'",
+    ],
+)
+def test_efterarbetaren_nekas_gh_issue_edit_med_bindestreck_i_vardet_dubbelstreck_och_kortform(
+    monkeypatch: pytest.MonkeyPatch, kommando: str
+) -> None:
+    """Huvudagentens beslut: ett värde som börjar med `-`, `--` och en sammanskriven kortform
+    som `-tFoo` nekas, eftersom hooken inte kan avgöra om det är en flagga."""
+    assert kor_hooken(monkeypatch, EFTERARBETARE, bash(kommando)) == NEKA
+
+
+@pytest.mark.parametrize("roll", SKRIVANDE_ROLLER)
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "gh issue edit 13 --title 'Fas 2'",
+        "gh issue edit 13 --body 'Spec 001'",
+        "gh issue create --title 'US1: Pris' --body 'Spec 001' --parent 13",
+    ],
+)
+def test_testskrivaren_och_implementeraren_nekas_fortfarande_gh_issue_edit_och_create(
+    monkeypatch: pytest.MonkeyPatch, roll: str, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, roll, bash(kommando)) == NEKA
+
+
 @pytest.mark.parametrize(
     "kommando",
     [

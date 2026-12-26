@@ -65,6 +65,7 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -393,16 +394,41 @@ def skal_for_gh_api(ord_: list[str]) -> str | None:
     return "gh api med en annan metod än GET ändrar GitHub"
 
 
-def skal_for_gh(ord_: list[str], fler_tillatna: frozenset[tuple[str, str]]) -> str | None:
-    """`gh` med läsande underkommandon, och de i `fler_tillatna`, som `("issue", "create")`."""
+def otillaten_flagga(ord_: list[str], flaggorna: frozenset[str]) -> str | None:
+    """Den första flaggan som inte står i `flaggorna`, med eller utan värde efter `=`."""
+    namnen = (ordet.split("=", 1)[0] for ordet in ord_[1:] if ordet.startswith("-"))
+    return next((namnet for namnet in namnen if namnet not in flaggorna), None)
+
+
+def skal_for_tillatet_gh(
+    ord_: list[str], vag: list[str], flaggorna: frozenset[str] | None
+) -> str | None:
+    """Ett tillåtet `gh`-kommando nekas bara om det har en flagga utanför `flaggorna`."""
+    if flaggorna is None:
+        return None
+    flagga = otillaten_flagga(ord_, flaggorna)
+    if flagga is None:
+        return None
+    return f"gh {' '.join(vag)} får inte flaggan {flagga}"
+
+
+def skal_for_gh(
+    ord_: list[str], fler_tillatna: Mapping[tuple[str, str], frozenset[str] | None]
+) -> str | None:
+    """`gh` med läsande underkommandon, och de i `fler_tillatna`, som `("issue", "create")`.
+
+    Värdet i `fler_tillatna` är flaggorna kommandot får ha, eller None när alla får det.
+    """
     vag = [ordet for ordet in ord_[1:] if not ordet.startswith("-")][:2]
     if not vag or vag[0] in GHS_LASANDE_KOMMANDON:
         return None
     if vag[0] == "api":
         return skal_for_gh_api(ord_)
     underkommando = vag[1] if len(vag) > 1 else ""
-    if underkommando in GHS_LASANDE_UNDERKOMMANDON or tuple(vag) in fler_tillatna:
+    if underkommando in GHS_LASANDE_UNDERKOMMANDON:
         return None
+    if tuple(vag) in fler_tillatna:
+        return skal_for_tillatet_gh(ord_, vag, fler_tillatna[tuple(vag)])
     return f"gh {' '.join(vag)} ändrar GitHub"
 
 
@@ -432,7 +458,9 @@ def utan_tilldelningar(ord_: list[str]) -> list[str]:
     return ord_[plats:]
 
 
-def skal_for_kommandot(ord_: list[str], fler_tillatna_gh: frozenset[tuple[str, str]]) -> str | None:
+def skal_for_kommandot(
+    ord_: list[str], fler_tillatna_gh: Mapping[tuple[str, str], frozenset[str] | None]
+) -> str | None:
     """Skälet att neka ett kommando i kedjan, eller None om det inte står på spärrlistan."""
     ord_ = utan_tilldelningar(ord_)
     program = ord_[0].rsplit("/", 1)[-1] if ord_ else ""
@@ -462,12 +490,12 @@ def skal_for_omdirigeringar(omdirigeringar: list[tuple[str, str]]) -> str | None
 
 
 def skal_att_neka_kommando(
-    kommando: str, fler_tillatna_gh: frozenset[tuple[str, str]] = frozenset()
+    kommando: str, fler_tillatna_gh: Mapping[tuple[str, str], frozenset[str] | None] | None = None
 ) -> str | None:
     """Skälet att neka Bash-kommandot enligt spärrlistan, eller None om det får köras.
 
     `fler_tillatna_gh` är `gh`-kommandon som rollen får köra utöver de läsande, till exempel
-    efterarbetarens `("issue", "create")`.
+    efterarbetarens `("issue", "create")`, med flaggorna de får ha (None: alla flaggor).
     """
     try:
         uppdelning = Tolk(kommando).dela()
@@ -476,7 +504,8 @@ def skal_att_neka_kommando(
     if not uppdelning.kommandon:
         return "kommandot är tomt"
     skalen = [skal_for_omdirigeringar(uppdelning.omdirigeringar)]
-    skalen += [skal_for_kommandot(ord_, fler_tillatna_gh) for ord_ in uppdelning.kommandon]
+    tillatna = fler_tillatna_gh or {}
+    skalen += [skal_for_kommandot(ord_, tillatna) for ord_ in uppdelning.kommandon]
     return next((skal for skal in skalen if skal), None)
 
 

@@ -1,6 +1,6 @@
 ---
 name: efterarbetare
-description: "Efterarbetet kring en PR: flyttar issuens kort på projektboarden, sammanställer ett förslag till PR-beskrivning, lägger uppskjutna fynd i inkorgen eller skapar fas-kort. Uppdraget börjar med Flytta, PR-beskrivning, Uppskjutna fynd eller Fas-kort. Ändrar inga filer."
+description: "Efterarbetet kring en PR: flyttar issuens kort på projektboarden, sammanställer ett förslag till PR-beskrivning, lägger uppskjutna fynd i inkorgen eller skapar kort med sub-issues efter skillen boardkort. Uppdraget börjar med Flytta, PR-beskrivning, Uppskjutna fynd eller Fas-kort. Ändrar inga filer."
 tools: Read, Grep, Glob, Bash
 model: sonnet
 maxTurns: 30
@@ -54,23 +54,35 @@ boardens inbyggda arbetsflöde flyttar en stängd issue till Done.
 
 ### `Fas-kort för <spec>`
 
-Huvudagenten skickar titel och text för varje kort, till exempel `[001] Fas 1: …` med
-avsnittet `Fas 1: …` och en länk till specens `tasks.md`. Skapa en issue per kort med
-`gh issue create`. Boardens arbetsflöde *Auto-add to project* lägger in dem på boarden. Sätt
-Status, Spec och Prioritet som huvudagenten anger med `gh project item-edit`. Stäng inga
-issues; huvudagenten säger vilka kort som ska stå på Done.
+Huvudagenten följer skillen `boardkort` och skickar för varje kort titel och text, eller
+numret på en befintlig issue med ny titel och text, och Status, Spec, Prioritet och
+sub-issues. Ett kort kan vara `[001] Fas 1: …` med avsnittet `Phase 1: …` och en länk till
+specens `tasks.md`, eller en uppstartslapp som `Uppstart: drift och CI-driftsättning`.
+
+- Ett nytt kort skapar du med `gh issue create`. Boardens arbetsflöde *Auto-add to project*
+  lägger in det på boarden. Sätt Status, Spec och Prioritet med `gh project item-edit`.
+- En befintlig issue får ny titel och text med `gh issue edit <n> --title … --body …`.
+- En ny sub-issue skapar du med `gh issue create --parent <kortets nummer>`. En befintlig
+  issue kopplar du med `gh issue edit <kortets nummer> --add-sub-issue <n>` eller
+  `gh issue edit <n> --parent <kortets nummer>`.
+
+Stäng inga issues; huvudagenten säger vilka kort som ska stå på Done.
 
 ## Gränser
 
 - Du ändrar inga filer och gör inga commits. `Bash` får köra läsande kommandon fritt, med
   pipes och kedjor: `gh` med läsande underkommandon, läsande `git`, `grep`, `cat`, `jq` och
-  liknande. Utöver det får du köra `gh issue create` och `gh project item-edit`.
+  liknande. Utöver det får du köra `gh issue create`, `gh project item-edit` och
+  `gh issue edit` med bara flaggorna `--title`, `--body`, `--parent`, `--add-sub-issue` och
+  `--repo` (beslut R3 punkt 6). Ett värde som börjar med `-` nekas, så låt inte en text börja
+  med en punktlista.
 - `Read` och `grep` visar arbetskopian. Det som står på `main` läser du med
   `git show origin/main:<fil>` eller `git diff`.
 - Nya issues hamnar på boarden av sig själva, utan status. Du behöver inte lägga dit dem.
 - `scripts/omradesskydd.py` nekar en spärrlista med vanliga kommandon som ändrar repot, GitHub
   eller filer: skrivande `git`, `gh` med andra underkommandon än de läsande och de två ovan,
-  `rm`, `mv`, `cp`, `tee`, `sed -i`, `find -exec` och omdirigering till fil. Skälet namnger
+  `rm`, `mv`, `cp`, `tee`, `sed -i`, `find -exec`, andra flaggor till `gh issue edit` och
+  omdirigering till fil. Skälet namnger
   kommandot. Text med backtick, `$(…)` eller flera rader, till exempel `--body` och `--jq`,
   skriver du inom enkla citattecken. Försök inte gå runt det. Behöver uppdraget ett annat
   kommando säger du vilket i svaret.

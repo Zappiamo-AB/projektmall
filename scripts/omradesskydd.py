@@ -39,7 +39,12 @@ tillåta och 2 för att neka, med skälet på standard fel.
   Spärrlistan är exempel på det som ändrar repot, GitHub eller filer, inte allt. Den nekar
   till exempel `gh pr merge`, `gh pr close`, `gh issue close`, skrivande `git`, `rm` och
   omdirigering till en fil. Utöver de läsande `gh`-kommandona får efterarbetaren
-  `gh issue create` och `gh project item-edit` (`EFTERARBETARENS_GH_KOMMANDON`).
+  `gh issue create` (också med `--parent`), `gh project item-edit` och `gh issue edit`
+  (`EFTERARBETARENS_GH_KOMMANDON`, beslut R3 punkt 6). `gh issue edit` får bara flaggorna
+  `--title`, `--body`, `--parent`, `--add-sub-issue` och `--repo`, med kortformerna `-t`, `-b`
+  och `-R`, med eller utan värde efter `=`. Övriga flaggor nekas, till exempel de som ändrar
+  etiketter, ansvariga eller milstolpar, eller tar bort en förälder. Ett ord som börjar med
+  `-` räknas som en flagga, så också ett värde som börjar med `-` nekas.
 - `Read`, `Grep`, `Glob` och `SubagentHandback` (svaret till sessionen som startade
   subagenten) släpps igenom för alla tre. Efterarbetarens `Read` prövar inga sökvägar.
 
@@ -111,8 +116,15 @@ KEDJETECKEN = ";&|\n"
 # Det som skiljer orden i ett kommando. Radbrytningen är inte med, den är ett kedjetecken.
 MELLANRUM = " \t\r"
 
-# Det efterarbetaren får göra på GitHub utöver att läsa (beslut R3).
-EFTERARBETARENS_GH_KOMMANDON = frozenset({("issue", "create"), ("project", "item-edit")})
+# Det efterarbetaren får göra på GitHub utöver att läsa, med flaggorna kommandot får ha.
+# None betyder alla flaggor (beslut R3 punkt 6).
+EFTERARBETARENS_GH_KOMMANDON: dict[tuple[str, str], frozenset[str] | None] = {
+    ("issue", "create"): None,
+    ("project", "item-edit"): None,
+    ("issue", "edit"): frozenset(
+        {"--title", "-t", "--body", "-b", "--parent", "--add-sub-issue", "--repo", "-R"}
+    ),
+}
 NEKA = 2
 
 
@@ -255,7 +267,7 @@ def skal_att_neka_bash(roll: str, kommando: str) -> str | None:
     """Skälet att neka rollens Bash-kommando, eller None om det får köras.
 
     Efterarbetaren har samma spärrlista som förgranskaren och utforskaren, och får dessutom
-    skapa issues och flytta kort (`EFTERARBETARENS_GH_KOMMANDON`).
+    skapa och ändra kort och flytta dem på boarden (`EFTERARBETARENS_GH_KOMMANDON`).
     """
     if roll == EFTERARBETARE:
         return skal_att_neka_kommando(kommando, EFTERARBETARENS_GH_KOMMANDON)
