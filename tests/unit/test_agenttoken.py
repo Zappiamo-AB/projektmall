@@ -242,15 +242,15 @@ def test_utdata_for_git_har_anvandarnamnet_som_github_kraver() -> None:
     assert skript.utdata("ghs_prov", ["--git"]) == "x-access-token:ghs_prov"
 
 
-SYSTEMETS_PYTHON = Path("/usr/bin/python3")
+FASTA_TOLKEN = Path("/opt/homebrew/bin/python3.12")
 
 
-@pytest.mark.skipif(not SYSTEMETS_PYTHON.exists(), reason="datorn saknar /usr/bin/python3")
-def test_skriptet_gar_att_kora_med_datorns_egen_python() -> None:
-    """Nonos proxy kör skriptet med datorns `python3`, som på macOS är Python 3.9."""
+@pytest.mark.skipif(not FASTA_TOLKEN.exists(), reason="datorn saknar /opt/homebrew/bin/python3.12")
+def test_skriptet_gar_att_kora_med_den_fasta_tolken() -> None:
+    """Nonos proxy kör skriptet med `/opt/homebrew/bin/python3.12 -E -s` (beslut R1)."""
     skriptfil = Path(__file__).resolve().parents[2] / "scripts" / "agenttoken.py"
     svar = subprocess.run(
-        (str(SYSTEMETS_PYTHON), str(skriptfil)),
+        (str(FASTA_TOLKEN), "-E", "-s", str(skriptfil)),
         capture_output=True,
         text=True,
         check=False,

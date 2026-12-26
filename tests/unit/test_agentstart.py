@@ -9,6 +9,10 @@ logg, den falska `nono` också sin PATH, och `nono --version` svarar med version
 Med `AGENT_FRAN_KLONEN=1` hämtar starten inte `main`. Klonens `agent/projekt.json` är mallens,
 med exempelprojektets app, och katalogerna heter efter projektets namn.
 
+Starten anropar tolken med den fasta sökvägen `/opt/homebrew/bin/python3.12 -E -s` (beslut R1).
+Den finns inte i CI, så proven kör klonens kopia av `agent/start.sh`, där sökvägen är bytt mot
+en falsk tolk som skriver sina argument i loggen och kör provets egen Python.
+
 Den lägsta och den prövade versionen av nono är 0.84.0 (beslut R6): en äldre
 nono stoppar starten med ett fel innan sessionen startar, och en nyare ger en varning.
 """
@@ -17,6 +21,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -32,6 +37,7 @@ APPEN = {
     "anvandar_id": "3000",
 }
 LAGSTA = "0.84.0"
+FASTA_TOLKEN = "/opt/homebrew/bin/python3.12"
 
 FALSK_NONO = """#!/bin/sh
 if [ "$1" = "--version" ]; then
@@ -44,6 +50,11 @@ echo "PATH=${PATH}" >>"${FALSK_LOGG}"
 
 FALSK_OP = """#!/bin/sh
 echo "op $*" >>"${FALSK_LOGG}"
+"""
+
+FALSK_TOLK = """#!/bin/sh
+echo "tolk $*" >>"${{FALSK_LOGG}}"
+exec "{python}" "$@"
 """
 
 INSTALLNINGAR = (
@@ -82,6 +93,12 @@ def _git(katalog: Path, hem: Path, *argument: str) -> None:
 
 def _klonen(hem: Path) -> Path:
     return hem / ".local" / "share" / f"{NAMN}-agent" / "regler"
+
+
+def _byt_tolken(hem: Path, tolk: Path) -> None:
+    """Klonens `agent/start.sh` med tolken i `tolk` i stället för den fasta sökvägen."""
+    texten = STARTEN.read_text(encoding="utf-8").replace(FASTA_TOLKEN, str(tolk))
+    (_klonen(hem) / "agent" / "start.sh").write_text(texten, encoding="utf-8")
 
 
 def _skriv_klonens_projekt(hem: Path, app: dict[str, str]) -> None:
@@ -125,6 +142,8 @@ def starten(tmp_path: Path) -> Starten:
     bin_ = tmp_path / "bin"
     _skriv_programmet(bin_ / "nono", FALSK_NONO)
     _skriv_programmet(bin_ / "op", FALSK_OP)
+    _skriv_programmet(tmp_path / "tolk" / "python3.12", FALSK_TOLK.format(python=sys.executable))
+    _byt_tolken(hem, tmp_path / "tolk" / "python3.12")
     worktree = _skapa_worktreen(tmp_path, hem)
     return Starten(hem=hem, worktree=worktree, bin=bin_, logg=tmp_path / "anrop.log")
 
@@ -151,7 +170,12 @@ def _starta(
     starten: Starten, nono_version: str = LAGSTA, kataloger: list[str] | None = None
 ) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["/bin/bash", str(STARTEN), "--tjanstekonto-ur-miljon", str(starten.worktree)],
+        [
+            "/bin/bash",
+            str(_klonen(starten.hem) / "agent" / "start.sh"),
+            "--tjanstekonto-ur-miljon",
+            str(starten.worktree),
+        ],
         env=_miljon(starten, nono_version, kataloger or _vanliga_kataloger(starten)),
         capture_output=True,
         text=True,
@@ -270,3 +294,34 @@ def test_utan_appen_i_installningen_startar_ingen_session(starten: Starten) -> N
     assert resultat.returncode != 0
     assert not _sessionen_startade(starten), _anropen(starten)
     assert "anvandar_id" in resultat.stderr, resultat.stderr
+
+
+# --- Den fasta tolken (beslut R1) ----------------------------------------------------------
+
+
+def _tolkens_anrop(starten: Starten) -> list[str]:
+    return [anrop for anrop in _anropen(starten) if anrop.startswith("tolk ")]
+
+
+def _skripten_som_tolken_korde(starten: Starten) -> set[str]:
+    return {Path(anrop.split()[3]).name for anrop in _tolkens_anrop(starten)}
+
+
+def test_starten_kor_skripten_med_den_fasta_tolken_och_e_s(starten: Starten) -> None:
+    """`-E -s` gör att PATH och miljövariabler inte kan byta tolk."""
+    resultat = _starta(starten)
+
+    assert resultat.returncode == 0, resultat.stderr
+    anropen = _tolkens_anrop(starten)
+    assert anropen, _anropen(starten)
+    assert all(anrop.startswith("tolk -E -s ") for anrop in anropen), anropen
+    assert _skripten_som_tolken_korde(starten) == {"agentprojekt.py", "agentprofil.py"}, anropen
+
+
+def test_utan_den_fasta_tolken_avbryter_starten(starten: Starten, tmp_path: Path) -> None:
+    _byt_tolken(starten.hem, tmp_path / "saknas" / "python3.12")
+
+    resultat = _starta(starten)
+
+    assert resultat.returncode != 0, resultat.stderr
+    assert not _sessionen_startade(starten), _anropen(starten)
