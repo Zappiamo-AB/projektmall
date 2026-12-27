@@ -30,12 +30,22 @@ avbryt() {
 REGLER="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 
 # Skripten körs med den fasta tolken (beslut R1). Versionen står bara i .python-version (R1
-# punkt 4) och ska ha formatet 3.NN, så att filen inte kan peka tolken någon annanstans.
+# punkt 4) och ska ha formatet 3.NN eller 3.NN.N med bara ASCII-siffror, så att filen inte kan
+# peka tolken någon annanstans. Sökvägen använder bara 3.NN. Som i scripts/agentprojekt.py
+# godtas högst ett radslut sist: x:et hindrar att $(...) tar bort fler, och ett tas bort här.
+# $(...) tar också bort NUL-tecken, så filens storlek ska vara lika med det som lästes.
 # Sökvägen är hel och -E -s gör att python inte läser PYTHONPATH och liknande, så att PATH och
 # miljövariabler inte kan byta tolk.
-PYTHONVERSION="$(cat "${REGLER}/.python-version" 2>/dev/null || true)"
-[[ "${PYTHONVERSION}" =~ ^3\.[0-9][0-9]$ ]] ||
-  avbryt ".python-version saknas eller har inte formatet 3.NN. Ingen session startas (R1)."
+VERSIONSFIL="${REGLER}/.python-version"
+INNEHALL="$(cat "${VERSIONSFIL}" 2>/dev/null; echo x)"
+INNEHALL="${INNEHALL%x}"
+PYTHONVERSION="${INNEHALL%$'\n'}"
+if ! [[ "${PYTHONVERSION}" =~ ^(3\.[0-9][0-9])(\.[0-9]+)?$ ]] ||
+  (($(wc -c <"${VERSIONSFIL}") != ${#INNEHALL})); then
+  avbryt ".python-version saknas eller har inte formatet 3.NN eller 3.NN.N." \
+    "Ingen session startas (R1)."
+fi
+PYTHONVERSION="${BASH_REMATCH[1]}"
 TOLKEN="/opt/homebrew/bin/python${PYTHONVERSION}"
 [ -x "${TOLKEN}" ] ||
   avbryt "${TOLKEN} saknas. Installera med: brew install python@${PYTHONVERSION}" \
