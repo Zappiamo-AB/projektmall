@@ -45,6 +45,19 @@ ANDRA_KONFIGURATIONER = {"extend": '"annan/ruff.toml"', "extend-select": '["D"]'
 FORBJUDNA_NYCKLAR = UNDANTAGEN | UNDANTAGNA_FILER | ANDRA_KONFIGURATIONER
 # Tabellerna där nycklarna söks: toppnivån, [lint] och [format].
 TABELLERNA = ("", "lint", "format")
+# E501 använder max-line-length före line-length (docs.astral.sh/ruff/settings), så båda
+# nycklarna undantar långa rader. ruff läser dem i [lint.pycodestyle] och fortfarande i den
+# föråldrade [pycodestyle] på toppnivån.
+PYCODESTYLE_UNDANTAGEN = {"max-line-length": "120", "ignore-overlong-task-comments": "true"}
+FORBJUDNA_PER_TABELL = {tabell: FORBJUDNA_NYCKLAR for tabell in TABELLERNA} | {
+    "lint.pycodestyle": PYCODESTYLE_UNDANTAGEN,
+    "pycodestyle": PYCODESTYLE_UNDANTAGEN,
+}
+UNDANTAGSFALLEN = [
+    (tabell, nyckel, varde)
+    for tabell, nycklarna in FORBJUDNA_PER_TABELL.items()
+    for nyckel, varde in nycklarna.items()
+]
 
 WITH_RUFF = re.compile(r"--with\s+ruff==(\S+)")
 EXAKT_VERSION = re.compile(r"==(\d+\.\d+\.\d+)")
@@ -61,7 +74,7 @@ def _ruff_toml(rot: Path = ROT) -> dict[str, Any]:
 
 def _verktygsjobbets_text(rot: Path = ROT) -> str:
     flodet: dict[str, Any] = yaml.safe_load((rot / CI).read_text(encoding="utf-8"))
-    stegen = flodet["jobs"]["verktyg"]["steps"]
+    stegen = flodet["jobs"].get("verktyg", {}).get("steps", [])
     return "\n".join(str(steg.get("run", "")) for steg in stegen)
 
 
@@ -108,6 +121,12 @@ def test_ruffversionen_ar_densamma_i_ruff_toml_ci_och_makefile_exemplet() -> Non
     assert versionerna_ar_lika(versionerna), versionerna
 
 
+def _skriv_filer(rot: Path, filerna: dict[Path, str]) -> None:
+    for namn, text in filerna.items():
+        (rot / namn).parent.mkdir(parents=True, exist_ok=True)
+        (rot / namn).write_text(text, encoding="utf-8")
+
+
 def _rader(mallen: str, versionerna: str) -> str:
     """En rad ur mallen per version, med versionerna kommaseparerade."""
     return "".join(mallen.format(version) for version in versionerna.split(","))
@@ -126,9 +145,7 @@ def _skriv_stallena(rot: Path, stallena: tuple[str, str, str]) -> None:
         CI: f"jobs:\n  verktyg:\n    steps:\n{ci_raderna}",
         GRINDAR: f"## Makefile och CI\n\n```make\nlint:\n{lint_raderna}```\n",
     }
-    for namn, text in filerna.items():
-        (rot / namn).parent.mkdir(parents=True, exist_ok=True)
-        (rot / namn).write_text(text, encoding="utf-8")
+    _skriv_filer(rot, filerna)
 
 
 @pytest.mark.parametrize(
@@ -167,22 +184,57 @@ def test_ruffprovet_faller_en_avvikande_version(
 # --- Reglerna och CI-steget -------------------------------------------------------------------
 
 
+def _tabellen(konfigurationen: dict[str, Any], tabell: str) -> dict[str, Any]:
+    """Tabellen `tabell` (punktseparerad, tom för toppnivån), eller en tom tabell."""
+    for delen in filter(None, tabell.split(".")):
+        konfigurationen = konfigurationen.get(delen, {})
+    return konfigurationen
+
+
+def _foljer_beslutet(konfigurationen: dict[str, Any]) -> bool:
+    """Radlängden och reglerna i beslutet R1 punkt 5."""
+    reglerna = set(_tabellen(konfigurationen, "lint").get("select", []))
+    return konfigurationen.get("line-length") == RADLANGDEN and reglerna == REGLERNA
+
+
 def test_ruff_toml_har_reglerna_och_radlangden_i_beslutet() -> None:
     konfigurationen = _ruff_toml()
-    assert konfigurationen.get("line-length") == RADLANGDEN
-    assert set(konfigurationen.get("lint", {}).get("select", [])) == REGLERNA
+    assert _foljer_beslutet(konfigurationen), konfigurationen
 
 
-def _tabellen(konfigurationen: dict[str, Any], tabell: str) -> dict[str, Any]:
-    return konfigurationen.get(tabell, {}) if tabell else konfigurationen
+@pytest.mark.parametrize(
+    ("ruff_toml", "foljer"),
+    [
+        ('line-length = 100\n[lint]\nselect = ["E", "F", "W", "I", "UP", "B"]\n', True),
+        ('line-length = 120\n[lint]\nselect = ["E", "F", "W", "I", "UP", "B"]\n', False),
+        ('[lint]\nselect = ["E", "F", "W", "I", "UP", "B"]\n', False),
+        ('line-length = 100\n[lint]\nselect = ["E", "F", "W", "I", "UP", "B", "D"]\n', False),
+        ('line-length = 100\n[lint]\nselect = ["E", "F", "W", "I", "UP"]\n', False),
+        ("line-length = 100\n", False),
+    ],
+    ids=[
+        "beslutet",
+        "fel-radlangd",
+        "utan-radlangd",
+        "en-regel-for-mycket",
+        "en-regel-for-lite",
+        "utan-regler",
+    ],
+)
+def test_regelprovet_faller_en_avvikelse_fran_beslutet(
+    tmp_path: Path, ruff_toml: str, foljer: bool
+) -> None:
+    """En temporär ruff.toml med påhittade avvikelser."""
+    _skriv_filer(tmp_path, {RUFF_TOML: ruff_toml})
+    assert _foljer_beslutet(_ruff_toml(tmp_path)) is foljer
 
 
 def _undantagen_i(konfigurationen: dict[str, Any]) -> list[str]:
-    """De förbjudna nycklarna, som `tabell.nyckel`, i toppnivån, `[lint]` och `[format]`."""
+    """De förbjudna nycklarna, som `tabell.nyckel`, i tabellerna där de söks."""
     return [
         f"{tabell}.{nyckel}".lstrip(".")
-        for tabell in TABELLERNA
-        for nyckel in FORBJUDNA_NYCKLAR
+        for tabell, nycklarna in FORBJUDNA_PER_TABELL.items()
+        for nyckel in nycklarna
         if nyckel in _tabellen(konfigurationen, tabell)
     ]
 
@@ -191,13 +243,17 @@ def test_ruff_toml_har_inga_undantag() -> None:
     assert _undantagen_i(_ruff_toml()) == []
 
 
-@pytest.mark.parametrize("tabell", TABELLERNA, ids=["toppniva", "lint", "format"])
-@pytest.mark.parametrize("nyckel", list(FORBJUDNA_NYCKLAR))
-def test_undantagsprovet_faller_ett_undantag(tmp_path: Path, nyckel: str, tabell: str) -> None:
+@pytest.mark.parametrize(
+    ("tabell", "nyckel", "varde"),
+    UNDANTAGSFALLEN,
+    ids=[f"{tabell or 'toppniva'}-{nyckel}" for tabell, nyckel, _ in UNDANTAGSFALLEN],
+)
+def test_undantagsprovet_faller_ett_undantag(
+    tmp_path: Path, tabell: str, nyckel: str, varde: str
+) -> None:
     """En temporär ruff.toml med just det här undantaget."""
     rubriken = f"[{tabell}]\n" if tabell else ""
-    undantaget = f"{rubriken}{nyckel} = {FORBJUDNA_NYCKLAR[nyckel]}\n"
-    (tmp_path / RUFF_TOML).write_text(undantaget, encoding="utf-8")
+    _skriv_filer(tmp_path, {RUFF_TOML: f"{rubriken}{nyckel} = {varde}\n"})
     forvantat = f"{tabell}.{nyckel}" if tabell else nyckel
     assert _undantagen_i(_ruff_toml(tmp_path)) == [forvantat]
 
@@ -205,6 +261,40 @@ def test_undantagsprovet_faller_ett_undantag(tmp_path: Path, nyckel: str, tabell
 @pytest.mark.parametrize("kommandot", ["ruff check", "ruff format --check"])
 def test_ci_jobbet_kor_ruff(kommandot: str) -> None:
     assert kommandot in _verktygsjobbets_text()
+
+
+def _ci_med_steg(jobbet: str, kommandona: list[str]) -> str:
+    stegen = "".join(f"      - run: uv run ruff {kommandot} .\n" for kommandot in kommandona)
+    return f"jobs:\n  {jobbet}:\n    steps:\n{stegen}"
+
+
+@pytest.mark.parametrize(
+    ("flodet", "kommandot", "kors"),
+    [
+        (_ci_med_steg("verktyg", ["check", "format --check"]), "ruff check", True),
+        (_ci_med_steg("verktyg", ["check", "format --check"]), "ruff format --check", True),
+        (_ci_med_steg("verktyg", ["format --check"]), "ruff check", False),
+        (_ci_med_steg("verktyg", ["check"]), "ruff format --check", False),
+        (_ci_med_steg("verktyg", ["check", "format"]), "ruff format --check", False),
+        (_ci_med_steg("annat", ["check", "format --check"]), "ruff check", False),
+        (_ci_med_steg("annat", ["check", "format --check"]), "ruff format --check", False),
+    ],
+    ids=[
+        "check-finns",
+        "format-check-finns",
+        "utan-check",
+        "utan-format-check",
+        "format-utan-check",
+        "check-i-ett-annat-jobb",
+        "format-check-i-ett-annat-jobb",
+    ],
+)
+def test_ci_provet_faller_ett_jobb_utan_ruff(
+    tmp_path: Path, flodet: str, kommandot: str, kors: bool
+) -> None:
+    """Ett temporärt CI-flöde med påhittade steg."""
+    _skriv_filer(tmp_path, {CI: flodet})
+    assert (kommandot in _verktygsjobbets_text(tmp_path)) is kors
 
 
 # --- Den enda ruffkonfigurationen -------------------------------------------------------------
@@ -217,13 +307,48 @@ def _repots_filer(rot: Path = ROT) -> list[Path]:
     return [Path(fil) for fil in utdata.split("\0") if fil and (rot / fil).is_file()]
 
 
-def _har_ruffinstallningar(fil: Path) -> bool:
+def _har_ruffinstallningar(fil: Path, rot: Path = ROT) -> bool:
     if fil.name in {"ruff.toml", ".ruff.toml"}:
         return fil != RUFF_TOML
     if fil.name != "pyproject.toml":
         return False
-    return "ruff" in tomllib.loads((ROT / fil).read_text(encoding="utf-8")).get("tool", {})
+    return "ruff" in tomllib.loads((rot / fil).read_text(encoding="utf-8")).get("tool", {})
+
+
+def _andra_ruffkonfigurationer(rot: Path = ROT) -> list[str]:
+    """Filerna med ruffinställningar utöver ruff.toml i roten."""
+    return [str(fil) for fil in _repots_filer(rot) if _har_ruffinstallningar(fil, rot)]
 
 
 def test_ruff_toml_i_roten_ar_den_enda_ruffkonfigurationen() -> None:
-    assert [str(fil) for fil in _repots_filer() if _har_ruffinstallningar(fil)] == []
+    assert _andra_ruffkonfigurationer() == []
+
+
+@pytest.mark.parametrize(
+    ("filen", "texten", "faller"),
+    [
+        (".ruff.toml", "line-length = 100\n", True),
+        ("tests/ruff.toml", "line-length = 100\n", True),
+        ("tests/.ruff.toml", "line-length = 100\n", True),
+        ("pyproject.toml", "[tool.ruff]\nline-length = 100\n", True),
+        ("tests/pyproject.toml", "[tool.ruff]\nline-length = 100\n", True),
+        ("pyproject.toml", '[project]\nname = "exempel"\n', False),
+        ("ruff.toml", "line-length = 100\n", False),
+    ],
+    ids=[
+        "dold-ruff-toml-i-roten",
+        "ruff-toml-i-underkatalog",
+        "dold-ruff-toml-i-underkatalog",
+        "pyproject-med-tool-ruff",
+        "pyproject-i-underkatalog-med-tool-ruff",
+        "pyproject-utan-tool-ruff",
+        "ruff-toml-i-roten",
+    ],
+)
+def test_konfigurationsprovet_faller_en_annan_ruffkonfiguration(
+    tmp_path: Path, filen: str, texten: str, faller: bool
+) -> None:
+    """Ett temporärt git-repo med en påhittad konfigurationsfil, som inte är committad."""
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    _skriv_filer(tmp_path, {Path(filen): texten})
+    assert _andra_ruffkonfigurationer(tmp_path) == ([filen] if faller else [])
