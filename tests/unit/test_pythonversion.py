@@ -115,7 +115,7 @@ def _skriv_falsk_python(katalog: Path, version: str) -> Path:
 
 
 def _kor_pythonversion(
-    katalog: Path, filens_version: str, version: str
+    katalog: Path, filens_version: str | None, version: str
 ) -> subprocess.CompletedProcess[str]:
     assert MAKE is not None
     bin_ = _skriv_falsk_python(katalog / "falsk", version)
@@ -156,6 +156,30 @@ def test_pythonversion_godkanner_filens_version_och_nyare(
     resultat = _kor_pythonversion(tmp_path, filens_version, version)
 
     assert resultat.returncode == 0, resultat.stdout + resultat.stderr
+
+
+@pytest.mark.skipif(MAKE is None, reason="make är inte installerat")
+def test_pythonversion_namner_bara_3_nn_nar_filen_har_en_rattelsedel(tmp_path: Path) -> None:
+    """Förgranskningen av PR #22: felet säger golvet `3.NN`, inte filens rättelsedel."""
+    resultat = _kor_pythonversion(tmp_path, "3.20.5", "3.19.9")
+
+    utdata = resultat.stdout + resultat.stderr
+    assert resultat.returncode != 0, utdata
+    assert "3.20" in utdata
+    assert "3.20.5" not in utdata
+
+
+@pytest.mark.skipif(MAKE is None, reason="make är inte installerat")
+def test_pythonversion_stannar_med_ett_eget_fel_som_namner_filen_nar_den_saknas(
+    tmp_path: Path,
+) -> None:
+    """Förgranskningen av PR #22: ett begripligt fel i stället för en Traceback."""
+    resultat = _kor_pythonversion(tmp_path, None, "3.20.0")
+
+    utdata = resultat.stdout + resultat.stderr
+    assert resultat.returncode != 0, utdata
+    assert FILNAMN in utdata
+    assert "Traceback" not in utdata
 
 
 # --- Inget kvar av macOS egen Python -----------------------------------------------------------
@@ -228,14 +252,14 @@ README_VERSIONSRAD = "Version "
 
 
 def _monstret(version: str) -> re.Pattern[str]:
-    """Versionen som text, i `sys.version_info` och i taggar som `py` följt av siffrorna.
+    """Versionen efter `python`, `Python ` eller `python@`, i `sys.version_info` och i taggar
+    som `py` och `cp` följt av siffrorna (beslut R1 punkt 4).
 
-    Ett längre versionsnummer som slutar på versionen (`1.7.42` för `7.42`) och ett annat
-    tal (`13.12`, `3.120`) räknas inte.
+    Ett ensamt decimaltal (`pris == 7.42`) och ett annat tal (`3.120`) räknas inte.
     """
     huvud, del_ = version.split(".")
     return re.compile(
-        rf"(?<![\d.]){huvud}\.{del_}(?!\d)"
+        rf"(?:python|Python |python@){huvud}\.{del_}(?!\d)"
         rf"|\(\s*{huvud}\s*,\s*{del_}\s*[,)]"
         rf"|\b(?:py|cp){huvud}{del_}\b"
     )
@@ -296,6 +320,11 @@ def test_versionen_star_inte_hardkodad_utanfor_pythonversionsfilen() -> None:
         ("17.42 sekunder", False),
         ("versionen 7.420", False),
         ("Python 7.43 eller nyare", False),
+        ("runtime python7.42", True),
+        ("Python 7.42", True),
+        ("python@7.42", True),
+        ("assert pris == 7.42", False),
+        ("avsnitt 7.42", False),
     ],
 )
 def test_vaktprovet_kanner_igen_versionen_men_inte_andra_tal(rad: str, hardkodad: bool) -> None:
@@ -305,13 +334,14 @@ def test_vaktprovet_kanner_igen_versionen_men_inte_andra_tal(rad: str, hardkodad
 
 # En påhittad version, så att filerna inte själva blir fynd i repot.
 KRAVRADEN = 'requires-python = ">=7.42"\n'
+MALRADEN = 'target-version = "py742"\n'
 HJULRADEN = (
     'wheels = [{ url = "https://example.com/paket-1.0-cp742-cp742-macosx_11_0_arm64.whl" }]\n'
 )
 PROJEKTETS_VERKTYGSFILER = {
     "pyproject.toml": KRAVRADEN,
     "uv.lock": KRAVRADEN + HJULRADEN,
-    "ruff.toml": 'target-version = "py742"\n',
+    "ruff.toml": MALRADEN,
 }
 
 
@@ -324,8 +354,8 @@ def _skriv_filerna(rot: Path, filerna: dict[str, str]) -> None:
 def test_vaktprovet_godtar_versionen_i_projektets_verktygsfiler_men_inte_i_arbetssattets(
     tmp_path: Path,
 ) -> None:
-    """Samma rad som i `pyproject.toml` blir ett fynd i `scripts/` (beslut R1 punkt 4)."""
+    """Samma rad som i `ruff.toml` blir ett fynd i `scripts/` (beslut R1 punkt 4)."""
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
-    _skriv_filerna(tmp_path, {**PROJEKTETS_VERKTYGSFILER, "scripts/verktyg.toml": KRAVRADEN})
+    _skriv_filerna(tmp_path, {**PROJEKTETS_VERKTYGSFILER, "scripts/verktyg.toml": MALRADEN})
 
-    assert hardkodade("7.42", tmp_path) == ['scripts/verktyg.toml:1: requires-python = ">=7.42"']
+    assert hardkodade("7.42", tmp_path) == ['scripts/verktyg.toml:1: target-version = "py742"']
