@@ -56,8 +56,9 @@ brutet i ett projekt.
    - Den fasta tolken är `/opt/homebrew/bin/python` följt av `3.NN` ur filen, i
      `scripts/agentskydd.py`, `scripts/agentprofil.py`, `agent/start.sh` och
      `agent/i_sandladan.sh`. Shellskripten läser filen själva, innan någon Python behövs.
-   - Formatet kontrolleras strikt, med bara ASCII-siffror. Med `3.NN.N` (till exempel efter
-     `uv python pin 3.12.8`) används bara `3.NN` i sökvägen. Saknas filen eller har den ett
+   - Formatet kontrolleras strikt, med bara ASCII-siffror. Rättelsedelen i `3.NN.N` har en
+     eller flera siffror (`3.12.8`, `3.12.16`, till exempel efter `uv python pin`), och då
+     används bara `3.NN` i sökvägen. Saknas filen eller har den ett
      annat format startar ingen session och hooken nekar, så att filen inte kan peka tolken någon annanstans.
    - Filen hör till kärnans skyddade filer (`KARNANS_FILER` i `scripts/agentskyddat.py`).
    - Målet `pythonversion` jämför `python3` med filen, och CI-jobbet *Arbetssättets verktyg*
