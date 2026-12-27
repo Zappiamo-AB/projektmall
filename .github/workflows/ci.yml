@@ -61,12 +61,18 @@ jobs:
           persist-credentials: false
           # Hela gitloggen och origin/main, som arkitekturgrindens historik läser (beslut R8).
           fetch-depth: 0
-      # Tolken ur .python-version först i PATH för make check och måtten, och ett steg som fäller
-      # jobbet om python3 inte har versionen i filen. uv som i Arbetssättets verktyg, för
-      # Makefile-exemplets uv sync och uv run (beslut R1 punkt 4).
+      # Tolken ur .python-version först i PATH för make check och måtten, och uv som i
+      # Arbetssättets verktyg, för Makefile-exemplets uv sync och uv run. Närmast före make check
+      # fäller ett steg jobbet om python3 inte har versionen i filen, så att det kontrollerar
+      # samma PATH som make check får (beslut R1 punkt 4).
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          version: "0.14.0"
+      # [PROJEKT: installera språkets övriga verktyg här, till exempel actions/setup-go eller
+      # dtolnay/rust-toolchain, fäst med commitens SHA och taggen i en kommentar.]
       - name: Pythonversionen stämmer med .python-version
         run: >-
           python3 -c 'import sys;
@@ -74,11 +80,6 @@ jobs:
           tolkens = "%d.%d" % sys.version_info[:2];
           print("python3 är", sys.version.split()[0], "och .python-version har", filens);
           tolkens == filens or sys.exit("python3 har inte versionen i .python-version (R1 punkt 4)")'
-      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
-        with:
-          version: "0.14.0"
-      # [PROJEKT: installera språkets övriga verktyg här, till exempel actions/setup-go eller
-      # dtolnay/rust-toolchain, fäst med commitens SHA och taggen i en kommentar.]
       - name: make check
         run: |
           if [ -f Makefile ] && grep -q '^check:' Makefile; then
