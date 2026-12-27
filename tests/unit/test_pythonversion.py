@@ -10,6 +10,7 @@ i de proven är påhittade och höga, så att de inte blir golvet i repot.
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -182,6 +183,18 @@ def test_pythonversion_stannar_med_ett_eget_fel_som_namner_filen_nar_den_saknas(
     assert "Traceback" not in utdata
 
 
+# --- CI kör proven med versionen i filen (beslut R1 punkt 4) ----------------------------------
+
+
+@pytest.mark.skipif(
+    os.environ.get("GITHUB_ACTIONS") != "true",
+    reason="bara i GitHub Actions, där uv ska läsa .python-version (R1 punkt 4)",
+)
+def test_i_github_actions_har_tolken_versionen_i_pythonversionsfilen() -> None:
+    """Visar att uv i CI-jobbet *Arbetssättets verktyg* läser filen."""
+    assert f"{sys.version_info[0]}.{sys.version_info[1]}" == version(), sys.version
+
+
 # --- Inget kvar av macOS egen Python -----------------------------------------------------------
 
 PYTHON_3_9 = re.compile(r"(?<![\d.])3\.9(?!\d)")
@@ -252,14 +265,15 @@ README_VERSIONSRAD = "Version "
 
 
 def _monstret(version: str) -> re.Pattern[str]:
-    """Versionen efter `python`, `Python ` eller `python@`, i `sys.version_info` och i taggar
-    som `py` och `cp` följt av siffrorna (beslut R1 punkt 4).
+    """Versionen efter `python`, `python `, `Python `, `python@` eller `python3` (med eller
+    utan backticks och mellanslag), i `sys.version_info` och i taggar som `py` och `cp` följt
+    av siffrorna (beslut R1 punkt 4).
 
     Ett ensamt decimaltal (`pris == 7.42`) och ett annat tal (`3.120`) räknas inte.
     """
     huvud, del_ = version.split(".")
     return re.compile(
-        rf"(?:python|Python |python@){huvud}\.{del_}(?!\d)"
+        rf"(?:python[ @]?|Python |`?python3`?\s*){huvud}\.{del_}(?!\d)"
         rf"|\(\s*{huvud}\s*,\s*{del_}\s*[,)]"
         rf"|\b(?:py|cp){huvud}{del_}\b"
     )
@@ -324,6 +338,11 @@ def test_versionen_star_inte_hardkodad_utanfor_pythonversionsfilen() -> None:
         ("Python 7.42", True),
         ("python@7.42", True),
         ("assert pris == 7.42", False),
+        ("python 7.42", True),
+        ("kräver `python3` 7.42 eller nyare", True),
+        ("python3 7.42", True),
+        ("python37.42", True),
+        ("pris = 3 7.42", False),
         ("avsnitt 7.42", False),
     ],
 )
