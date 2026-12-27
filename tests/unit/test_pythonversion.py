@@ -25,6 +25,7 @@ from pythonversionen import (
     GILTIGA_FORMAT,
     GILTIGA_RATTELSEDELAR,
     felaktigt_innehall,
+    filens_byte,
     med_rattelse,
     skriv_versionen,
     version,
@@ -188,20 +189,31 @@ def test_inget_skript_i_agent_eller_scripts_namner_usr_bin_python3_eller_python_
 FORMATET = re.compile(r"3\.[0-9][0-9](\.[0-9]+)?\n?")
 
 
+def _godtas_av_formatprovet(innehall: bytes) -> bool:
+    """Filens byte som strikt UTF-8, så att `\r` inte blir radslut."""
+    try:
+        return bool(FORMATET.fullmatch(innehall.decode("utf-8")))
+    except UnicodeDecodeError:
+        return False
+
+
 def test_pythonversionsfilen_finns_i_roten_med_formatet_3_nn_eller_3_nn_n() -> None:
-    texten = (ROT / FILNAMN).read_text(encoding="utf-8")
-    assert FORMATET.fullmatch(texten), repr(texten)
+    innehall = (ROT / FILNAMN).read_bytes()
+    assert _godtas_av_formatprovet(innehall), repr(innehall)
 
 
 @pytest.mark.parametrize("fall", [f for f in FELAKTIGA if f != "saknad-fil"])
 def test_formatprovet_godtar_inte_de_felaktiga_innehallen(fall: str) -> None:
-    assert not FORMATET.fullmatch(f"{felaktigt_innehall(fall)}\n")
+    innehall = filens_byte(felaktigt_innehall(fall))
+    assert innehall is not None
+    assert not _godtas_av_formatprovet(innehall)
 
 
 @pytest.mark.parametrize("rattelse", GILTIGA_RATTELSEDELAR, ids=GILTIGA_FORMAT)
 def test_formatprovet_godtar_3_nn_och_3_nn_n(rattelse: str) -> None:
-    texten = med_rattelse(version(), rattelse)
-    assert FORMATET.fullmatch(f"{texten}\n")
+    innehall = filens_byte(med_rattelse(version(), rattelse))
+    assert innehall is not None
+    assert _godtas_av_formatprovet(innehall)
 
 
 # Vaktprovet (beslut R1 punkt 4). Det söker bara i arbetssättets filer, som hänvisar till
