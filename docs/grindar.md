@@ -160,6 +160,13 @@ kontroller* i `.github/workflows/ci.yml` hämtar därför med `fetch-depth: 0`. 
 räknas som en commit, som de blir efter squash-mergen, och avbockningarna (`chore(tasks)`)
 räknas inte.
 
+Jobben *Projektets kontroller* och *Måtten i PR:en* installerar tolken med
+`actions/setup-python` och `python-version-file: .python-version`, och steget *Pythonversionen
+stämmer med .python-version* fäller jobbet om `python3` har en annan `3.NN`. *Måtten i PR:en*
+läser filen från `main`, som skripten. *Projektets kontroller* installerar också uv med samma
+setup-uv och version som *Arbetssättets verktyg*, för `uv sync` och `uv run` i exemplet ovan
+(R1 punkt 4).
+
 ## Måtten i varje PR
 
 Varje PR får en kommentar med måtten, värdet på `main` och skillnaden, och trendgrafer i
