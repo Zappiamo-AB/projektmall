@@ -111,6 +111,10 @@ pythonversion:  ## Arbetssättets skript och grindarna kräver golvet i .python-
 install: pythonversion  ## Projektets beroenden
 	uv sync
 
+lint:  ## ruff med reglerna i ruff.toml och den fasta versionen, som i CI (R1 punkt 5)
+	uv run --no-project --with ruff==0.17.8 ruff check .
+	uv run --no-project --with ruff==0.17.8 ruff format --check .
+
 test:  ## Testerna med täckning per nivå i .tackning/
 	mkdir -p .tackning
 	for niva in unit integration; do \
@@ -143,6 +147,13 @@ tackningsbaslinje:
 kravmatrisbaslinje:
 	python3 scripts/kravmatris.py --skriv-baslinjen
 ```
+
+Målet `lint` kör ruff med `ruff.toml` i roten, som är den enda ruffkonfigurationen för både
+arbetssättets skript och projektets kod. Lägg projektets ruffregler där, inte under
+`[tool.ruff]` i `pyproject.toml`: ruff använder `ruff.toml` och läser då inte de andra
+inställningarna. `target-version` i `ruff.toml` ska stämma med `.python-version`, som ruff inte
+läser, och ruffversionen står på tre ställen som ett prov håller lika: `required-version` i
+`ruff.toml`, målet `lint` och steget i jobbet *Arbetssättets verktyg* (R1 punkt 5).
 
 Arkitekturgrindens historik behöver hela gitloggen och `origin/main`. Jobbet *Projektets
 kontroller* i `.github/workflows/ci.yml` hämtar därför med `fetch-depth: 0`. Grenens commits
