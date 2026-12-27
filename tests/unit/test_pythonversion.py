@@ -1,9 +1,11 @@
-"""Python 3.12 eller nyare för arbetssättets skript och hookar (beslut R1, issue #12).
+"""Golvet för arbetssättets skript och hookar (beslut R1, issue #12) står bara i
+`.python-version` (beslut R1 punkt 4, issue #21).
 
 Målet `pythonversion` i Makefile-exemplet i `docs/grindar.md` körs här med make i en temporär
-katalog, med en falsk `python3` först i PATH. Den falska svarar på `--version` och `-V` med sin
-version, och kör annars provets egen Python med en `sitecustomize` som ger `sys.version_info`
-och `sys.version` den falska versionen.
+katalog, med en egen `.python-version` och en falsk `python3` först i PATH. Den falska svarar
+på `--version` och `-V` med sin version, och kör annars provets egen Python med en
+`sitecustomize` som ger `sys.version_info` och `sys.version` den falska versionen. Versionerna
+i de proven är påhittade och höga, så att de inte blir golvet i repot.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from typing import Any
 
 import pytest
 import yaml
+from pythonversionen import FILNAMN, skriv_versionen, version
 
 ROT = Path(__file__).resolve().parents[2]
 GRINDAR = ROT / "docs" / "grindar.md"
@@ -53,10 +56,11 @@ def _verktygsjobbets_text() -> str:
     return "\n".join(str(steg.get("run", "")) for steg in stegen)
 
 
-def test_ci_kor_arbetssattets_prov_med_python_3_12() -> None:
+def test_ci_later_uv_lasa_versionen_ur_pythonversionsfilen() -> None:
+    """uv läser `.python-version` också med `--no-project` (beslut R1 punkt 4)."""
     texten = _verktygsjobbets_text()
     assert "uv run" in texten
-    assert "--python 3.12" in texten, texten
+    assert "--python" not in texten, texten
 
 
 # --- Målet pythonversion i Makefile-exemplet --------------------------------------------------
@@ -100,10 +104,13 @@ def _skriv_falsk_python(katalog: Path, version: str) -> Path:
     return bin_
 
 
-def _kor_pythonversion(katalog: Path, version: str) -> subprocess.CompletedProcess[str]:
+def _kor_pythonversion(
+    katalog: Path, filens_version: str, version: str
+) -> subprocess.CompletedProcess[str]:
     assert MAKE is not None
     bin_ = _skriv_falsk_python(katalog / "falsk", version)
     (katalog / "Makefile").write_text(_makefile_exemplet(), encoding="utf-8")
+    skriv_versionen(katalog, filens_version)
     return subprocess.run(
         [MAKE, "pythonversion"],
         cwd=katalog,
@@ -116,20 +123,27 @@ def _kor_pythonversion(katalog: Path, version: str) -> subprocess.CompletedProce
 
 
 @pytest.mark.skipif(MAKE is None, reason="make är inte installerat")
-@pytest.mark.parametrize("version", ["3.11.9", "3.9.6"])
-def test_pythonversion_stannar_med_ett_fel_som_namner_3_12_for_en_aldre_python(
-    version: str, tmp_path: Path
+@pytest.mark.parametrize(
+    ("filens_version", "version"), [("3.20", "3.19.9"), ("3.20", "3.9.6"), ("3.18", "3.17.2")]
+)
+def test_pythonversion_stannar_med_ett_fel_som_namner_filens_version_for_en_aldre_python(
+    filens_version: str, version: str, tmp_path: Path
 ) -> None:
-    resultat = _kor_pythonversion(tmp_path, version)
+    """3.9 är äldre än 3.20, fast texten sorteras efter den."""
+    resultat = _kor_pythonversion(tmp_path, filens_version, version)
 
     assert resultat.returncode != 0, resultat.stdout + resultat.stderr
-    assert "3.12" in resultat.stdout + resultat.stderr
+    assert filens_version in resultat.stdout + resultat.stderr
 
 
 @pytest.mark.skipif(MAKE is None, reason="make är inte installerat")
-@pytest.mark.parametrize("version", ["3.12.0", "3.14.2"])
-def test_pythonversion_godkanner_python_3_12_och_nyare(version: str, tmp_path: Path) -> None:
-    resultat = _kor_pythonversion(tmp_path, version)
+@pytest.mark.parametrize(
+    ("filens_version", "version"), [("3.20", "3.20.0"), ("3.20", "3.21.1"), ("3.18", "3.19.0")]
+)
+def test_pythonversion_godkanner_filens_version_och_nyare(
+    filens_version: str, version: str, tmp_path: Path
+) -> None:
+    resultat = _kor_pythonversion(tmp_path, filens_version, version)
 
     assert resultat.returncode == 0, resultat.stdout + resultat.stderr
 
@@ -156,3 +170,94 @@ def _rader_som_namner_systemets_python(fil: Path) -> list[str]:
 def test_inget_skript_i_agent_eller_scripts_namner_usr_bin_python3_eller_python_3_9() -> None:
     fynd = [rad for fil in _textfilerna() for rad in _rader_som_namner_systemets_python(fil)]
     assert fynd == [], "\n".join(fynd)
+
+
+# --- En källa för versionen (beslut R1 punkt 4, issue #21) -------------------------------------
+
+FORMATET = re.compile(r"3\.\d\d\n?")
+
+
+def test_pythonversionsfilen_finns_i_roten_med_formatet_3_nn() -> None:
+    texten = (ROT / FILNAMN).read_text(encoding="utf-8")
+    assert FORMATET.fullmatch(texten), repr(texten)
+
+
+# Vaktprovet. Versionen får stå i `.python-version` och, som historik, i beslutet R1. Där står
+# den i det som redan har beslutats och i underlaget, till exempel versionen som en runner har
+# (med rättelsenumret efter) och sökvägar i Homebrew som nono prövades på. README.md får ha den
+# på versionsraden, som beskriver vad varje version av mallen innehöll. Allt annat hänvisar till
+# filen, så att ett byte bara ändrar den.
+UNDANTAGNA_FILER = frozenset({FILNAMN, "specs/001-arbetssatt/research/R1-teknikstack.md"})
+README_VERSIONSRAD = "Version "
+
+
+def _monstret(version: str) -> re.Pattern[str]:
+    """Versionen som text, i `sys.version_info` och i taggar som `py` följt av siffrorna.
+
+    Ett längre versionsnummer som slutar på versionen (`1.7.42` för `7.42`) och ett annat
+    tal (`13.12`, `3.120`) räknas inte.
+    """
+    huvud, del_ = version.split(".")
+    return re.compile(
+        rf"(?<![\d.]){huvud}\.{del_}(?!\d)"
+        rf"|\(\s*{huvud}\s*,\s*{del_}\s*[,)]"
+        rf"|\b(?:py|cp){huvud}{del_}\b"
+    )
+
+
+def _repots_filer() -> list[str]:
+    """Filerna i git och de nya som inte är ignorerade, utom de undantagna."""
+    kommando = ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"]
+    utdata = subprocess.run(kommando, cwd=ROT, capture_output=True, text=True, check=True).stdout
+    filerna = [fil for fil in utdata.split("\0") if fil]
+    return [fil for fil in filerna if fil not in UNDANTAGNA_FILER and (ROT / fil).is_file()]
+
+
+def _raderna(fil: str) -> list[str]:
+    try:
+        return (ROT / fil).read_text(encoding="utf-8").splitlines()
+    except UnicodeDecodeError:
+        return []
+
+
+def _ar_readmes_versionsrad(fil: str, rad: str) -> bool:
+    return fil == "README.md" and rad.startswith(README_VERSIONSRAD)
+
+
+def _hardkodade_i(fil: str, monstret: re.Pattern[str]) -> list[str]:
+    return [
+        f"{fil}:{nummer}: {rad.strip()}"
+        for nummer, rad in enumerate(_raderna(fil), start=1)
+        if monstret.search(rad) and not _ar_readmes_versionsrad(fil, rad)
+    ]
+
+
+def hardkodade(version: str) -> list[str]:
+    """Raderna utanför undantagen som har versionen hårdkodad."""
+    monstret = _monstret(version)
+    return [rad for fil in _repots_filer() for rad in _hardkodade_i(fil, monstret)]
+
+
+def test_versionen_star_inte_hardkodad_utanfor_pythonversionsfilen() -> None:
+    fynd = hardkodade(version())
+    assert fynd == [], "hänvisa till .python-version (R1) i stället:\n" + "\n".join(fynd)
+
+
+@pytest.mark.parametrize(
+    ("rad", "hardkodad"),
+    [
+        ("kräver Python 7.42 eller nyare", True),
+        ('TOLKEN="/opt/homebrew/bin/python7.42"', True),
+        ("brew install python@7.42", True),
+        ("sys.version_info >= (7, 42) else", True),
+        ('target-version = "py742"', True),
+        ("Python 7.42.3 i runnern", True),
+        ("verktyget 1.7.42", False),
+        ("17.42 sekunder", False),
+        ("versionen 7.420", False),
+        ("Python 7.43 eller nyare", False),
+    ],
+)
+def test_vaktprovet_kanner_igen_versionen_men_inte_andra_tal(rad: str, hardkodad: bool) -> None:
+    """Med en påhittad version, så att tabellen inte själv blir ett fynd."""
+    assert bool(_monstret("7.42").search(rad)) is hardkodad

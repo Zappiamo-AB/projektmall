@@ -1,14 +1,17 @@
 """Det första kommandot i sandlådan, `agent/i_sandladan.sh`, och den fasta tolken (beslut R1).
 
-Skriptet anropar `scripts/agentskydd.py` med `/opt/homebrew/bin/python3.12 -E -s`. Den tolken
-finns inte i CI, så proven kör en kopia av skriptet i en temporär klon, där sökvägen är bytt
-mot en falsk tolk som skriver sina argument i en logg och kör provets egen Python. En falsk
-`claude` först i PATH skriver sina argument i samma logg.
+Skriptet anropar `scripts/agentskydd.py` med `/opt/homebrew/bin/python` följt av versionen i
+klonens `.python-version`, och `-E -s` (beslut R1 punkt 4). Den tolken finns inte i CI, så
+proven kör en kopia av skriptet i en temporär klon, där `/opt/homebrew/bin/python` är bytt mot
+`python` i en katalog med en falsk tolk, som skriver sina argument i en logg och kör provets
+egen Python. En falsk `claude` först i PATH skriver sina argument i samma logg.
 """
 
 from __future__ import annotations
 
+import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -16,10 +19,19 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from pythonversionen import (
+    FELAKTIGA,
+    FILNAMN,
+    HOMEBREWS_PYTHON,
+    felaktigt_innehall,
+    naiva_tolken,
+    nasta_version,
+    skriv_versionen,
+    version,
+)
 
 ROT = Path(__file__).resolve().parents[2]
 SKRIPTET = ROT / "agent" / "i_sandladan.sh"
-FASTA_TOLKEN = "/opt/homebrew/bin/python3.12"
 
 FALSK_TOLK = """#!/bin/sh
 echo "tolk $*" >>"${{FALSK_LOGG}}"
@@ -48,6 +60,7 @@ class Sandladan:
     session: Path
     bin: Path
     logg: Path
+    tolk: Path
 
 
 def _skriv_programmet(fil: Path, text: str) -> None:
@@ -74,12 +87,17 @@ def _skapa_worktreen(katalog: Path) -> Path:
 def _skapa_klonen(klon: Path) -> None:
     shutil.copytree(ROT / "agent", klon / "agent")
     shutil.copytree(ROT / "scripts", klon / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy(ROT / FILNAMN, klon / FILNAMN)
 
 
-def _byt_tolken(klon: Path, tolk: Path) -> None:
-    """Klonens `agent/i_sandladan.sh` med tolken i `tolk` i stället för den fasta sökvägen."""
-    texten = SKRIPTET.read_text(encoding="utf-8").replace(FASTA_TOLKEN, str(tolk))
+def _byt_tolken(klon: Path, katalog: Path) -> None:
+    """Klonens `agent/i_sandladan.sh` med tolkarna i `katalog` i stället för Homebrews."""
+    texten = SKRIPTET.read_text(encoding="utf-8").replace(HOMEBREWS_PYTHON, f"{katalog}/python")
     (klon / "agent" / "i_sandladan.sh").write_text(texten, encoding="utf-8")
+
+
+def _skriv_tolken(fil: Path) -> None:
+    _skriv_programmet(fil, FALSK_TOLK.format(python=sys.executable))
 
 
 @pytest.fixture
@@ -87,8 +105,8 @@ def sandladan(tmp_path: Path) -> Sandladan:
     rot = tmp_path.resolve()
     klon = rot / "regler"
     _skapa_klonen(klon)
-    tolk = rot / "tolk" / "python3.12"
-    _skriv_programmet(tolk, FALSK_TOLK.format(python=sys.executable))
+    tolk = rot / "tolk"
+    _skriv_tolken(tolk / f"python{version()}")
     _byt_tolken(klon, tolk)
     bin_ = rot / "bin"
     _skriv_programmet(bin_ / "claude", FALSK_CLAUDE)
@@ -98,6 +116,7 @@ def sandladan(tmp_path: Path) -> Sandladan:
         session=rot / "hem" / "session",
         bin=bin_,
         logg=rot / "anrop.log",
+        tolk=tolk,
     )
 
 
@@ -147,7 +166,54 @@ def test_skydden_kopplas_in_med_den_fasta_tolken_och_e_s(sandladan: Sandladan) -
 
 
 def test_utan_den_fasta_tolken_startar_inte_claude(sandladan: Sandladan, tmp_path: Path) -> None:
-    _byt_tolken(sandladan.klon, tmp_path / "saknas" / "python3.12")
+    _byt_tolken(sandladan.klon, tmp_path / "saknas")
+
+    resultat = _kor(sandladan)
+
+    assert resultat.returncode != 0, resultat.stderr
+    assert not _claude_startade(sandladan), _anropen(sandladan)
+
+
+# --- Tolkens version står i klonens .python-version (beslut R1 punkt 4, issue #21) ----------
+
+
+def _hookarnas_tolkar(sandladan: Sandladan) -> set[str]:
+    """Tolken i hookkommandona i inställningarna som claude fick med `--settings`."""
+    (anrop,) = [rad for rad in _anropen(sandladan) if rad.startswith("claude ")]
+    installningar = json.loads(anrop.split(" --settings ", 1)[1].split(" --strict-mcp-config")[0])
+    kommandon = [
+        hook["command"]
+        for grupper in installningar["hooks"].values()
+        for grupp in grupper
+        for hook in grupp["hooks"]
+    ]
+    return {shlex.split(kommando)[0] for kommando in kommandon}
+
+
+def test_skydden_och_hookarna_foljer_versionen_i_klonens_pythonversionsfil(
+    sandladan: Sandladan,
+) -> None:
+    """Ett byte till en nyare Python är att ändra filen (beslut R1 punkt 4)."""
+    nasta = nasta_version()
+    skriv_versionen(sandladan.klon, nasta)
+    shutil.rmtree(sandladan.tolk)
+    _skriv_tolken(sandladan.tolk / f"python{nasta}")
+
+    resultat = _kor(sandladan)
+
+    assert resultat.returncode == 0, resultat.stderr
+    assert _tolkens_kommandon(sandladan) == ["installningar", "betrodda"], _anropen(sandladan)
+    assert _hookarnas_tolkar(sandladan) == {f"{HOMEBREWS_PYTHON}{nasta}"}, _anropen(sandladan)
+
+
+@pytest.mark.parametrize("fall", FELAKTIGA)
+def test_en_felaktig_pythonversionsfil_startar_inte_claude(fall: str, sandladan: Sandladan) -> None:
+    """Den falska tolken ligger där filens innehåll hade pekat utan formatkontrollen, så att
+    provet visar att filen inte kan peka tolken någon annanstans."""
+    innehall = felaktigt_innehall(fall)
+    skriv_versionen(sandladan.klon, innehall)
+    shutil.rmtree(sandladan.tolk)
+    _skriv_tolken(naiva_tolken(sandladan.tolk, innehall))
 
     resultat = _kor(sandladan)
 

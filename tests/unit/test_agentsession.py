@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
 import agentsession
 import agentskydd as skript
+from pythonversionen import fasta_tolken
 
 START = 1_000_000.0
 MINUT = 60.0
@@ -195,7 +196,6 @@ def test_hooken_nekar_nar_revisionssparet_inte_gar_att_skriva(
     [
         "python3 scripts/agentskydd.py fraga 'Ska priset ändras?'",
         'python3 scripts/agentskydd.py fraga "Ska priset ändras?"',
-        "/opt/homebrew/bin/python3.12 scripts/agentskydd.py fraga Ska priset ändras?",
         "python3 ./scripts/agentskydd.py fraga 'Ska priset ändras?'",
         'git add -A && python3 scripts/agentskydd.py fraga "Ska priset ändras?"',
     ],
@@ -204,6 +204,16 @@ def test_fragan_skrivs_i_revisionssparet(
     kommando: str, projekt: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     anrop = _bash(kommando)
+    assert _kor(anrop, projekt, monkeypatch) == 0
+    (rad,) = _rader(projekt)
+    assert rad["fraga"] == "Ska priset ändras?"
+
+
+def test_fragan_med_den_fasta_tolken_skrivs_i_revisionssparet(
+    projekt: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Den fasta tolken för versionen i `.python-version` (beslut R1 punkt 4)."""
+    anrop = _bash(f"{fasta_tolken()} scripts/agentskydd.py fraga Ska priset ändras?")
     assert _kor(anrop, projekt, monkeypatch) == 0
     (rad,) = _rader(projekt)
     assert rad["fraga"] == "Ska priset ändras?"

@@ -1,8 +1,9 @@
 """Sessionen får inte skriva under `/opt/homebrew` (beslut R1 punkt 3, issue #12).
 
-Den autonoma sessionen kör skydden med `/opt/homebrew/bin/python3.12 -E -s`. `-E -s` stänger
-inte `.pth`-filer i tolkens egen `site-packages`, så profilen har en egen Seatbelt-regel som
-nekar skrivning under `/opt/homebrew`, oavsett nonos bas och grupperna i `agent/projekt.json`.
+Den autonoma sessionen kör skydden med `/opt/homebrew/bin/python` följt av versionen i
+`.python-version` och `-E -s` (beslut R1 punkt 4). `-E -s` stänger inte `.pth`-filer i tolkens
+egen `site-packages`, så profilen har en egen Seatbelt-regel som nekar skrivning under
+`/opt/homebrew`, oavsett nonos bas och grupperna i `agent/projekt.json`.
 
 Proven kontrollerar profilen, nonos upplösta profil och ett riktigt skrivförsök i sandlådan.
 Skrivförsöket skapar filen med `O_CREAT|O_EXCL` (`set -C` i skalet), under ett namn som inte
