@@ -68,7 +68,6 @@ from agentkedja import (
     kataloger,
     med_platserna,
 )
-from agentskyddat import PROJEKT, PROJEKTFEL, skyddade_monster
 from agentsession import (
     GRANS_MINUTER,
     NEKA,
@@ -79,7 +78,7 @@ from agentsession import (
     skriv_rad,
     starttid,
 )
-
+from agentskyddat import PROJEKT, PROJEKTFEL, skyddade_monster
 
 # Den fasta tolken för versionen i klonens `.python-version` (beslut R1 punkt 4). Sökvägen är
 # hel, så att PATH inte kan byta tolk. Saknas filen eller har den ett annat format är
