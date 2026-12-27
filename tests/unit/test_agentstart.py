@@ -33,8 +33,11 @@ from pythonversionen import (
     FELAKTIGA,
     FILNAMN,
     HOMEBREWS_PYTHON,
+    RATTELSEDELAR,
+    RATTELSEDELARNAS_FORMAT,
     felaktigt_innehall,
-    naiva_tolken,
+    med_rattelse,
+    naiva_tolkar,
     nasta_version,
     skriv_versionen,
     version,
@@ -369,6 +372,22 @@ def test_starten_kor_tolken_for_versionen_i_klonens_pythonversionsfil(starten: S
     assert _tolkens_anrop(starten), _anropen(starten)
 
 
+@pytest.mark.parametrize("rattelse", RATTELSEDELAR, ids=RATTELSEDELARNAS_FORMAT)
+def test_starten_kor_tolken_for_3_nn_nar_klonens_fil_har_en_rattelsedel(
+    rattelse: str, starten: Starten
+) -> None:
+    """Med `3.NN.N` används bara `3.NN` i sökvägen (beslut R1 punkt 4)."""
+    nasta = nasta_version()
+    skriv_versionen(_klonen(starten.hem), med_rattelse(nasta, rattelse))
+    _bara_tolken(starten, starten.tolk / f"python{nasta}")
+
+    resultat = _starta(starten)
+
+    assert resultat.returncode == 0, resultat.stderr
+    assert _sessionen_startade(starten), resultat.stderr
+    assert _tolkens_anrop(starten), _anropen(starten)
+
+
 def test_starten_avbryter_nar_tolken_for_filens_version_saknas(starten: Starten) -> None:
     """Tolken för repots version finns, men klonens fil säger en annan."""
     skriv_versionen(_klonen(starten.hem), nasta_version())
@@ -384,12 +403,13 @@ def test_starten_avbryter_nar_tolken_for_filens_version_saknas(starten: Starten)
 def test_en_felaktig_pythonversionsfil_stoppar_starten_innan_tolken_kors(
     fall: str, starten: Starten
 ) -> None:
-    """Den falska tolken ligger där filens innehåll hade pekat utan formatkontrollen, så att
-    provet visar att filen inte kan peka tolken någon annanstans."""
+    """Den falska tolken ligger där filens innehåll hade pekat utan formatkontrollen eller med
+    en för slapp, så att provet visar att filen inte kan peka tolken någon annanstans."""
     innehall = felaktigt_innehall(fall)
     skriv_versionen(_klonen(starten.hem), innehall)
     shutil.rmtree(starten.tolk)
-    _skriv_tolken(naiva_tolken(starten.tolk, innehall))
+    for tolken in naiva_tolkar(starten.tolk, innehall):
+        _skriv_tolken(tolken)
 
     resultat = _starta(starten)
 

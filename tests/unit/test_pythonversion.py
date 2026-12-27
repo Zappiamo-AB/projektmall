@@ -19,7 +19,16 @@ from typing import Any
 
 import pytest
 import yaml
-from pythonversionen import FILNAMN, skriv_versionen, version
+from pythonversionen import (
+    FELAKTIGA,
+    FILNAMN,
+    GILTIGA_FORMAT,
+    GILTIGA_RATTELSEDELAR,
+    felaktigt_innehall,
+    med_rattelse,
+    skriv_versionen,
+    version,
+)
 
 ROT = Path(__file__).resolve().parents[2]
 GRINDAR = ROT / "docs" / "grindar.md"
@@ -174,20 +183,35 @@ def test_inget_skript_i_agent_eller_scripts_namner_usr_bin_python3_eller_python_
 
 # --- En källa för versionen (beslut R1 punkt 4, issue #21) -------------------------------------
 
-FORMATET = re.compile(r"3\.\d\d\n?")
+# `3.NN` eller `3.NN.N`, där rättelsedelen har en eller flera siffror, med bara ASCII-siffror
+# (beslut R1 punkt 4).
+FORMATET = re.compile(r"3\.[0-9][0-9](\.[0-9]+)?\n?")
 
 
-def test_pythonversionsfilen_finns_i_roten_med_formatet_3_nn() -> None:
+def test_pythonversionsfilen_finns_i_roten_med_formatet_3_nn_eller_3_nn_n() -> None:
     texten = (ROT / FILNAMN).read_text(encoding="utf-8")
     assert FORMATET.fullmatch(texten), repr(texten)
 
 
-# Vaktprovet. Versionen får stå i `.python-version` och, som historik, i beslutet R1. Där står
-# den i det som redan har beslutats och i underlaget, till exempel versionen som en runner har
-# (med rättelsenumret efter) och sökvägar i Homebrew som nono prövades på. README.md får ha den
-# på versionsraden, som beskriver vad varje version av mallen innehöll. Allt annat hänvisar till
-# filen, så att ett byte bara ändrar den.
-UNDANTAGNA_FILER = frozenset({FILNAMN, "specs/001-arbetssatt/research/R1-teknikstack.md"})
+@pytest.mark.parametrize("fall", [f for f in FELAKTIGA if f != "saknad-fil"])
+def test_formatprovet_godtar_inte_de_felaktiga_innehallen(fall: str) -> None:
+    assert not FORMATET.fullmatch(f"{felaktigt_innehall(fall)}\n")
+
+
+@pytest.mark.parametrize("rattelse", GILTIGA_RATTELSEDELAR, ids=GILTIGA_FORMAT)
+def test_formatprovet_godtar_3_nn_och_3_nn_n(rattelse: str) -> None:
+    texten = med_rattelse(version(), rattelse)
+    assert FORMATET.fullmatch(f"{texten}\n")
+
+
+# Vaktprovet (beslut R1 punkt 4). Det söker bara i arbetssättets filer, som hänvisar till
+# `.python-version` i stället för att upprepa versionen. README.md får ha den på versionsraden,
+# som beskriver vad varje version av mallen innehöll. Beslutet R1 ligger utanför, under
+# `specs/`, och har versionen som historik. Projektets egna verktygsfiler (`pyproject.toml`,
+# `uv.lock`, `ruff.toml`) kan inte hänvisa till en annan fil, upprepar versionen och ändras vid
+# ett byte.
+ARBETSSATTETS_KATALOGER = ("scripts/", "agent/", ".claude/", ".github/", "docs/", "tests/unit/")
+ARBETSSATTETS_FILER = frozenset({"README.md", "CLAUDE.md"})
 README_VERSIONSRAD = "Version "
 
 
@@ -205,17 +229,21 @@ def _monstret(version: str) -> re.Pattern[str]:
     )
 
 
-def _repots_filer() -> list[str]:
-    """Filerna i git och de nya som inte är ignorerade, utom de undantagna."""
+def _ar_arbetssattets(fil: str) -> bool:
+    return fil in ARBETSSATTETS_FILER or fil.startswith(ARBETSSATTETS_KATALOGER)
+
+
+def _repots_filer(rot: Path) -> list[str]:
+    """Arbetssättets filer i git och de nya som inte är ignorerade."""
     kommando = ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"]
-    utdata = subprocess.run(kommando, cwd=ROT, capture_output=True, text=True, check=True).stdout
+    utdata = subprocess.run(kommando, cwd=rot, capture_output=True, text=True, check=True).stdout
     filerna = [fil for fil in utdata.split("\0") if fil]
-    return [fil for fil in filerna if fil not in UNDANTAGNA_FILER and (ROT / fil).is_file()]
+    return [fil for fil in filerna if _ar_arbetssattets(fil) and (rot / fil).is_file()]
 
 
-def _raderna(fil: str) -> list[str]:
+def _raderna(rot: Path, fil: str) -> list[str]:
     try:
-        return (ROT / fil).read_text(encoding="utf-8").splitlines()
+        return (rot / fil).read_text(encoding="utf-8").splitlines()
     except UnicodeDecodeError:
         return []
 
@@ -224,18 +252,18 @@ def _ar_readmes_versionsrad(fil: str, rad: str) -> bool:
     return fil == "README.md" and rad.startswith(README_VERSIONSRAD)
 
 
-def _hardkodade_i(fil: str, monstret: re.Pattern[str]) -> list[str]:
+def _hardkodade_i(rot: Path, fil: str, monstret: re.Pattern[str]) -> list[str]:
     return [
         f"{fil}:{nummer}: {rad.strip()}"
-        for nummer, rad in enumerate(_raderna(fil), start=1)
+        for nummer, rad in enumerate(_raderna(rot, fil), start=1)
         if monstret.search(rad) and not _ar_readmes_versionsrad(fil, rad)
     ]
 
 
-def hardkodade(version: str) -> list[str]:
-    """Raderna utanför undantagen som har versionen hårdkodad."""
+def hardkodade(version: str, rot: Path = ROT) -> list[str]:
+    """Raderna i arbetssättets filer som har versionen hårdkodad."""
     monstret = _monstret(version)
-    return [rad for fil in _repots_filer() for rad in _hardkodade_i(fil, monstret)]
+    return [rad for fil in _repots_filer(rot) for rad in _hardkodade_i(rot, fil, monstret)]
 
 
 def test_versionen_star_inte_hardkodad_utanfor_pythonversionsfilen() -> None:
@@ -261,3 +289,31 @@ def test_versionen_star_inte_hardkodad_utanfor_pythonversionsfilen() -> None:
 def test_vaktprovet_kanner_igen_versionen_men_inte_andra_tal(rad: str, hardkodad: bool) -> None:
     """Med en påhittad version, så att tabellen inte själv blir ett fynd."""
     assert bool(_monstret("7.42").search(rad)) is hardkodad
+
+
+# En påhittad version, så att filerna inte själva blir fynd i repot.
+KRAVRADEN = 'requires-python = ">=7.42"\n'
+HJULRADEN = (
+    'wheels = [{ url = "https://example.com/paket-1.0-cp742-cp742-macosx_11_0_arm64.whl" }]\n'
+)
+PROJEKTETS_VERKTYGSFILER = {
+    "pyproject.toml": KRAVRADEN,
+    "uv.lock": KRAVRADEN + HJULRADEN,
+    "ruff.toml": 'target-version = "py742"\n',
+}
+
+
+def _skriv_filerna(rot: Path, filerna: dict[str, str]) -> None:
+    for namn, text in filerna.items():
+        (rot / namn).parent.mkdir(parents=True, exist_ok=True)
+        (rot / namn).write_text(text, encoding="utf-8")
+
+
+def test_vaktprovet_godtar_versionen_i_projektets_verktygsfiler_men_inte_i_arbetssattets(
+    tmp_path: Path,
+) -> None:
+    """Samma rad som i `pyproject.toml` blir ett fynd i `scripts/` (beslut R1 punkt 4)."""
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    _skriv_filerna(tmp_path, {**PROJEKTETS_VERKTYGSFILER, "scripts/verktyg.toml": KRAVRADEN})
+
+    assert hardkodade("7.42", tmp_path) == ['scripts/verktyg.toml:1: requires-python = ">=7.42"']

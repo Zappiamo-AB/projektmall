@@ -22,9 +22,12 @@ import pytest
 from pythonversionen import (
     FELAKTIGA,
     FILNAMN,
+    GILTIGA_FORMAT,
+    GILTIGA_RATTELSEDELAR,
     HOMEBREWS_PYTHON,
     felaktigt_innehall,
-    naiva_tolken,
+    med_rattelse,
+    naiva_tolkar,
     nasta_version,
     skriv_versionen,
     version,
@@ -190,12 +193,14 @@ def _hookarnas_tolkar(sandladan: Sandladan) -> set[str]:
     return {shlex.split(kommando)[0] for kommando in kommandon}
 
 
+@pytest.mark.parametrize("rattelse", GILTIGA_RATTELSEDELAR, ids=GILTIGA_FORMAT)
 def test_skydden_och_hookarna_foljer_versionen_i_klonens_pythonversionsfil(
-    sandladan: Sandladan,
+    rattelse: str, sandladan: Sandladan
 ) -> None:
-    """Ett byte till en nyare Python är att ändra filen (beslut R1 punkt 4)."""
+    """Ett byte till en nyare Python är att ändra filen, och med `3.NN.N` används bara `3.NN`
+    i sökvägen (beslut R1 punkt 4)."""
     nasta = nasta_version()
-    skriv_versionen(sandladan.klon, nasta)
+    skriv_versionen(sandladan.klon, med_rattelse(nasta, rattelse))
     shutil.rmtree(sandladan.tolk)
     _skriv_tolken(sandladan.tolk / f"python{nasta}")
 
@@ -208,12 +213,13 @@ def test_skydden_och_hookarna_foljer_versionen_i_klonens_pythonversionsfil(
 
 @pytest.mark.parametrize("fall", FELAKTIGA)
 def test_en_felaktig_pythonversionsfil_startar_inte_claude(fall: str, sandladan: Sandladan) -> None:
-    """Den falska tolken ligger där filens innehåll hade pekat utan formatkontrollen, så att
-    provet visar att filen inte kan peka tolken någon annanstans."""
+    """Den falska tolken ligger där filens innehåll hade pekat utan formatkontrollen eller med
+    en för slapp, så att provet visar att filen inte kan peka tolken någon annanstans."""
     innehall = felaktigt_innehall(fall)
     skriv_versionen(sandladan.klon, innehall)
     shutil.rmtree(sandladan.tolk)
-    _skriv_tolken(naiva_tolken(sandladan.tolk, innehall))
+    for tolken in naiva_tolkar(sandladan.tolk, innehall):
+        _skriv_tolken(tolken)
 
     resultat = _kor(sandladan)
 

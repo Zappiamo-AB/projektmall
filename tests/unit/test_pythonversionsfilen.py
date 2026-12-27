@@ -4,8 +4,8 @@ punkt 4, issue #21).
 `scripts/agentskydd.py` och `scripts/agentprofil.py` körs här som i starten, från en temporär
 klon med `agent/`, `scripts/` och en egen `.python-version` i roten. Proven byter versionen i
 filen och visar att hookkommandona och proxyns kommando följer med, och att en saknad fil
-eller ett annat format än `3.NN` gör att inställningarna inte skrivs, att profilen inte skapas
-och att hooken nekar.
+eller ett annat format än `3.NN` och `3.NN.N` gör att inställningarna inte skrivs, att
+profilen inte skapas och att hooken nekar.
 """
 
 from __future__ import annotations
@@ -23,8 +23,11 @@ from typing import Any
 import pytest
 from pythonversionen import (
     FELAKTIGA,
+    GILTIGA_FORMAT,
+    GILTIGA_RATTELSEDELAR,
     HOMEBREWS_PYTHON,
     felaktigt_innehall,
+    med_rattelse,
     nasta_version,
     skriv_versionen,
 )
@@ -106,10 +109,14 @@ def _proxyns_tolkar(profil: dict[str, Any]) -> set[tuple[str, ...]]:
 # --- Versionen byts i filen --------------------------------------------------------------------
 
 
-def test_hookarna_kors_med_tolken_for_versionen_i_klonens_fil(klonen: Klonen) -> None:
-    """Ett byte till en nyare Python är att ändra filen (beslut R1 punkt 4)."""
+@pytest.mark.parametrize("rattelse", GILTIGA_RATTELSEDELAR, ids=GILTIGA_FORMAT)
+def test_hookarna_kors_med_tolken_for_versionen_i_klonens_fil(
+    rattelse: str, klonen: Klonen
+) -> None:
+    """Ett byte till en nyare Python är att ändra filen, och med en rättelsedel används bara
+    `3.NN` (beslut R1 punkt 4)."""
     nasta = nasta_version()
-    skriv_versionen(klonen.rot, nasta)
+    skriv_versionen(klonen.rot, med_rattelse(nasta, rattelse))
 
     resultat = _installningar(klonen)
 
@@ -117,9 +124,12 @@ def test_hookarna_kors_med_tolken_for_versionen_i_klonens_fil(klonen: Klonen) ->
     assert _hookarnas_tolkar(json.loads(resultat.stdout)) == {f"{HOMEBREWS_PYTHON}{nasta}"}
 
 
-def test_proxyn_kor_token_skriptet_med_tolken_for_versionen_i_klonens_fil(klonen: Klonen) -> None:
+@pytest.mark.parametrize("rattelse", GILTIGA_RATTELSEDELAR, ids=GILTIGA_FORMAT)
+def test_proxyn_kor_token_skriptet_med_tolken_for_versionen_i_klonens_fil(
+    rattelse: str, klonen: Klonen
+) -> None:
     nasta = nasta_version()
-    skriv_versionen(klonen.rot, nasta)
+    skriv_versionen(klonen.rot, med_rattelse(nasta, rattelse))
 
     resultat = _profilen(klonen)
 
@@ -129,9 +139,11 @@ def test_proxyn_kor_token_skriptet_med_tolken_for_versionen_i_klonens_fil(klonen
     }
 
 
-def test_hooken_slapper_igenom_git_status_med_en_giltig_fil(klonen: Klonen) -> None:
+@pytest.mark.parametrize("rattelse", GILTIGA_RATTELSEDELAR, ids=GILTIGA_FORMAT)
+def test_hooken_slapper_igenom_git_status_med_en_giltig_fil(rattelse: str, klonen: Klonen) -> None:
     """Kontrollen till provet nedan: samma anrop i samma klon släpps igenom."""
-    skriv_versionen(klonen.rot, nasta_version())
+    nasta = nasta_version()
+    skriv_versionen(klonen.rot, med_rattelse(nasta, rattelse))
 
     resultat = _hooken(klonen, "git status")
 
