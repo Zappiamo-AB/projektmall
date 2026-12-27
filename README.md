@@ -54,7 +54,7 @@ körs i det nya repot, aldrig här.
 
 3. Lägg till repot som projekt i Orca och starta en Claude Code-session där.
 4. Installera Spec Kit låst till en release, om `specify version` inte visar v1.5.1, och kör init
-   i repot. Det kräver `uv` och Python 3.12 eller nyare (R1). `--force` byter ut en äldre
+   i repot. Det kräver `uv` och Python med minst versionen i `.python-version` (R1). `--force` byter ut en äldre
    installation, som annars ligger kvar och saknar `--integration`:
 
    ```sh
@@ -75,7 +75,7 @@ körs i det nya repot, aldrig här.
    (`docs/autonomt.md`).
 7. Välj teknikstacken med ägaren och skriv beslutet i `specs/001-arbetssatt/research/R1-teknikstack.md`.
    Fyll sedan i `config/grindar.json` för språket och kontexterna (`docs/grindar.md`).
-   Mallen är oberoende av domänkodens språk. Arbetssättets verktyg kräver `python3` 3.12 eller nyare (R1).
+   Mallen är oberoende av domänkodens språk. Arbetssättets verktyg kräver `python3` med minst versionen i `.python-version` (R1).
 8. Kör `/speckit-constitution` och fyll i alla `[PROJEKT: …]`-platshållare.
 9. Fortsätt med checklistans avsnitt B och C. En kopia från mallen får inte med rulesetet,
    etiketterna, hemligheterna, variablerna eller miljöerna. De står i avsnitt C.
