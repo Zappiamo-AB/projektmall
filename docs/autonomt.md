@@ -69,10 +69,10 @@ lägger på dem utanför sandlådan.
 
 ## Installera på datorn (en gång per dator och projekt)
 
-1. Verktyg: `brew install nono 1password-cli python@<v>`, där `<v>` är versionen i
+1. Verktyg: `brew install nono 1password-cli python@<v>`, där `<v>` är `3.NN` ur
    `.python-version` (R1). Starten, hookarna och proxyn kör skripten med
    `/opt/homebrew/bin/python<v> -E -s` och avbryter om den saknas, eller om filen saknas eller
-   inte har formatet `3.NN`. Sökvägen
+   inte har formatet `3.NN` eller `3.NN.N`. Sökvägen
    är Homebrews på en Mac med Apple-chip, så den autonoma sessionen kräver en sådan. Sandlådan
    får inte skriva under `/opt/homebrew`. Rollernas hookar och `fraga` kör däremot `python3`
    först i PATH, som sandlådan ärver från starten. Den ska också ha minst versionen i `.python-version` (R1).
