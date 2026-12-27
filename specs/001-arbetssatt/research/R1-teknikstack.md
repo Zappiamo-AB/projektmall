@@ -57,8 +57,8 @@ brutet i ett projekt.
      `scripts/agentskydd.py`, `scripts/agentprofil.py`, `agent/start.sh` och
      `agent/i_sandladan.sh`. Shellskripten läser filen själva, innan någon Python behövs.
    - Formatet kontrolleras strikt, med bara ASCII-siffror. Med `3.NN.N` (till exempel efter
-     `uv python pin 3.12.8`) används bara `3.NN` i sökvägen. Saknas filen eller har den ett annat format startar ingen
-     session och hooken nekar, så att filen inte kan peka tolken någon annanstans.
+     `uv python pin 3.12.8`) används bara `3.NN` i sökvägen. Saknas filen eller har den ett
+     annat format startar ingen session och hooken nekar, så att filen inte kan peka tolken någon annanstans.
    - Filen hör till kärnans skyddade filer (`KARNANS_FILER` i `scripts/agentskyddat.py`).
    - Målet `pythonversion` jämför `python3` med filen, och CI-jobbet *Arbetssättets verktyg*
      låter uv läsa filen i stället för att ange versionen.
@@ -71,9 +71,9 @@ brutet i ett projekt.
      `target-version` i `ruff.toml`. De ändras vid ett byte.
 
    Ett byte till en nyare Python är då: ändra `.python-version` och projektets verktygsfiler,
-   installera `python@<versionen>` med Homebrew och kör proven. 3.12 får säkerhetsrättelser till 2028-10
-   (peps.python.org/api/release-cycle.json, hämtad 2026-12-27), och rättelserna inom 3.12.x
-   kommer med `brew upgrade` utan ändring i repot.
+   installera `python@<versionen>` med Homebrew och kör proven. 3.12 får säkerhetsrättelser
+   till 2028-10 (peps.python.org/api/release-cycle.json, hämtad 2026-12-27), och rättelserna
+   inom 3.12.x kommer med `brew upgrade` utan ändring i repot.
 
 Underlag, kontrollerat 2026-12-26: nono 0.84.0 med basen `python-dev` nekade skrivförsök på
 `/opt/homebrew/.nono-prov`, `/opt/homebrew/lib/python3.12/site-packages/nono-prov.pth` och
