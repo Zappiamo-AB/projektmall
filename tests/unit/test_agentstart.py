@@ -9,9 +9,12 @@ logg, den falska `nono` också sin PATH, och `nono --version` svarar med version
 Med `AGENT_FRAN_KLONEN=1` hämtar starten inte `main`. Klonens `agent/projekt.json` är mallens,
 med exempelprojektets app, och katalogerna heter efter projektets namn.
 
-Starten anropar tolken med den fasta sökvägen `/opt/homebrew/bin/python3.12 -E -s` (beslut R1).
-Den finns inte i CI, så proven kör klonens kopia av `agent/start.sh`, där sökvägen är bytt mot
-en falsk tolk som skriver sina argument i loggen och kör provets egen Python.
+Starten anropar tolken med den fasta sökvägen `/opt/homebrew/bin/python` följt av versionen i
+klonens `.python-version`, och `-E -s` (beslut R1 punkt 4). Den finns inte i CI, så proven kör
+klonens kopia av `agent/start.sh`, där `/opt/homebrew/bin/python` är bytt mot `python` i en
+katalog med en falsk tolk, som skriver sina argument i loggen och kör provets egen Python.
+Tolken heter `python` följt av versionen i klonens fil, så proven visar att starten följer
+filen.
 
 Den lägsta och den prövade versionen av nono är 0.84.0 (beslut R6): en äldre
 nono stoppar starten med ett fel innan sessionen startar, och en nyare ger en varning.
@@ -26,6 +29,19 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from pythonversionen import (
+    FELAKTIGA,
+    FILNAMN,
+    HOMEBREWS_PYTHON,
+    RATTELSEDELAR,
+    RATTELSEDELARNAS_FORMAT,
+    felaktigt_innehall,
+    med_rattelse,
+    naiva_tolkar,
+    nasta_version,
+    skriv_versionen,
+    version,
+)
 
 ROT = Path(__file__).resolve().parents[2]
 STARTEN = ROT / "agent" / "start.sh"
@@ -37,7 +53,6 @@ APPEN = {
     "anvandar_id": "3000",
 }
 LAGSTA = "0.84.0"
-FASTA_TOLKEN = "/opt/homebrew/bin/python3.12"
 
 FALSK_NONO = """#!/bin/sh
 if [ "$1" = "--version" ]; then
@@ -78,6 +93,7 @@ class Starten:
     worktree: Path
     bin: Path
     logg: Path
+    tolk: Path
 
 
 def _skriv_programmet(fil: Path, text: str) -> None:
@@ -95,9 +111,9 @@ def _klonen(hem: Path) -> Path:
     return hem / ".local" / "share" / f"{NAMN}-agent" / "regler"
 
 
-def _byt_tolken(hem: Path, tolk: Path) -> None:
-    """Klonens `agent/start.sh` med tolken i `tolk` i stället för den fasta sökvägen."""
-    texten = STARTEN.read_text(encoding="utf-8").replace(FASTA_TOLKEN, str(tolk))
+def _byt_tolken(hem: Path, katalog: Path) -> None:
+    """Klonens `agent/start.sh` med tolkarna i `katalog` i stället för Homebrews."""
+    texten = STARTEN.read_text(encoding="utf-8").replace(HOMEBREWS_PYTHON, f"{katalog}/python")
     (_klonen(hem) / "agent" / "start.sh").write_text(texten, encoding="utf-8")
 
 
@@ -117,6 +133,7 @@ def _skapa_hemmet(hem: Path) -> None:
     installningar.write_text(INSTALLNINGAR, encoding="utf-8")
     klonen = _klonen(hem)
     shutil.copytree(ROT / "agent", klonen / "agent")
+    shutil.copy(ROT / FILNAMN, klonen / FILNAMN)
     _skriv_klonens_projekt(hem, APPEN)
     (klonen / "scripts").mkdir()
     for skriptet in ("agentprofil.py", "agentprojekt.py", "agentskyddat.py"):
@@ -142,10 +159,15 @@ def starten(tmp_path: Path) -> Starten:
     bin_ = tmp_path / "bin"
     _skriv_programmet(bin_ / "nono", FALSK_NONO)
     _skriv_programmet(bin_ / "op", FALSK_OP)
-    _skriv_programmet(tmp_path / "tolk" / "python3.12", FALSK_TOLK.format(python=sys.executable))
-    _byt_tolken(hem, tmp_path / "tolk" / "python3.12")
+    tolk = tmp_path / "tolk"
+    _skriv_tolken(tolk / f"python{version()}")
+    _byt_tolken(hem, tolk)
     worktree = _skapa_worktreen(tmp_path, hem)
-    return Starten(hem=hem, worktree=worktree, bin=bin_, logg=tmp_path / "anrop.log")
+    return Starten(hem=hem, worktree=worktree, bin=bin_, logg=tmp_path / "anrop.log", tolk=tolk)
+
+
+def _skriv_tolken(fil: Path) -> None:
+    _skriv_programmet(fil, FALSK_TOLK.format(python=sys.executable))
 
 
 def _vanliga_kataloger(starten: Starten) -> list[str]:
@@ -319,9 +341,78 @@ def test_starten_kor_skripten_med_den_fasta_tolken_och_e_s(starten: Starten) -> 
 
 
 def test_utan_den_fasta_tolken_avbryter_starten(starten: Starten, tmp_path: Path) -> None:
-    _byt_tolken(starten.hem, tmp_path / "saknas" / "python3.12")
+    _byt_tolken(starten.hem, tmp_path / "saknas")
 
     resultat = _starta(starten)
 
     assert resultat.returncode != 0, resultat.stderr
     assert not _sessionen_startade(starten), _anropen(starten)
+
+
+# --- Tolkens version står i klonens .python-version (beslut R1 punkt 4, issue #21) ----------
+
+
+def _bara_tolken(starten: Starten, fil: Path) -> None:
+    """Den falska tolken bara i `fil`, ingen annanstans i katalogen för tolkarna."""
+    shutil.rmtree(starten.tolk)
+    starten.tolk.mkdir()
+    _skriv_tolken(fil)
+
+
+def test_starten_kor_tolken_for_versionen_i_klonens_pythonversionsfil(starten: Starten) -> None:
+    """Ett byte till en nyare Python är att ändra filen (beslut R1 punkt 4)."""
+    nasta = nasta_version()
+    skriv_versionen(_klonen(starten.hem), nasta)
+    _bara_tolken(starten, starten.tolk / f"python{nasta}")
+
+    resultat = _starta(starten)
+
+    assert resultat.returncode == 0, resultat.stderr
+    assert _sessionen_startade(starten), resultat.stderr
+    assert _tolkens_anrop(starten), _anropen(starten)
+
+
+@pytest.mark.parametrize("rattelse", RATTELSEDELAR, ids=RATTELSEDELARNAS_FORMAT)
+def test_starten_kor_tolken_for_3_nn_nar_klonens_fil_har_en_rattelsedel(
+    rattelse: str, starten: Starten
+) -> None:
+    """Med `3.NN.N` används bara `3.NN` i sökvägen (beslut R1 punkt 4)."""
+    nasta = nasta_version()
+    skriv_versionen(_klonen(starten.hem), med_rattelse(nasta, rattelse))
+    _bara_tolken(starten, starten.tolk / f"python{nasta}")
+
+    resultat = _starta(starten)
+
+    assert resultat.returncode == 0, resultat.stderr
+    assert _sessionen_startade(starten), resultat.stderr
+    assert _tolkens_anrop(starten), _anropen(starten)
+
+
+def test_starten_avbryter_nar_tolken_for_filens_version_saknas(starten: Starten) -> None:
+    """Tolken för repots version finns, men klonens fil säger en annan."""
+    skriv_versionen(_klonen(starten.hem), nasta_version())
+
+    resultat = _starta(starten)
+
+    assert resultat.returncode != 0, resultat.stderr
+    assert not _sessionen_startade(starten), _anropen(starten)
+    assert not _tolkens_anrop(starten), _anropen(starten)
+
+
+@pytest.mark.parametrize("fall", FELAKTIGA)
+def test_en_felaktig_pythonversionsfil_stoppar_starten_innan_tolken_kors(
+    fall: str, starten: Starten
+) -> None:
+    """Den falska tolken ligger där filens innehåll hade pekat utan formatkontrollen eller med
+    en för slapp, så att provet visar att filen inte kan peka tolken någon annanstans."""
+    innehall = felaktigt_innehall(fall)
+    skriv_versionen(_klonen(starten.hem), innehall)
+    shutil.rmtree(starten.tolk)
+    for tolken in naiva_tolkar(starten.tolk, innehall):
+        _skriv_tolken(tolken)
+
+    resultat = _starta(starten)
+
+    assert resultat.returncode != 0, resultat.stderr
+    assert not _sessionen_startade(starten), _anropen(starten)
+    assert not _tolkens_anrop(starten), _anropen(starten)

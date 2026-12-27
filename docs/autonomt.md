@@ -69,13 +69,15 @@ lägger på dem utanför sandlådan.
 
 ## Installera på datorn (en gång per dator och projekt)
 
-1. Verktyg: `brew install nono 1password-cli python@3.12`. Starten, hookarna och proxyn kör
-   skripten med `/opt/homebrew/bin/python3.12 -E -s` och avbryter om den saknas (R1). Sökvägen
+1. Verktyg: `brew install nono 1password-cli python@<v>`, där `<v>` är `3.NN` ur
+   `.python-version` (R1). Starten, hookarna och proxyn kör skripten med
+   `/opt/homebrew/bin/python<v> -E -s` och avbryter om den saknas, eller om filen saknas eller
+   inte har formatet `3.NN` eller `3.NN.N`. Sökvägen
    är Homebrews på en Mac med Apple-chip, så den autonoma sessionen kräver en sådan. Sandlådan
    får inte skriva under `/opt/homebrew`. Rollernas hookar och `fraga` kör däremot `python3`
-   först i PATH, som sandlådan ärver från starten. Den ska också vara 3.12 eller nyare (R1).
-   `python@3.12` lägger inget `python3` i `/opt/homebrew/bin`, bara i
-   `/opt/homebrew/opt/python@3.12/libexec/bin`. I 1Password-appen: Inställningar → Utvecklare →
+   först i PATH, som sandlådan ärver från starten. Den ska också ha minst versionen i `.python-version` (R1).
+   `python@<v>` lägger inget `python3` i `/opt/homebrew/bin`, bara i
+   `/opt/homebrew/opt/python@<v>/libexec/bin`. I 1Password-appen: Inställningar → Utvecklare →
    *Integrera med 1Password CLI*. nono ska vara minst den version som står i `LAGSTA_NONO`
    i `agent/start.sh`. Starten stannar med en äldre, se *Starta en session*.
 2. Klonen med reglerna. Den ligger utanför alla worktrees, och ingen sandlåda kan skriva i den:

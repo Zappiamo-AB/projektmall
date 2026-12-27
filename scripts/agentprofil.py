@@ -22,7 +22,7 @@ klonen av `main`, och skriver profilen som JSON på stdout:
 Skriptet använder bara standardbiblioteket, så att det går att köra utan `uv sync`.
 """
 
-# Starten kör skriptet med Homebrews Python 3.12 (beslut R1).
+# Starten kör skriptet med Homebrews Python i versionen i .python-version (beslut R1).
 from __future__ import annotations
 
 import argparse
@@ -34,9 +34,10 @@ from dataclasses import dataclass
 import agentprojekt
 import agentskyddat
 
-# Den fasta tolken (beslut R1). `-E` och `-s` gör att python inte läser `PYTHONPATH` och
-# liknande ur miljön, så att PATH och miljövariabler inte kan byta tolk eller moduler.
-TOLKEN = ("/opt/homebrew/bin/python3.12", "-E", "-s")
+# Den fasta tolken (beslut R1) står i `agentprojekt.fasta_tolken`. `-E` och `-s` gör att python
+# inte läser `PYTHONPATH` och liknande ur miljön, så att PATH och miljövariabler inte kan byta
+# tolk eller moduler.
+PYTHONFLAGGOR = ("-E", "-s")
 # `-E -s` stänger inte `.pth`-filer i tolkens egen `site-packages`, så sessionen får inte
 # skriva någonstans under Homebrew, oavsett vad nonos bas och grupperna tillåter (beslut R1).
 HOMEBREW = "/opt/homebrew"
@@ -263,9 +264,10 @@ def _hamtning(session: Session) -> dict[str, object]:
     """Token hämtas av skriptet i klonen, aldrig av en kopia i worktreen."""
     skriptfil = f"{session.klon}/scripts/agenttoken.py"
     installningar = {"timeout_secs": HAMTNING_TIDSGRANS, "cache_ttl_secs": HAMTNING_SPARAS}
+    tolken = (agentprojekt.fasta_tolken(), *PYTHONFLAGGOR)
     return {
-        "github": {"command": [*TOLKEN, skriptfil], **installningar},
-        "github_git": {"command": [*TOLKEN, skriptfil, "--git"], **installningar},
+        "github": {"command": [*tolken, skriptfil], **installningar},
+        "github_git": {"command": [*tolken, skriptfil, "--git"], **installningar},
     }
 
 
@@ -350,7 +352,7 @@ def las_argument(argument: list[str]) -> Session:
 def main() -> int:
     try:
         print(json.dumps(profil(las_argument(sys.argv[1:])), ensure_ascii=False, indent=1))
-    except Profilfel as fel:
+    except (Profilfel, agentprojekt.Projektfel) as fel:
         print(f"agentprofil: {fel}", file=sys.stderr)
         return 1
     return 0

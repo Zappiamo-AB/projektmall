@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import agenttoken as skript
 from agentprojekt import Projekt
 from exempelprojekt import EXEMPEL
+from pythonversionen import fasta_tolken
 
 
 @pytest.fixture(autouse=True)
@@ -242,15 +243,15 @@ def test_utdata_for_git_har_anvandarnamnet_som_github_kraver() -> None:
     assert skript.utdata("ghs_prov", ["--git"]) == "x-access-token:ghs_prov"
 
 
-FASTA_TOLKEN = Path("/opt/homebrew/bin/python3.12")
-
-
-@pytest.mark.skipif(not FASTA_TOLKEN.exists(), reason="datorn saknar /opt/homebrew/bin/python3.12")
 def test_skriptet_gar_att_kora_med_den_fasta_tolken() -> None:
-    """Nonos proxy kör skriptet med `/opt/homebrew/bin/python3.12 -E -s` (beslut R1)."""
+    """Nonos proxy kör skriptet med den fasta tolken för versionen i `.python-version` och
+    `-E -s` (beslut R1)."""
+    tolken = Path(fasta_tolken())
+    if not tolken.exists():
+        pytest.skip(f"datorn saknar {tolken}")
     skriptfil = Path(__file__).resolve().parents[2] / "scripts" / "agenttoken.py"
     svar = subprocess.run(
-        (str(FASTA_TOLKEN), "-E", "-s", str(skriptfil)),
+        (str(tolken), "-E", "-s", str(skriptfil)),
         capture_output=True,
         text=True,
         check=False,

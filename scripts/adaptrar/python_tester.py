@@ -11,7 +11,7 @@ formatet som `scripts/kravmatris_data.py` läser. Kräver pytest i projektets mi
     uv run python scripts/adaptrar/python_tester.py [--rot KATALOG]
 """
 
-# Grindarna kräver Python 3.12 eller nyare (beslut R1).
+# Grindarna kräver lägst Pythonversionen i .python-version (beslut R1).
 from __future__ import annotations
 
 import argparse

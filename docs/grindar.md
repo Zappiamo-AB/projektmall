@@ -10,8 +10,8 @@ till när något blir bättre och ändrar aldrig baslinjen själva.
 | `scripts/tackningsgrind.py` | den totala täckningen (rader och grenar) är lägre | `config/tackning-baslinje.json` |
 | `scripts/kravmatrisgrind.py` | ett acceptansscenario utan test som inte står bland de kända luckorna, eller ett test vars märkning eller namn inte stämmer med specen | `config/kravmatris-baslinje.json` |
 
-Kärnan är Python med bara standardbiblioteket, som hookarna, och kräver Python 3.12 eller
-nyare (R1). Det som beror på domänkodens språk lämnas av en *adapter*, ett
+Kärnan är Python med bara standardbiblioteket, som hookarna, och kräver Python med minst
+versionen i `.python-version` (R1). Det som beror på domänkodens språk lämnas av en *adapter*, ett
 kommando som skriver JSON på stdout, och av testverktygets LCOV-fil. Inställningen står i
 `config/grindar.json`. Grindarna, inställningen, baslinjerna och `scripts/adaptrar/` hör till
 kärnans skydd, liksom måtten i varje PR (`scripts/matt.py`, `scripts/matt_insamling.py` och
@@ -104,8 +104,9 @@ en för gammal `python3` stoppar med ett fel som säger vilken version som kräv
 `make -j` körs målen parallellt, och då kan ett annat fel komma först:
 
 ```make
-pythonversion:  ## Arbetssättets skript och grindarna kräver Python 3.12 eller nyare (R1)
-	@python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else "Python 3.12 eller nyare krävs (R1), python3 är " + sys.version.split()[0])'
+pythonversion:  ## Arbetssättets skript och grindarna kräver golvet i .python-version eller nyare (R1)
+	@test -f .python-version || { echo ".python-version saknas (R1)" >&2; exit 1; }
+	@python3 -c 'import sys; golv = tuple(map(int, open(".python-version").read().split(".")[:2])); sys.version_info[:2] >= golv or sys.exit("Python %d.%d eller nyare krävs (.python-version, R1), python3 är " % golv + sys.version.split()[0])'
 
 install: pythonversion  ## Projektets beroenden
 	uv sync

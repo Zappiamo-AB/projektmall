@@ -12,7 +12,7 @@ gömma dubbletter. Kommentarerna `jscpd:ignore-start` och `jscpd:ignore-end` lis
 grinden kan säga till om dem.
 """
 
-# Grindarna kräver Python 3.12 eller nyare (beslut R1).
+# Grindarna kräver lägst Pythonversionen i .python-version (beslut R1).
 from __future__ import annotations
 
 import json

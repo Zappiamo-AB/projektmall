@@ -20,6 +20,7 @@ import agentskyddat
 import agentskydd as skript
 from agentprojekt import Projekt
 from exempelprojekt import EXEMPEL
+from pythonversionen import fasta_tolken
 
 START = 1_000_000.0
 MINUT = 60.0
@@ -963,7 +964,7 @@ def _kommando(installningar: dict[str, Any]) -> str:
 
 def test_installningarna_kor_skriptet_for_alla_verktyg_och_nekar_om_det_kraschar() -> None:
     assert _kommando(_installningar()) == (
-        "/opt/homebrew/bin/python3.12 -E -s /klon/regler/scripts/agentskydd.py hook "
+        f"{fasta_tolken()} -E -s /klon/regler/scripts/agentskydd.py hook "
         "/w/gren 1000000 /hem/session/revisionsspar.jsonl || exit 2"
     )
 
@@ -1010,7 +1011,7 @@ def test_hookkommandot_fran_installningarna_gar_att_kora(projekt: Path) -> None:
     skriptfil = Path(skript.__file__).resolve()
     plats = skript.Plats(str(projekt), str(int(time.time())), str(_logg(projekt)))
     kommando = _kommando(skript.installningar(skriptfil, plats))
-    kommando = kommando.replace("/opt/homebrew/bin/python3.12", shlex.quote(sys.executable), 1)
+    kommando = kommando.replace(fasta_tolken(), shlex.quote(sys.executable), 1)
 
     def kor(bash: str) -> int:
         anrop = json.dumps({"tool_name": "Bash", "tool_input": {"command": bash}})
@@ -1023,14 +1024,14 @@ def test_hookkommandot_fran_installningarna_gar_att_kora(projekt: Path) -> None:
 def test_hookkommandot_nekar_nar_skriptet_inte_startar(projekt: Path) -> None:
     plats = skript.Plats(str(projekt), "0", str(_logg(projekt)))
     kommando = _kommando(skript.installningar(projekt / "saknas.py", plats))
-    kommando = kommando.replace("/opt/homebrew/bin/python3.12", shlex.quote(sys.executable), 1)
+    kommando = kommando.replace(fasta_tolken(), shlex.quote(sys.executable), 1)
     assert _i_skalet(kommando, "{}") == 2
 
 
 def test_installningarna_har_en_stop_hook_som_far_ta_langre_an_sessionen() -> None:
     hook = _hook(_installningar(), "Stop")
     assert hook["command"] == (
-        "/opt/homebrew/bin/python3.12 -E -s /klon/regler/scripts/agentstopp.py stopp "
+        f"{fasta_tolken()} -E -s /klon/regler/scripts/agentstopp.py stopp "
         "/w/gren 1000000 /hem/session/revisionsspar.jsonl || exit 2"
     )
     assert hook["timeout"] > skript.GRANS_MINUTER * 60
@@ -1124,6 +1125,7 @@ def test_en_katalog_som_inte_ar_ett_git_repo_ger_ett_fel_och_ingen_fil(
 # Proven nedan fallerar annars.
 KARNANS_HANDLISTA = (
     ".specify/memory/constitution.md",
+    ".python-version",
     "specs/001-arbetssatt/spec.md",
     ".claude/agents/testskrivare.md",
     ".github/workflows/ci.yml",

@@ -11,10 +11,11 @@ började också, eftersom `cd` kan ha misslyckats.
 Här finns också sessionen som hooken prövar ett anrop i, med katalogerna som en relativ
 sökväg räknas från.
 
-Skriptet använder bara standardbiblioteket och körs med Homebrews Python 3.12 (beslut R1).
+Skriptet använder bara standardbiblioteket och körs med Homebrews Python i versionen i
+`.python-version` (beslut R1).
 """
 
-# Skripten kräver Python 3.12 eller nyare (beslut R1).
+# Skripten kräver lägst Pythonversionen i .python-version (beslut R1).
 from __future__ import annotations
 
 import dataclasses

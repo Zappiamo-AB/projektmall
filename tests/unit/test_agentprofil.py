@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import agentprofil as skript
 from agentprojekt import Projekt
 from exempelprojekt import EXEMPEL
+from pythonversionen import fasta_tolken
 
 WORKTREE = "/Users/agare/orca/exempel/Övergripande-frågor"
 GITDIR = "/Users/agare/repon/exempel/.git"
@@ -228,7 +229,7 @@ def test_proxyn_kor_token_skriptet_med_den_fasta_tolken_och_e_s() -> None:
     hamtning = _profil()["credential_capture"]
     assert isinstance(hamtning, dict)
     for namn in ("github", "github_git"):
-        assert hamtning[namn]["command"][:3] == ["/opt/homebrew/bin/python3.12", "-E", "-s"]
+        assert hamtning[namn]["command"][:3] == [fasta_tolken(), "-E", "-s"]
 
 
 def test_natverket_ar_en_lista_over_tillatna_vardar() -> None:

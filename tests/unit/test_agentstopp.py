@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import agentsession
 import agentskydd
 import agentstopp as skript
+from pythonversionen import fasta_tolken
 
 MINUT = 60.0
 
@@ -169,7 +170,7 @@ def test_stop_kommandot_fran_installningarna_gar_att_kora(projekt: Path) -> None
     plats = agentsession.Plats(str(projekt), str(int(time.time())), str(_logg(projekt)))
     installningar = agentskydd.installningar(Path(agentskydd.__file__).resolve(), plats)
     kommando = str(installningar["hooks"]["Stop"][0]["hooks"][0]["command"])
-    kommando = kommando.replace("/opt/homebrew/bin/python3.12", shlex.quote(sys.executable), 1)
+    kommando = kommando.replace(fasta_tolken(), shlex.quote(sys.executable), 1)
     (projekt / "Makefile").write_text("check:\n\ttest -f klar\n", encoding="utf-8")
 
     def kor() -> int:

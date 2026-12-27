@@ -11,10 +11,10 @@ när den ska fortsätta, med skälet på standard fel. Sessionen får sluta på 
 Starten kopplar in skriptet från klonen av `main` med inställningarna från
 `scripts/agentskydd.py installningar`. Beslutet skrivs i revisionsspåret
 (`scripts/agentsession.py`). Skriptet använder bara standardbiblioteket och körs med
-Homebrews Python 3.12 (beslut R1).
+Homebrews Python i versionen i .python-version (beslut R1).
 """
 
-# Skripten kräver Python 3.12 eller nyare (beslut R1).
+# Skripten kräver lägst Pythonversionen i .python-version (beslut R1).
 from __future__ import annotations
 
 import os

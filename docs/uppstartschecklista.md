@@ -11,7 +11,7 @@ skapas samtidigt med `/speckit-specify` så att boarden visar vad som ska byggas
 - [ ] GitHub-organisation och ägarkonto bestämda
 - [ ] Git-identitet per katalog (`includeIf` i gitconfig) och rätt SSH-nyckel
 - [ ] `gh` inloggad med rättigheten `workflow`
-- [ ] `uv` och Python 3.12 eller nyare först i PATH (Spec Kit, arbetssättets skript och prov, R1)
+- [ ] `uv` och Python med minst versionen i `.python-version` först i PATH (Spec Kit, arbetssättets skript och prov, R1)
 - [ ] Commit-adress: noreply-adress satt i alla gitconfig-filer innan första commit
 - [ ] Organisationen: tvåfaktor krävs, förval av säkerhet för nya repon, appar bara på valda repon
 - [ ] Molnkonto och region valda. Plattformens begränsningar (regioner, policyer) lästa och noterade

@@ -18,7 +18,8 @@ Kommandona:
         | python3 scripts/matt.py kommentar-id
     python3 scripts/matt.py historik --matten matt.json --commit SHA --datum DATUM --pr NUMMER
 
-Skriptet använder bara standardbiblioteket och kräver Python 3.12 eller nyare (beslut R1).
+Skriptet använder bara standardbiblioteket och kräver lägst Pythonversionen i
+`.python-version` (beslut R1).
 """
 
 from __future__ import annotations

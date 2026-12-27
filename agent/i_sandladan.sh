@@ -28,14 +28,41 @@
 # läser uppgiftens text som ett av sina värden.
 set -eu
 
-# Skydden körs med den fasta tolken och -E -s (beslut R1). Saknas den startar ingen session.
-TOLKEN="/opt/homebrew/bin/python3.12"
+REGLER="$(cd "$(dirname "$0")/.." && pwd -P)"
+
+# Skydden körs med den fasta tolken och -E -s (beslut R1). Versionen står bara i klonens
+# .python-version (R1 punkt 4) och ska ha formatet 3.NN eller 3.NN.N med bara ASCII-siffror,
+# så att filen inte kan peka tolken någon annanstans. Sökvägen använder bara 3.NN. Saknas
+# filen eller tolken startar ingen session. Som i scripts/agentprojekt.py godtas högst ett
+# radslut sist: x:et hindrar att $(...) tar bort fler, och ett tas bort här. $(...) tar också
+# bort NUL-tecken, så filens storlek ska vara lika med det som lästes.
+RADSLUT='
+'
+VERSIONSFIL="${REGLER}/.python-version"
+INNEHALL="$(cat "${VERSIONSFIL}" 2>/dev/null; echo x)"
+INNEHALL="${INNEHALL%x}"
+PYTHONVERSION="${INNEHALL%"${RADSLUT}"}"
+fel_format() {
+  echo "i_sandladan: .python-version saknas eller har inte formatet 3.NN eller 3.NN.N (R1)." >&2
+  exit 1
+}
+# Rättelsedelen efter 3.NN, tom när filen bara har 3.NN.
+RATTELSEN="${PYTHONVERSION#3.[0-9][0-9]}"
+case "${PYTHONVERSION}" in
+3.[0-9][0-9] | 3.[0-9][0-9].*) ;;
+*) fel_format ;;
+esac
+case "${RATTELSEN}" in
+. | .*[!0-9]*) fel_format ;;
+esac
+[ "$(($(wc -c <"${VERSIONSFIL}")))" -eq "${#INNEHALL}" ] || fel_format
+PYTHONVERSION="${PYTHONVERSION%"${RATTELSEN}"}"
+TOLKEN="/opt/homebrew/bin/python${PYTHONVERSION}"
 if [ ! -x "${TOLKEN}" ]; then
   echo "i_sandladan: ${TOLKEN} saknas (docs/autonomt.md)." >&2
   exit 1
 fi
 
-REGLER="$(cd "$(dirname "$0")/.." && pwd -P)"
 REVISIONSSPAR="$(dirname "${CLAUDE_CONFIG_DIR}")/revisionsspar.jsonl"
 INSTALLNINGAR="$("${TOLKEN}" -E -s "${REGLER}/scripts/agentskydd.py" installningar "${PWD}" "${REVISIONSSPAR}")"
 [ -n "${INSTALLNINGAR}" ] || exit 1

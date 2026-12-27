@@ -18,10 +18,13 @@ av `main`. Skalskript får ett fält med:
     python3 scripts/agentprojekt.py falt namn
     python3 scripts/agentprojekt.py gitanvandare
 
+Den fasta tolken (`fasta_tolken`) är Homebrews Python i versionen i `.python-version` i repots
+rot, den enda källan för versionen (beslut R1 punkt 4).
+
 Skriptet använder bara standardbiblioteket.
 """
 
-# Starten kör skriptet med Homebrews Python 3.12 (beslut R1).
+# Starten kör skriptet med Homebrews Python i versionen i .python-version (beslut R1).
 from __future__ import annotations
 
 import argparse
@@ -36,6 +39,13 @@ NAMN = re.compile(r"[a-z0-9][a-z0-9-]*")
 REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 STANDARDBAS = "python-dev"
 SKALETS_FALT = ("namn", "repo", "repo_namn", "app_namn")
+# Den fasta tolken är sökvägen följd av versionen i filen (beslut R1 punkt 4). Formatet är
+# strikt, `3.NN` eller `3.NN.N` med bara ASCII-siffror, så att filen inte kan peka tolken någon
+# annanstans. Sökvägen använder bara `3.NN`. agent/start.sh och agent/i_sandladan.sh godtar samma
+# innehåll.
+VERSIONSFIL = Path(__file__).resolve().parents[1] / ".python-version"
+HOMEBREWS_PYTHON = "/opt/homebrew/bin/python"
+VERSIONSFORMAT = re.compile(r"(3\.[0-9]{2})(\.[0-9]+)?\n?")
 
 
 class Projektfel(Exception):
@@ -117,6 +127,32 @@ def las(fil: Path) -> Projekt:
         nono_bas=_text(nono, "bas", STANDARDBAS),
         nono_grupper=_lista(nono, "grupper"),
     )
+
+
+def fasta_tolken(fil: Path = VERSIONSFIL) -> str:
+    """Den fasta tolken för versionen i `.python-version`. Saknas filen eller har den ett
+    annat format än `3.NN` eller `3.NN.N` är det ett `Projektfel`. Sökvägen använder bara
+    `3.NN`."""
+    try:
+        # Byte och inte text, så att `\r` inte blir radslut. Skalskripten godtar inte heller `\r`.
+        innehall = fil.read_bytes().decode("utf-8")
+    except (OSError, ValueError) as fel:
+        raise Projektfel(f"{fil.name} går inte att läsa: {fel}") from fel
+    version = VERSIONSFORMAT.fullmatch(innehall)
+    if not version:
+        raise Projektfel(
+            f"{fil.name} ska innehålla en version som 3.NN eller 3.NN.N, inte {innehall!r}"
+        )
+    return HOMEBREWS_PYTHON + version.group(1)
+
+
+def las_fasta_tolken(fil: Path = VERSIONSFIL) -> tuple[str, str]:
+    """Den fasta tolken och en tom text, eller en tom tolk och skälet att den saknas. För
+    hooken, som nekar allt i stället för att krascha (`scripts/agentskydd.py`)."""
+    try:
+        return fasta_tolken(fil), ""
+    except Projektfel as fel:
+        return "", str(fel)
 
 
 def gitanvandare(projekt: Projekt) -> str:

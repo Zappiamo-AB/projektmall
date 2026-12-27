@@ -34,13 +34,14 @@ Starten (`agent/i_sandladan.sh`) kopplar in hooken från klonen av `main`, tills
 Stop-hooken `scripts/agentstopp.py`, med
 `claude --setting-sources project --settings "$(agentskydd.py installningar <worktree> <logg>)"`.
 Skriptet körs alltså aldrig från worktreen, och sessionens egna användarinställningar läses
-inte. Det använder bara standardbiblioteket och körs med Homebrews Python 3.12 (beslut R1).
+inte. Det använder bara standardbiblioteket och körs med Homebrews Python i versionen i
+`.python-version` (beslut R1).
 
 Starten skriver också sessionens `.claude.json` med `agentskydd.py betrodda <worktree>`
 (`scripts/agentbetrodda.py`).
 """
 
-# Hookarna kör skriptet med Homebrews Python 3.12 (beslut R1).
+# Hookarna kör skriptet med Homebrews Python i versionen i .python-version (beslut R1).
 from __future__ import annotations
 
 import dataclasses
@@ -54,6 +55,7 @@ from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
+import agentprojekt
 from agentbetrodda import skriver_betrodda
 from agentflaggor import KOPIERAR, kopians_mal, korta_flaggor, langa_flaggor, utan_flaggor
 from agentkedja import (
@@ -78,8 +80,11 @@ from agentsession import (
     starttid,
 )
 
-# Den fasta tolken (beslut R1). Sökvägen är hel, så att PATH inte kan byta tolk.
-FASTA_TOLKEN = "/opt/homebrew/bin/python3.12"
+
+# Den fasta tolken för versionen i klonens `.python-version` (beslut R1 punkt 4). Sökvägen är
+# hel, så att PATH inte kan byta tolk. Saknas filen eller har den ett annat format är
+# `TOLKFEL` skälet, och hooken nekar då alla anrop.
+FASTA_TOLKEN, TOLKFEL = agentprojekt.las_fasta_tolken()
 # `-E` och `-s` gör att python inte läser `PYTHONPATH` och liknande ur miljön. Katalogen som
 # skriptet ligger i (klonens `scripts/`) är kvar i sökvägen, så att modulerna hittar varandra.
 PYTHONFLAGGOR = ("-E", "-s")
@@ -92,7 +97,7 @@ STOPP_TIDSGRANS = GRANS_MINUTER * 60 + 60
 # som är skrivskyddad i sandlådan. Annars kunde ett eget skript med samma namn köras efter
 # 30 minuter.
 SKRIPT_I_WORKTREEN = "scripts/agentskydd.py"
-PYTHON = frozenset({"python3", FASTA_TOLKEN})
+PYTHON = frozenset({"python3", FASTA_TOLKEN} - {""})
 # Samma lista som `CS_ENABLED_TOOLS` i `scripts/agentprofil.py`. Ett test håller dem lika.
 CODESCENE_VERKTYG = (
     "code_health_review",
@@ -733,6 +738,8 @@ def skal_att_neka_anrop(anrop: Mapping[str, Any], session: Session) -> str | Non
     """Skälet att neka verktygsanropet, eller None om det får köras."""
     if PROJEKTFEL:
         return f"projektets inställning går inte att läsa ({PROJEKTFEL})"
+    if TOLKFEL:
+        return f"den fasta tolken går inte att bestämma ({TOLKFEL})"
     verktyg = str(anrop.get("tool_name", ""))
     indata = anrop.get("tool_input")
     if not verktyg or not isinstance(indata, dict):
@@ -817,6 +824,9 @@ def skriver_installningarna(worktree: str, logg: str) -> int:
     worktreen, där sessionens vanliga arbete inte rör den."""
     if not logg.startswith("/") or f"{logg}/".startswith(f"{worktree}/"):
         print("agentskydd: loggen ska vara en hel sökväg utanför worktreen", file=sys.stderr)
+        return NEKA
+    if TOLKFEL:
+        print(f"agentskydd: {TOLKFEL}", file=sys.stderr)
         return NEKA
     plats = Plats(worktree, str(int(time.time())), logg)
     print(json.dumps(installningar(Path(__file__).resolve(), plats)))
