@@ -126,9 +126,7 @@ LASANDE_KOMMANDON = [
 
 
 @pytest.mark.parametrize("kommando", LASANDE_KOMMANDON)
-def test_lasande_kommandon_tillats(
-    monkeypatch: pytest.MonkeyPatch, kommando: str
-) -> None:
+def test_lasande_kommandon_tillats(monkeypatch: pytest.MonkeyPatch, kommando: str) -> None:
     assert kor_hooken(monkeypatch, bash(kommando)) == TILLAT
 
 

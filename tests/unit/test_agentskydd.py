@@ -16,8 +16,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
 import agentprofil
 import agentprojekt
-import agentskyddat
 import agentskydd as skript
+import agentskyddat
 from agentprojekt import Projekt
 from exempelprojekt import EXEMPEL
 from pythonversionen import fasta_tolken

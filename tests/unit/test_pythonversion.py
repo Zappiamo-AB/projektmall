@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -378,3 +379,52 @@ def test_vaktprovet_godtar_versionen_i_projektets_verktygsfiler_men_inte_i_arbet
     _skriv_filerna(tmp_path, {**PROJEKTETS_VERKTYGSFILER, "scripts/verktyg.toml": MALRADEN})
 
     assert hardkodade("7.42", tmp_path) == ['scripts/verktyg.toml:1: target-version = "py742"']
+
+
+# --- target-version i ruff.toml ---------------------------------------------------------------
+# ruff läser inte `.python-version`, så `target-version` i `ruff.toml` upprepar versionen, och
+# provet fallerar om värdet inte stämmer med filen (beslut R1 punkt 5).
+RUFF_TOML = "ruff.toml"
+
+
+def _ruffs_malversion(rot: Path) -> str | None:
+    """`target-version` i `ruff.toml` i `rot`, eller None när filen saknas."""
+    fil = rot / RUFF_TOML
+    if not fil.is_file():
+        return None
+    return str(tomllib.loads(fil.read_text(encoding="utf-8")).get("target-version", ""))
+
+
+def malversionen_avviker(rot: Path, version: str) -> str | None:
+    """Felet när `target-version` i `ruff.toml` inte är versionen `3.NN` skriven som `py3NN`."""
+    malversion = _ruffs_malversion(rot)
+    if malversion is None:
+        return f"{RUFF_TOML} saknas i repots rot (R1 punkt 5)"
+    vantad = "py" + version.replace(".", "")
+    if malversion != vantad:
+        return f'target-version i {RUFF_TOML} är "{malversion}", {FILNAMN} kräver "{vantad}"'
+    return None
+
+
+def test_ruffs_target_version_stammer_med_pythonversionsfilen() -> None:
+    fel = malversionen_avviker(ROT, version())
+    assert fel is None, fel
+
+
+@pytest.mark.parametrize(
+    ("version_", "fel"),
+    [
+        ("7.42", None),
+        ("7.43", f'target-version i {RUFF_TOML} är "py742", {FILNAMN} kräver "py743"'),
+    ],
+)
+def test_ruffprovet_faller_en_annan_target_version(
+    tmp_path: Path, version_: str, fel: str | None
+) -> None:
+    """Med en påhittad version, så att provet inte själv blir ett fynd för vaktprovet."""
+    _skriv_filerna(tmp_path, {RUFF_TOML: MALRADEN})
+    assert malversionen_avviker(tmp_path, version_) == fel
+
+
+def test_ruffprovet_faller_en_saknad_ruff_toml(tmp_path: Path) -> None:
+    assert malversionen_avviker(tmp_path, "7.42") == "ruff.toml saknas i repots rot (R1 punkt 5)"
