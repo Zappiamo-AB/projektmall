@@ -62,13 +62,15 @@ brutet i ett projekt.
      annat format startar ingen session och hooken nekar, så att filen inte kan peka tolken någon annanstans.
    - Filen hör till kärnans skyddade filer (`KARNANS_FILER` i `scripts/agentskyddat.py`).
    - Målet `pythonversion` jämför `python3` med filen, och CI-jobbet *Arbetssättets verktyg*
-     låter uv läsa filen i stället för att ange versionen.
+     låter uv läsa filen i stället för att ange versionen. Ett prov som bara körs i GitHub
+     Actions visar att tolken där har versionen i filen.
    - Kommentarer och dokument hänvisar till golvet i `.python-version` i stället för att
      upprepa siffran. Ett prov fallerar om versionen står hårdkodad i arbetssättets filer
      (`scripts/`, `agent/`, `.claude/`, `.github/`, `docs/`, `tests/unit/`, `README.md` och
      `CLAUDE.md`), utom i versionsraden i `README.md`. Den här filen är undantagen. En
-     version räknas när den står efter `python`, `Python ` eller `python@`, eller som `py312`,
-     `cp312` eller `(3, 12)`. Ett ensamt decimaltal, som `pris == 3.12` i projektets tester,
+     version räknas när den står efter `python`, `python `, `Python `, `python@` eller
+     `python3` (med eller utan backticks och mellanslag), eller som `py312`, `cp312` eller
+     `(3, 12)`. Ett ensamt decimaltal, som `pris == 3.12` i projektets tester,
      räknas inte (förgranskningen av PR #22).
    - Projektets egna verktygsfiler kan inte hänvisa till en annan fil och upprepar därför
      versionen, till exempel `requires-python` i `pyproject.toml`, `uv.lock` och
