@@ -3,7 +3,8 @@
 # Två jobb med fasta namn, så att rulesetet kan kräva dem:
 # - "Arbetssättets verktyg" kör proven för hookarna och skripten i scripts/ med golvet i
 #   .python-version, som uv läser, oavsett projektets språk (beslut R1). Proven kontrollerar också
-#   att uppgifts-id:na är unika i alla specs/*/tasks.md (beslut R5).
+#   att uppgifts-id:na är unika i alla specs/*/tasks.md (beslut R5). Jobbet kör också ruff check
+#   och ruff format --check med reglerna i ruff.toml och den fasta versionen (beslut R1 punkt 5).
 # - "Projektets kontroller" kör `make check`, som är projektets gemensamma gränssnitt för lint,
 #   typkontroll, arkitektur och tester. Mallen har ingen Makefile, så jobbet säger det och är grönt.
 #   Ett projekt ska ha en Makefile med målet check innan första PR:en med kod. Jobbet räknar
@@ -42,6 +43,10 @@ jobs:
         run: >-
           uv run --no-project --with pytest==8.4.2 --with pyyaml==6.0.4
           python -m pytest -q -p no:cacheprovider tests/unit
+      - name: Lint och formatering med ruff
+        run: |
+          uv run --no-project --with ruff==0.17.8 ruff check .
+          uv run --no-project --with ruff==0.17.8 ruff format --check .
 
   projekt:
     name: Projektets kontroller

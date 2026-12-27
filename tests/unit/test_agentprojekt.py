@@ -12,10 +12,11 @@ from pathlib import Path
 
 import pytest
 
-ROT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROT / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
 import agentprojekt as skript
+
+ROT = Path(__file__).resolve().parents[2]
 
 FULLSTANDIG = {
     "namn": "musiksorterare",

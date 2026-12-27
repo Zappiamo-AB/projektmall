@@ -91,8 +91,8 @@ FRAMDRIFT_BLOCK = re.compile(
 
 # Projektboarden och kortens fält Framdrift. Boardens ägare och nummer läses från miljön
 # (`boardens_adress`). Ägaren är en organisation: frågan använder `organization`, så en board
-# under ett personligt konto fungerar inte. Boarden har färre än 100 kort; fler kräver att frågan hämtar korten i
-# flera omgångar.
+# under ett personligt konto fungerar inte. Boarden har färre än 100 kort; fler kräver att
+# frågan hämtar korten i flera omgångar.
 BOARDEN = """
 query($agare: String!, $nummer: Int!) {
   organization(login: $agare) {

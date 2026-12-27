@@ -81,6 +81,25 @@ brutet i ett projekt.
    till 2028-10 (peps.python.org/api/release-cycle.json, hämtad 2026-12-27), och rättelserna
    inom 3.12.x kommer med `brew upgrade` utan ändring i repot.
 
+5. **Lint och formatering med ruff** (ägarens beslut 2026-12-27, issue #17).
+   - `ruff.toml` i repots rot är den enda ruffkonfigurationen, för arbetssättets skript och
+     för projektets egen Pythonkod. Har både `ruff.toml` och `pyproject.toml` ruffinställningar
+     vinner `ruff.toml`, och ruff slår inte ihop dem (docs.astral.sh/ruff/configuration,
+     "Config file discovery"). Ett projekt lägger därför sina ruffregler i `ruff.toml`, inte
+     under `[tool.ruff]` i `pyproject.toml`.
+   - Reglerna är `E`, `F`, `W`, `I`, `UP` och `B` med `line-length = 100`, uttryckligen valda
+     så att en ny ruffversion inte byter regler i tysthet. Fynden rättas i koden, utan undantag
+     i konfigurationen.
+   - `ruff format --check` ingår.
+   - ruff läser inte `.python-version`, bara `requires-python` i `pyproject.toml`, och har
+     annars förvalet `py311` (docs.astral.sh/ruff/settings, `target-version`; provat
+     2026-12-27 med ruff 0.17.8). `target-version` i `ruff.toml` upprepar därför versionen
+     (punkt 4), och ett prov fallerar om värdet inte stämmer med `.python-version`.
+   - Versionen är fast, 0.17.8: i CI-steget i jobbet *Arbetssättets verktyg*, i målet `lint`
+     i Makefile-exemplet (`uv run --no-project --with ruff==…`, utan dev-beroende i projektet)
+     och med `required-version = "==0.17.8"` i `ruff.toml`. 0.17.8 hade funnits längre än
+     Dependabots sju dagar när den valdes.
+
 Underlag, kontrollerat 2026-12-26: nono 0.84.0 med basen `python-dev` nekade skrivförsök på
 `/opt/homebrew/.nono-prov`, `/opt/homebrew/lib/python3.12/site-packages/nono-prov.pth` och
 `/opt/homebrew/Cellar/python@3.12/nono-prov` (`Operation not permitted`), medan arbetskatalogen

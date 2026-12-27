@@ -196,8 +196,9 @@ class Tackningen:
         if total.alla == 0:
             raise SystemExit(
                 f"LCOV-filerna i {self.data} har inga rader i källorna "
-                f"{', '.join(self.installningen.kallor) or '(alla)'}. Kontrollera att testverktyget "
-                "skrev rätt fil och att sökvägarna börjar med en källkatalog."
+                f"{', '.join(self.installningen.kallor) or '(alla)'}. "
+                "Kontrollera att testverktyget skrev rätt fil och att sökvägarna börjar med "
+                "en källkatalog."
             )
         return total
 

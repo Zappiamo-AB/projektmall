@@ -1,7 +1,7 @@
 """Kräver ägarens godkännande på PR:er som agenten har skapat eller pushat till (beslut R6).
 
-En autonom session arbetar som projektets GitHub-app (`agent/projekt.json`). Appen behöver skrivrätt för att
-pusha grenar, och med den går det också att merga. Skriptet sätter därför statusen
+En autonom session arbetar som projektets GitHub-app (`agent/projekt.json`). Appen behöver
+skrivrätt för att pusha grenar, och med den går det också att merga. Skriptet sätter därför statusen
 *Ägarens godkännande* på PR:ens senaste commit, och rulesetet `main` kräver att den är grön:
 
 - Grön direkt när en ägare har skapat PR:en och bara ägare har pushat till grenen.
