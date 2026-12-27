@@ -311,14 +311,38 @@ def fel_i_setup_python(text: str, jobb: str) -> list[str]:
     ]
 
 
+# Versionssteget kontrollerar den PATH som stegen efter det får: efter setup-python i båda
+# jobben, och i Projektets kontroller också efter setup-uv (förgranskningen av PR #26).
+FORE_VERSIONSSTEGET = {"projekt": (SETUP_PYTHON, SETUP_UV), "matt": (SETUP_PYTHON,)}
+
+
+def _kommer_fore(stegen: list[Steg], forst: Any, sedan: Any) -> bool:
+    """Första steget som uppfyller `forst` står före första steget som uppfyller `sedan`."""
+    plats_forst = _forsta(stegen, forst)
+    plats_sedan = _forsta(stegen, sedan)
+    return plats_forst is not None and plats_sedan is not None and plats_forst < plats_sedan
+
+
+def _versionssteget_efter(stegen: list[Steg], action: str, vad: str) -> list[str]:
+    if not _kommer_fore(stegen, lambda s: _ar_action(s, action), _ar_versionssteget):
+        return [f"{vad} står inte efter {action}"]
+    return []
+
+
 def fel_i_versionssteget(text: str, jobb: str) -> list[str]:
-    """Felet när steget `VERSIONSSTEGET` saknas eller står för sent i jobbet."""
-    return _stegets_plats(
-        _stegen(text, jobb),
-        _ar_versionssteget,
-        _kor_python3_eller_make_utom_versionssteget,
-        f"{jobb}: steget {VERSIONSSTEGET!r}",
+    """Felet när steget `VERSIONSSTEGET` saknas, står för sent eller står för tidigt i jobbet."""
+    stegen = _stegen(text, jobb)
+    vad = f"{jobb}: steget {VERSIONSSTEGET!r}"
+    fel = _stegets_plats(
+        stegen, _ar_versionssteget, _kor_python3_eller_make_utom_versionssteget, vad
     )
+    if fel:
+        return fel
+    return [
+        rad
+        for action in FORE_VERSIONSSTEGET[jobb]
+        for rad in _versionssteget_efter(stegen, action, vad)
+    ]
 
 
 def _with(steg: Steg) -> dict[str, Any]:
@@ -456,7 +480,7 @@ PAHITTADE_STEG = {
 PAHITTADE_STEG["setup-uv-projekt"] = PAHITTADE_STEG["setup-uv"]
 GILTIGA_JOBB = {
     "verktyg": ["utcheckningen", "setup-uv"],
-    "projekt": ["utcheckningen", "setup-python", "versionssteget", "setup-uv-projekt", "make"],
+    "projekt": ["utcheckningen", "setup-python", "setup-uv-projekt", "versionssteget", "make"],
     "matt": ["utcheckningen", "setup-python", "versionssteget", "python3"],
 }
 KONTROLLERNA = {
@@ -527,8 +551,12 @@ def _flode_med_steget_sist(jobb: str, steg: str) -> str:
     return _pahittat_flode(_sist(jobb, steg), {})
 
 
-SETUP_PYTHON_FORE_UTCHECKNINGEN = _pahittat_flode(
-    {**GILTIGA_JOBB, "projekt": ["setup-python", "utcheckningen", "make"]}, {}
+def _flode_i_ordningen(jobb: str, ordningen: list[str]) -> str:
+    return _pahittat_flode({**GILTIGA_JOBB, jobb: ordningen}, {})
+
+
+SETUP_PYTHON_FORE_UTCHECKNINGEN = _flode_i_ordningen(
+    "projekt", ["setup-python", "utcheckningen", "make"]
 )
 FORBJUDNA_FLODEN = {
     "setup-python-saknas-projekt": (
@@ -638,6 +666,30 @@ FORBJUDNA_FLODEN = {
         "matt",
         _flode_med_steget_sist("matt", "versionssteget"),
         "står efter",
+    ),
+    "versionssteget-fore-setup-python-projekt": (
+        "versionssteget",
+        "projekt",
+        _flode_i_ordningen(
+            "projekt",
+            ["utcheckningen", "versionssteget", "setup-python", "setup-uv-projekt", "make"],
+        ),
+        f"inte efter {SETUP_PYTHON}",
+    ),
+    "versionssteget-fore-setup-python-matt": (
+        "versionssteget",
+        "matt",
+        _flode_i_ordningen("matt", ["utcheckningen", "versionssteget", "setup-python", "python3"]),
+        f"inte efter {SETUP_PYTHON}",
+    ),
+    "versionssteget-fore-setup-uv-projekt": (
+        "versionssteget",
+        "projekt",
+        _flode_i_ordningen(
+            "projekt",
+            ["utcheckningen", "setup-python", "versionssteget", "setup-uv-projekt", "make"],
+        ),
+        f"inte efter {SETUP_UV}",
     ),
 }
 
