@@ -66,7 +66,10 @@ brutet i ett projekt.
    - Kommentarer och dokument hänvisar till golvet i `.python-version` i stället för att
      upprepa siffran. Ett prov fallerar om versionen står hårdkodad i arbetssättets filer
      (`scripts/`, `agent/`, `.claude/`, `.github/`, `docs/`, `tests/unit/`, `README.md` och
-     `CLAUDE.md`), utom i versionsraden i `README.md`. Den här filen är undantagen.
+     `CLAUDE.md`), utom i versionsraden i `README.md`. Den här filen är undantagen. En
+     version räknas när den står efter `python`, `Python ` eller `python@`, eller som `py312`,
+     `cp312` eller `(3, 12)`. Ett ensamt decimaltal, som `pris == 3.12` i projektets tester,
+     räknas inte (förgranskningen av PR #22).
    - Projektets egna verktygsfiler kan inte hänvisa till en annan fil och upprepar därför
      versionen, till exempel `requires-python` i `pyproject.toml`, `uv.lock` och
      `target-version` i `ruff.toml`. De ändras vid ett byte.
