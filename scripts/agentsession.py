@@ -9,10 +9,10 @@ inte ett bevis.
 
 Används av `scripts/agentskydd.py` (hooken före varje verktygsanrop) och `scripts/agentstopp.py`
 (Stop-hooken). Skriptet använder bara standardbiblioteket och körs med Homebrews
-Python 3.12 (beslut R1).
+Python i versionen i .python-version (beslut R1).
 """
 
-# Skripten kräver Python 3.12 eller nyare (beslut R1).
+# Skripten kräver lägst Pythonversionen i .python-version (beslut R1).
 from __future__ import annotations
 
 import json

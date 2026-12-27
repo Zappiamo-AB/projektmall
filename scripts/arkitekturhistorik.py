@@ -17,7 +17,7 @@ de blir efter squash-mergen. Saknas `origin/main`, som i ett temporärt repo, r�
 commit för sig. En grund klon saknar historiken, och då stannar skriptet med ett fel.
 """
 
-# Grindarna kräver Python 3.12 eller nyare (beslut R1).
+# Grindarna kräver lägst Pythonversionen i .python-version (beslut R1).
 from __future__ import annotations
 
 import subprocess

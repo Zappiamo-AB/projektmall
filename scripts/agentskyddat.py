@@ -9,7 +9,7 @@ skrivningar i allt detta, och profilen (scripts/agentprofil.py) skrivskyddar det
 Går inställningen inte att läsa är `PROJEKTFEL` skälet, och hooken nekar då alla anrop.
 """
 
-# Starten kör skripten med Homebrews Python 3.12 (beslut R1).
+# Starten kör skripten med Homebrews Python i versionen i .python-version (beslut R1).
 from __future__ import annotations
 
 import re
@@ -23,6 +23,8 @@ KARNANS_KATALOGER = (".claude", ".github", "agent", "scripts/adaptrar")
 KARNANS_FILER = (
     ".mcp.json",
     ".specify/memory/constitution.md",
+    # Den fasta tolkens version (beslut R1 punkt 4). En session får inte byta tolk.
+    ".python-version",
     "scripts/agentskydd.py",
     "scripts/agentskyddat.py",
     "scripts/agentbetrodda.py",

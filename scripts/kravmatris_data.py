@@ -12,7 +12,7 @@ testerna i projektets språk som JSON på stdout (`docs/grindar.md`):
 `bevis` och `bevis_utan_strang` får saknas. `fel` är filerna som adaptern inte kunde läsa.
 """
 
-# Grindarna kräver Python 3.12 eller nyare (beslut R1).
+# Grindarna kräver lägst Pythonversionen i .python-version (beslut R1).
 from __future__ import annotations
 
 import re

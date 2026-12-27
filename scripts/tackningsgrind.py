@@ -9,7 +9,7 @@ för att jämföra en för låg siffra.
     python3 scripts/tackningsgrind.py [--rot KATALOG] [--data KATALOG]
 """
 
-# Grindarna kräver Python 3.12 eller nyare (beslut R1).
+# Grindarna kräver lägst Pythonversionen i .python-version (beslut R1).
 from __future__ import annotations
 
 import sys

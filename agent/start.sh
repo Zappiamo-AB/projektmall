@@ -25,15 +25,22 @@ avbryt() {
   exit 1
 }
 
-# Skripten körs med den fasta tolken (beslut R1). Sökvägen är hel och -E -s gör att python
-# inte läser PYTHONPATH och liknande, så att PATH och miljövariabler inte kan byta tolk.
-TOLKEN="/opt/homebrew/bin/python3.12"
-[ -x "${TOLKEN}" ] ||
-  avbryt "${TOLKEN} saknas. Installera med: brew install python@3.12 (docs/autonomt.md)"
-
-# Projektets namn och repo läses ur agent/projekt.json bredvid skriptet. Efter omstarten nedan
-# är det klonens, som är main.
+# Projektets namn och repo läses ur agent/projekt.json bredvid skriptet, och tolkens version
+# ur .python-version i samma klon. Efter omstarten nedan är det klonens, som är main.
 REGLER="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+
+# Skripten körs med den fasta tolken (beslut R1). Versionen står bara i .python-version (R1
+# punkt 4) och ska ha formatet 3.NN, så att filen inte kan peka tolken någon annanstans.
+# Sökvägen är hel och -E -s gör att python inte läser PYTHONPATH och liknande, så att PATH och
+# miljövariabler inte kan byta tolk.
+PYTHONVERSION="$(cat "${REGLER}/.python-version" 2>/dev/null || true)"
+[[ "${PYTHONVERSION}" =~ ^3\.[0-9][0-9]$ ]] ||
+  avbryt ".python-version saknas eller har inte formatet 3.NN. Ingen session startas (R1)."
+TOLKEN="/opt/homebrew/bin/python${PYTHONVERSION}"
+[ -x "${TOLKEN}" ] ||
+  avbryt "${TOLKEN} saknas. Installera med: brew install python@${PYTHONVERSION}" \
+    "(docs/autonomt.md)"
+
 las_projektet() {
   "${TOLKEN}" -E -s "${REGLER}/scripts/agentprojekt.py" falt "$1" ||
     avbryt "agent/projekt.json går inte att läsa (docs/autonomt.md)."

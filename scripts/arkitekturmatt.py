@@ -20,7 +20,7 @@ rapporten. Trösklarna läses innan baslinjen skrivs, så de behålls.
     python3 scripts/arkitekturmatt.py [--rot KATALOG] [--skriv-baslinjen]
 """
 
-# Grindarna kräver Python 3.12 eller nyare (beslut R1).
+# Grindarna kräver lägst Pythonversionen i .python-version (beslut R1).
 from __future__ import annotations
 
 import json

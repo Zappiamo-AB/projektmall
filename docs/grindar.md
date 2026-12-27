@@ -104,8 +104,8 @@ en för gammal `python3` stoppar med ett fel som säger vilken version som kräv
 `make -j` körs målen parallellt, och då kan ett annat fel komma först:
 
 ```make
-pythonversion:  ## Arbetssättets skript och grindarna kräver Python 3.12 eller nyare (R1)
-	@python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else "Python 3.12 eller nyare krävs (R1), python3 är " + sys.version.split()[0])'
+pythonversion:  ## Arbetssättets skript och grindarna kräver golvet i .python-version eller nyare (R1)
+	@python3 -c 'import sys; golv = open(".python-version").read().strip(); sys.exit(0 if sys.version_info[:2] >= tuple(map(int, golv.split("."))) else f"Python {golv} eller nyare krävs (.python-version, R1), python3 är " + sys.version.split()[0])'
 
 install: pythonversion  ## Projektets beroenden
 	uv sync

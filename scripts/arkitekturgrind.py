@@ -18,7 +18,7 @@ uppdatera baslinjen, men grinden ändrar den aldrig själv. Returkoden är 1 nä
     python3 scripts/arkitekturgrind.py [--rot KATALOG]
 """
 
-# Grindarna kräver Python 3.12 eller nyare (beslut R1).
+# Grindarna kräver lägst Pythonversionen i .python-version (beslut R1).
 from __future__ import annotations
 
 import json

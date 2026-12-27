@@ -19,7 +19,7 @@ Nivåerna står i ordningen från `tackning.nivaer`, när det avsnittet finns. M
     python3 scripts/kravmatris.py [--rot KATALOG] [--skriv-baslinjen]
 """
 
-# Grindarna kräver Python 3.12 eller nyare (beslut R1).
+# Grindarna kräver lägst Pythonversionen i .python-version (beslut R1).
 from __future__ import annotations
 
 import json

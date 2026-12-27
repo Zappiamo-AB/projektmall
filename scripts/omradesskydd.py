@@ -69,7 +69,7 @@ Skriptet använder bara standardbiblioteket och `scripts/subagentskydd.py`, så 
 köras utan `uv`.
 """
 
-# Hookarna kräver Python 3.12 eller nyare (beslut R1).
+# Hookarna kräver lägst Pythonversionen i .python-version (beslut R1).
 from __future__ import annotations
 
 import json

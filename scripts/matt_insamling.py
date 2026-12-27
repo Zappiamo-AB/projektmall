@@ -16,7 +16,7 @@ En grind utan avsnitt i `config/grindar.json` ger mått som är `None`.
     python3 scripts/matt_insamling.py [--rot KATALOG] [--data KATALOG] > matt.json
 """
 
-# Grindarna kräver Python 3.12 eller nyare (beslut R1).
+# Grindarna kräver lägst Pythonversionen i .python-version (beslut R1).
 from __future__ import annotations
 
 import argparse
