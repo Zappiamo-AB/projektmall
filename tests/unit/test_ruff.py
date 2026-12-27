@@ -25,10 +25,26 @@ GRINDAR = Path("docs/grindar.md")
 
 REGLERNA = {"E", "F", "W", "I", "UP", "B"}
 RADLANGDEN = 100
-# Inställningar som undantar fynd eller hämtar regler från en annan fil. Fynden rättas i
-# koden, utan undantag i konfigurationen (beslut R1 punkt 5).
-UNDANTAGEN = ("ignore", "extend-ignore", "per-file-ignores", "extend-per-file-ignores")
-ANDRA_KONFIGURATIONER = ("extend", "extend-select")
+# Inställningar som undantar fynd eller filer, eller hämtar regler från en annan fil. Fynden
+# rättas i koden, utan undantag i konfigurationen (beslut R1 punkt 5). Värdet efter nyckeln är
+# ett giltigt TOML-värde som proven nedan skriver i en temporär ruff.toml.
+UNDANTAGEN = {
+    "ignore": '["E501"]',
+    "extend-ignore": '["E501"]',
+    "per-file-ignores": '{ "tests/*" = ["E402"] }',
+    "extend-per-file-ignores": '{ "tests/*" = ["E402"] }',
+}
+UNDANTAGNA_FILER = {
+    "exclude": '["tests"]',
+    "extend-exclude": '["tests"]',
+    "force-exclude": "true",
+    "include": '["src/*.py"]',
+    "extend-include": '["*.ipynb"]',
+}
+ANDRA_KONFIGURATIONER = {"extend": '"annan/ruff.toml"', "extend-select": '["D"]'}
+FORBJUDNA_NYCKLAR = UNDANTAGEN | UNDANTAGNA_FILER | ANDRA_KONFIGURATIONER
+# Tabellerna där nycklarna söks: toppnivån, [lint] och [format].
+TABELLERNA = ("", "lint", "format")
 
 WITH_RUFF = re.compile(r"--with\s+ruff==(\S+)")
 EXAKT_VERSION = re.compile(r"==(\d+\.\d+\.\d+)")
@@ -92,16 +108,23 @@ def test_ruffversionen_ar_densamma_i_ruff_toml_ci_och_makefile_exemplet() -> Non
     assert versionerna_ar_lika(versionerna), versionerna
 
 
+def _rader(mallen: str, versionerna: str) -> str:
+    """En rad ur mallen per version, med versionerna kommaseparerade."""
+    return "".join(mallen.format(version) for version in versionerna.split(","))
+
+
 def _skriv_stallena(rot: Path, stallena: tuple[str, str, str]) -> None:
-    """Ställena i ordningen `required-version`, CI-steget och målet lint."""
+    """Ställena i ordningen `required-version`, CI-steget och målet lint.
+
+    CI-steget och målet lint får en rad per version när versionerna är kommaseparerade.
+    """
     kravet, ci, lint = stallena
+    ci_raderna = _rader("      - run: uv run --no-project --with ruff=={} ruff check\n", ci)
+    lint_raderna = _rader("\tuv run --with ruff=={} ruff format --check\n", lint)
     filerna = {
         RUFF_TOML: f'required-version = "{kravet}"\n',
-        CI: (
-            "jobs:\n  verktyg:\n    steps:\n"
-            f"      - run: uv run --no-project --with ruff=={ci} ruff check\n"
-        ),
-        GRINDAR: f"## Makefile och CI\n\n```make\nlint:\n\tuv run --with ruff=={lint} ruff\n```\n",
+        CI: f"jobs:\n  verktyg:\n    steps:\n{ci_raderna}",
+        GRINDAR: f"## Makefile och CI\n\n```make\nlint:\n{lint_raderna}```\n",
     }
     for namn, text in filerna.items():
         (rot / namn).parent.mkdir(parents=True, exist_ok=True)
@@ -117,8 +140,21 @@ def _skriv_stallena(rot: Path, stallena: tuple[str, str, str]) -> None:
         (("==1.2.3", "1.2.3", "1.2.4"), False),
         ((">=1.2.3", "1.2.3", "1.2.3"), False),
         (("1.2.3", "1.2.3", "1.2.3"), False),
+        (("==1.2.3", "1.2.3,1.2.3", "1.2.3,1.2.3"), True),
+        (("==1.2.3", "1.2.3,1.2.4", "1.2.3"), False),
+        (("==1.2.3", "1.2.3", "1.2.3,1.2.4"), False),
     ],
-    ids=["lika", "ruff-toml", "ci", "makefile", "inte-exakt", "utan-likhetstecken"],
+    ids=[
+        "lika",
+        "ruff-toml",
+        "ci",
+        "makefile",
+        "inte-exakt",
+        "utan-likhetstecken",
+        "lika-pa-flera-rader",
+        "ci-tva-versioner",
+        "makefile-tva-versioner",
+    ],
 )
 def test_ruffprovet_faller_en_avvikande_version(
     tmp_path: Path, stallena: tuple[str, str, str], lika: bool
@@ -137,15 +173,33 @@ def test_ruff_toml_har_reglerna_och_radlangden_i_beslutet() -> None:
     assert set(konfigurationen.get("lint", {}).get("select", [])) == REGLERNA
 
 
+def _tabellen(konfigurationen: dict[str, Any], tabell: str) -> dict[str, Any]:
+    return konfigurationen.get(tabell, {}) if tabell else konfigurationen
+
+
 def _undantagen_i(konfigurationen: dict[str, Any]) -> list[str]:
-    lint = konfigurationen.get("lint", {})
-    tabellerna = {"": konfigurationen, "lint.": lint}
-    nycklarna = UNDANTAGEN + ANDRA_KONFIGURATIONER
-    return [f"{prefix}{n}" for prefix, t in tabellerna.items() for n in nycklarna if n in t]
+    """De förbjudna nycklarna, som `tabell.nyckel`, i toppnivån, `[lint]` och `[format]`."""
+    return [
+        f"{tabell}.{nyckel}".lstrip(".")
+        for tabell in TABELLERNA
+        for nyckel in FORBJUDNA_NYCKLAR
+        if nyckel in _tabellen(konfigurationen, tabell)
+    ]
 
 
 def test_ruff_toml_har_inga_undantag() -> None:
     assert _undantagen_i(_ruff_toml()) == []
+
+
+@pytest.mark.parametrize("tabell", TABELLERNA, ids=["toppniva", "lint", "format"])
+@pytest.mark.parametrize("nyckel", list(FORBJUDNA_NYCKLAR))
+def test_undantagsprovet_faller_ett_undantag(tmp_path: Path, nyckel: str, tabell: str) -> None:
+    """En temporär ruff.toml med just det här undantaget."""
+    rubriken = f"[{tabell}]\n" if tabell else ""
+    undantaget = f"{rubriken}{nyckel} = {FORBJUDNA_NYCKLAR[nyckel]}\n"
+    (tmp_path / RUFF_TOML).write_text(undantaget, encoding="utf-8")
+    forvantat = f"{tabell}.{nyckel}" if tabell else nyckel
+    assert _undantagen_i(_ruff_toml(tmp_path)) == [forvantat]
 
 
 @pytest.mark.parametrize("kommandot", ["ruff check", "ruff format --check"])
