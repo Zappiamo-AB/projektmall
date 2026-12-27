@@ -48,6 +48,27 @@ brutet i ett projekt.
    gäller oavsett nonos bas och grupperna i `agent/projekt.json`. Proven kontrollerar profilen,
    nonos upplösta profil och ett riktigt skrivförsök i sandlådan.
 
+4. **En källa för versionen** (ägarens beslut 2026-12-27, issue #21). Golvet och den fasta
+   tolkens version står bara i `.python-version` i repots rot, i formatet `3.NN`. Det är
+   standardfilen som uv läser, också med `--no-project`. I ett Python-projekt från mallen gäller
+   samma fil projektets egen kod, så arbetssättet och projektet kör samma Python.
+   - Den fasta tolken är `/opt/homebrew/bin/python` följt av versionen i filen, i
+     `scripts/agentskydd.py`, `scripts/agentprofil.py`, `agent/start.sh` och
+     `agent/i_sandladan.sh`. Shellskripten läser filen själva, innan någon Python behövs.
+   - Formatet kontrolleras strikt. Saknas filen eller har den ett annat format startar ingen
+     session och hooken nekar, så att filen inte kan peka tolken någon annanstans.
+   - Filen hör till kärnans skyddade filer (`KARNANS_FILER` i `scripts/agentskyddat.py`).
+   - Målet `pythonversion` jämför `python3` med filen, och CI-jobbet *Arbetssättets verktyg*
+     låter uv läsa filen i stället för att ange versionen.
+   - Kommentarer och dokument hänvisar till golvet i `.python-version` i stället för att
+     upprepa siffran. Ett prov fallerar om versionen står hårdkodad någon annanstans, utom i
+     den här filens historik och versionsraden i `README.md`.
+
+   Ett byte till en nyare Python är då: ändra `.python-version`, installera
+   `python@<versionen>` med Homebrew och kör proven. 3.12 får säkerhetsrättelser till 2028-10
+   (peps.python.org/api/release-cycle.json, hämtad 2026-12-27), och rättelserna inom 3.12.x
+   kommer med `brew upgrade` utan ändring i repot.
+
 Underlag, kontrollerat 2026-12-26: nono 0.84.0 med basen `python-dev` nekade skrivförsök på
 `/opt/homebrew/.nono-prov`, `/opt/homebrew/lib/python3.12/site-packages/nono-prov.pth` och
 `/opt/homebrew/Cellar/python@3.12/nono-prov` (`Operation not permitted`), medan arbetskatalogen
