@@ -497,4 +497,4 @@ def test_starten_avbryter_nar_git_ls_files_misslyckas(starten: Starten) -> None:
 
     assert resultat.returncode != 0, resultat.stderr
     assert not _sessionen_startade(starten), _anropen(starten)
-    assert _startens_fel(resultat), resultat.stderr
+    assert any("worktreens index" in rad for rad in _startens_fel(resultat)), resultat.stderr
