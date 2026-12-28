@@ -64,6 +64,16 @@ skapas samtidigt med `/speckit-specify` så att boarden visar vad som ska byggas
 - [ ] `python3` finns för arbetssättets hookar, och `tests/unit/test_*skydd*.py` är gröna
 - [ ] `.claude/omraden.json` har testfilernas mönster för det valda språket
 - [ ] Projektboard med fälten Status, Spec, Prioritet och Framdrift, och platshållarna i `.claude/agents/efterarbetare.md` ifyllda
+  - Status: Specify, Clarify, Plan, Tasks, Implement, Review och Done, utan förvalt värde
+    (boardens *Settings*, fältet *Status*). Byts alternativen via API:t (`updateProjectV2Field`)
+    skrivs hela listan över: skicka med `id` för de alternativ som har kort, annars kan korten
+    tappa sin status
+  - Prioritet: ett eget enval på boarden med P1, P2 och P3. Använd inte *Priority* om det är
+    märkt *Issue field*, eftersom det fältet hör till organisationen
+  - Spec och Framdrift: textfält. `scripts/uppgifter.py` kräver att Framdrift är text
+- [ ] Boardens arbetsflöden (menyn, *Workflows*): *Auto-add to project* på för repot, *Item added
+      to project* av (nya kort hamnar i inkorgen utan status), *Pull request linked to issue* till
+      Review, *Item closed* och *Pull request merged* till Done, och *Sync with issue status* av
 - [ ] Uppstartslapparna per område med sub-issues och korten för produktens första spec på
       boarden (skillen `boardkort`)
 - [ ] Budgetlarm skapat
