@@ -116,6 +116,21 @@ brutet i ett projekt.
      pytest-steget eller jobbet hoppas över, eller om pytest-steget har `continue-on-error`,
      stoppar det därför inte ändringen i CI. Då fångas den bara när proven körs på annat håll
      eller i granskningen.
+   - Fler sätt att dölja ett fel i jobbet fälls också av prov (ägarens beslut 2026-12-28, issue
+     #35), oavsett värde:
+     - `shell` på ett steg, och `defaults.run.shell` på jobbet eller flödet. Förvalet är
+       `bash -e {0}`. Utan `-e` avgör bara det sista kommandot i steget resultatet
+       (docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax,
+       `jobs.<job_id>.steps[*].shell`). Andra nycklar under `defaults.run`, som
+       `working-directory`, är tillåtna.
+     - `needs` på jobbet. Fallerar jobbet det beror på hoppas det här jobbet över, och då
+       blockerar det kanske inte en merge.
+     - Ruffsteget kör exakt två rader, `ruff check .` och `ruff format --check .` med
+       `uv run --no-project --with ruff==…` före. Då faller också `|| true`, `; true`, ett rör,
+       `--exit-zero`, `set +e` och en smalare sökväg.
+   - Utan prov: `|| true` på pytest-steget, eftersom provet körs i samma steg, och `set +e` i
+     shellchecksteget (punkt 6). De fångas i granskningen. Begränsningen ovan gäller också
+     `shell` på pytest-steget.
 
 6. **Lint av skalskript med shellcheck** (ägarens beslut 2026-12-28, issue #30).
    - shellcheck körs med uv ur PyPI-paketet `shellcheck-py`, som ruff:
@@ -137,7 +152,8 @@ brutet i ett projekt.
      shebang, utom `.specify/`, där Spec Kit lägger sina egna. Ett prov fallerar om ett skript
      inte omfattas av båda kommandona. Ett projekt lägger till sina egna skript på båda
      ställena och i sin `Makefile`, som provet inte läser.
-   - Förbudet mot `continue-on-error` och `if` i punkt 5 gäller också det här steget (issue #34).
+   - Förbuden i punkt 5 mot `continue-on-error`, `if`, `shell`, `defaults.run.shell` och `needs`
+     gäller också det här steget (issue #34 och #35).
    - Valdes bort: `brew install shellcheck`, som följer den senaste versionen, den
      förinstallerade i `ubuntu-latest`, som är 0.9.0 och saknar SC2337, och den officiella
      binären med kontrollsumma, som kräver egen kod för nedladdningen per plattform.
