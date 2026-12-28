@@ -110,6 +110,12 @@ brutet i ett projekt.
      i Makefile-exemplet (`uv run --no-project --with ruff==…`, utan dev-beroende i projektet)
      och med `required-version = "==0.17.8"` i `ruff.toml`. 0.17.8 hade funnits längre än
      Dependabots sju dagar när den valdes.
+   - Inget steg i jobbet *Arbetssättets verktyg*, och inte heller jobbet självt, får ha
+     `continue-on-error` eller `if`, oavsett värde, så att ett fynd inte kan döljas (ägarens
+     beslut 2026-12-28, issue #34). Ett prov fäller nycklarna. Provet körs i samma jobb. Om
+     pytest-steget eller jobbet hoppas över, eller om pytest-steget har `continue-on-error`,
+     stoppar det därför inte ändringen i CI. Då fångas den bara när proven körs på annat håll
+     eller i granskningen.
 
 6. **Lint av skalskript med shellcheck** (ägarens beslut 2026-12-28, issue #30).
    - shellcheck körs med uv ur PyPI-paketet `shellcheck-py`, som ruff:
@@ -131,6 +137,7 @@ brutet i ett projekt.
      shebang, utom `.specify/`, där Spec Kit lägger sina egna. Ett prov fallerar om ett skript
      inte omfattas av båda kommandona. Ett projekt lägger till sina egna skript på båda
      ställena och i sin `Makefile`, som provet inte läser.
+   - Förbudet mot `continue-on-error` och `if` i punkt 5 gäller också det här steget (issue #34).
    - Valdes bort: `brew install shellcheck`, som följer den senaste versionen, den
      förinstallerade i `ubuntu-latest`, som är 0.9.0 och saknar SC2337, och den officiella
      binären med kontrollsumma, som kräver egen kod för nedladdningen per plattform.
