@@ -5,6 +5,9 @@ beslutet. Ruffversionen är fast och står på tre ställen som provet håller l
 `required-version` i `ruff.toml`, steget i jobbet *Arbetssättets verktyg* och målet `lint` i
 Makefile-exemplet i `docs/grindar.md`. Att `target-version` stämmer med `.python-version`
 prövas i `test_pythonversion.py`.
+
+Ruffsteget i jobbet kör exakt beslutets två rader, så att inget på raderna eller runt dem kan
+dölja ett fynd (issue #35). Nycklarna som kan dölja ett fel prövas i `test_ci_stegvillkor.py`.
 """
 
 from __future__ import annotations
@@ -62,6 +65,13 @@ UNDANTAGSFALLEN = [
 WITH_RUFF = re.compile(r"--with\s+ruff==(\S+)")
 EXAKT_VERSION = re.compile(r"==(\d+\.\d+\.\d+)")
 
+# Ruffstegets rader i beslutet, med … i stället för versionen, som versionsprovet håller lika.
+RUFFRADERNA = [
+    "uv run --no-project --with ruff==… ruff check .",
+    "uv run --no-project --with ruff==… ruff format --check .",
+]
+RUFFVERSIONEN = re.compile(r"(?<=--with ruff==)\d+\.\d+\.\d+(?= )")
+
 
 # --- Läsa ställena ----------------------------------------------------------------------------
 
@@ -72,10 +82,15 @@ def _ruff_toml(rot: Path = ROT) -> dict[str, Any]:
     return tomllib.loads(fil.read_text(encoding="utf-8"))
 
 
-def _verktygsjobbets_text(rot: Path = ROT) -> str:
+def _verktygsjobbets_kommandon(rot: Path = ROT) -> list[str]:
+    """Texten i `run` för vart och ett av stegen, tom för ett steg utan `run`."""
     flodet: dict[str, Any] = yaml.safe_load((rot / CI).read_text(encoding="utf-8"))
     stegen = flodet["jobs"].get("verktyg", {}).get("steps", [])
-    return "\n".join(str(steg.get("run", "")) for steg in stegen)
+    return [str(steg.get("run", "")) for steg in stegen]
+
+
+def _verktygsjobbets_text(rot: Path = ROT) -> str:
+    return "\n".join(_verktygsjobbets_kommandon(rot))
 
 
 def _lintmalet(rot: Path = ROT) -> str:
@@ -295,6 +310,93 @@ def test_ci_provet_faller_ett_jobb_utan_ruff(
     """Ett temporärt CI-flöde med påhittade steg."""
     _skriv_filer(tmp_path, {CI: flodet})
     assert (kommandot in _verktygsjobbets_text(tmp_path)) is kors
+
+
+# --- Ruffsteget kör exakt beslutets rader -----------------------------------------------------
+
+
+def ruffstegens_rader(rot: Path = ROT) -> list[list[str]]:
+    """Alla rader i vart och ett av stegen som nämner ruff, med … i stället för versionen."""
+    return [
+        RUFFVERSIONEN.sub("…", kommandona).splitlines()
+        for kommandona in _verktygsjobbets_kommandon(rot)
+        if re.search(r"\bruff\b", kommandona)
+    ]
+
+
+def test_ruffsteget_kor_exakt_beslutets_tva_rader() -> None:
+    assert ruffstegens_rader() == [RUFFRADERNA]
+
+
+CHECK, FORMAT = (raden.replace("…", "1.2.3") for raden in RUFFRADERNA)
+
+
+def _ci_med_rader(stegen: list[list[str]], jobbet: str = "verktyg") -> str:
+    """Ett flöde där jobbet har ett steg per lista med rader."""
+    texterna = [
+        "      - run: |\n" + "".join(f"          {raden}\n" for raden in raderna)
+        for raderna in stegen
+    ]
+    return f"jobs:\n  {jobbet}:\n    steps:\n{''.join(texterna)}"
+
+
+def test_radprovet_godtar_beslutets_rader_bredvid_andra_steg(tmp_path: Path) -> None:
+    _skriv_filer(tmp_path, {CI: _ci_med_rader([["prov"], [CHECK, FORMAT], ["lint"]])})
+    assert ruffstegens_rader(tmp_path) == [RUFFRADERNA]
+
+
+@pytest.mark.parametrize(
+    "stegen",
+    [
+        [[f"{CHECK} || true", FORMAT]],
+        [[CHECK, f"{FORMAT} || true"]],
+        [[f"{CHECK}; true", FORMAT]],
+        [[CHECK, f"{FORMAT}; true"]],
+        [[f"{CHECK} | cat", FORMAT]],
+        [[CHECK, f"{FORMAT} | cat"]],
+        [[f"{CHECK} --exit-zero", FORMAT]],
+        [["set +e", CHECK, FORMAT]],
+        [[CHECK, FORMAT, "true"]],
+        [[f"{CHECK}/scripts", FORMAT]],
+        [[CHECK, f"{FORMAT}/scripts"]],
+        [[CHECK.replace("--no-project ", ""), FORMAT]],
+        [[CHECK]],
+        [[FORMAT]],
+        [[f"# {CHECK}", FORMAT]],
+        [[CHECK], [FORMAT]],
+        [[CHECK, FORMAT], [f"{CHECK} || true"]],
+        [["prov"]],
+    ],
+    ids=[
+        "check-eller-true",
+        "format-eller-true",
+        "check-semikolon-true",
+        "format-semikolon-true",
+        "check-ror",
+        "format-ror",
+        "exit-zero",
+        "set-plus-e",
+        "extra-rad-sist",
+        "check-smalare-sokvag",
+        "format-smalare-sokvag",
+        "utan-no-project",
+        "utan-format",
+        "utan-check",
+        "bortkommenterad-check",
+        "raderna-i-var-sitt-steg",
+        "ruff-i-ett-steg-till",
+        "utan-ruffsteg",
+    ],
+)
+def test_radprovet_faller_andra_rader_an_beslutets(tmp_path: Path, stegen: list[list[str]]) -> None:
+    """Varje annan rad i ruffsteget än beslutets två fälls (R1 punkt 5, issue #35)."""
+    _skriv_filer(tmp_path, {CI: _ci_med_rader(stegen)})
+    assert ruffstegens_rader(tmp_path) != [RUFFRADERNA]
+
+
+def test_radprovet_faller_ruffsteget_i_ett_annat_jobb(tmp_path: Path) -> None:
+    _skriv_filer(tmp_path, {CI: _ci_med_rader([[CHECK, FORMAT]], jobbet="annat")})
+    assert ruffstegens_rader(tmp_path) == []
 
 
 # --- Den enda ruffkonfigurationen -------------------------------------------------------------
