@@ -128,8 +128,9 @@ brutet i ett projekt.
      - Ruffsteget kör exakt två rader, `ruff check .` och `ruff format --check .` med
        `uv run --no-project --with ruff==…` före. Då faller också `|| true`, `; true`, ett rör,
        `--exit-zero`, `set +e` och en smalare sökväg.
-   - Utan prov: `|| true` på pytest-steget, eftersom provet körs i samma steg, och `set +e` i
-     shellchecksteget (punkt 6). De fångas i granskningen. Begränsningen ovan gäller också
+   - Utan prov: `|| true` på pytest-steget, eftersom provet körs i samma steg, `set +e` i
+     shellchecksteget (punkt 6) och `working-directory`, som kan ge ruff en smalare sökväg. De
+     fångas i granskningen. Begränsningen ovan gäller också
      `shell` på pytest-steget.
 
 6. **Lint av skalskript med shellcheck** (ägarens beslut 2026-12-28, issue #30).
