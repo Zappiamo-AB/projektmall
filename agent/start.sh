@@ -240,8 +240,10 @@ esac
 # En tidigare session ska inte ha lämnat ett eget repo eller en undermodul i worktreen.
 # git status läser en sådan konfiguration, också utanför sandlådan.
 EGET_REPO="Worktreen innehåller ett eget repo eller en undermodul. Ta bort det före start."
-[ -z "$(find "${WORKTREE}" -mindepth 2 -name .git -not -path "${WORKTREE}/.git/*" -print -quit)" ] ||
-  avbryt "${EGET_REPO}"
+# Svaret läses till en variabel, så att felkoden från find når starten.
+EGNA_REPON="$(find "${WORKTREE}" -mindepth 2 -name .git -not -path "${WORKTREE}/.git/*" -print -quit)" ||
+  avbryt "Kunde inte söka igenom worktreen med find: ${WORKTREE}"
+[ -z "${EGNA_REPON}" ] || avbryt "${EGET_REPO}"
 # Listan läses till en variabel och söks utan pipe (SC2337), så att gits felkod når starten.
 # En undermodul har läget 160000 först på raden.
 INDEXET="$(git -C "${WORKTREE}" ls-files --stage)" ||

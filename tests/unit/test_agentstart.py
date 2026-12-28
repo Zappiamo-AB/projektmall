@@ -25,6 +25,7 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -498,3 +499,35 @@ def test_starten_avbryter_nar_git_ls_files_misslyckas(starten: Starten) -> None:
     assert resultat.returncode != 0, resultat.stderr
     assert not _sessionen_startade(starten), _anropen(starten)
     assert any("worktreens index" in rad for rad in _startens_fel(resultat)), resultat.stderr
+
+
+def test_starten_avbryter_nar_find_misslyckas(starten: Starten) -> None:
+    """Felkoden från find når starten, som avbryter med ett eget fel (issue #31)."""
+    _skriv_programmet(starten.bin / "find", "#!/bin/sh\necho 'find: falskt fel' >&2\nexit 1\n")
+
+    resultat = _starta(starten)
+
+    assert resultat.returncode != 0, resultat.stderr
+    assert not _sessionen_startade(starten), _anropen(starten)
+    assert any("söka igenom worktreen" in rad for rad in _startens_fel(resultat)), resultat.stderr
+
+
+@pytest.fixture
+def olasbar_katalog(starten: Starten) -> Iterator[Path]:
+    """En katalog i worktreen utan rättigheter. De återställs, så att pytest kan städa."""
+    katalogen = starten.worktree / "olasbar"
+    katalogen.mkdir()
+    katalogen.chmod(0o000)
+    yield katalogen
+    katalogen.chmod(0o700)
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root kan läsa katalogen")
+@pytest.mark.usefixtures("olasbar_katalog")
+def test_starten_avbryter_nar_en_katalog_i_worktreen_inte_gar_att_lasa(starten: Starten) -> None:
+    """Det riktiga find ger en felkod för en oläsbar katalog, och starten avbryter (issue #31)."""
+    resultat = _starta(starten)
+
+    assert resultat.returncode != 0, resultat.stderr
+    assert not _sessionen_startade(starten), _anropen(starten)
+    assert any("söka igenom worktreen" in rad for rad in _startens_fel(resultat)), resultat.stderr
