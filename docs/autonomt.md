@@ -399,8 +399,8 @@ gjort och fråga. Huvudagenten eller ägaren ombaserar utanför sandlådan.
   inte utan kontrollen.
 - **Cacharna börjar tomma i varje session.** Första körningen av språkets verktyg tar därför
   längre tid än i en vanlig session.
-- **Bara i en egen worktree.** Starten vägrar i huvudutcheckningen, och om worktreen har ett
-  eget repo eller en undermodul.
+- **Bara i en egen worktree.** Starten vägrar i huvudutcheckningen, om worktreen har ett
+  eget repo eller en undermodul, och om worktreens index inte går att läsa.
 - **Git kan inte ändra repots inställningar.** `git config` utan `--global`, `git remote add`
   och `git branch --set-upstream-to` nekas. Sessionens egna inställningar ligger i agentens
   katalog.
