@@ -4,7 +4,8 @@
 # - "Arbetssättets verktyg" kör proven för hookarna och skripten i scripts/ med golvet i
 #   .python-version, som uv läser, oavsett projektets språk (beslut R1). Proven kontrollerar också
 #   att uppgifts-id:na är unika i alla specs/*/tasks.md (beslut R5). Jobbet kör också ruff check
-#   och ruff format --check med reglerna i ruff.toml och den fasta versionen (beslut R1 punkt 5).
+#   och ruff format --check med reglerna i ruff.toml och den fasta versionen (beslut R1 punkt 5),
+#   och shellcheck på skalskripten med en fast version (beslut R1 punkt 6).
 # - "Projektets kontroller" kör `make check`, som är projektets gemensamma gränssnitt för lint,
 #   typkontroll, arkitektur och tester. Mallen har ingen Makefile, så jobbet säger det och är grönt.
 #   Ett projekt ska ha en Makefile med målet check innan första PR:en med kod. Jobbet räknar
@@ -50,6 +51,8 @@ jobs:
         run: |
           uv run --no-project --with ruff==0.17.8 ruff check .
           uv run --no-project --with ruff==0.17.8 ruff format --check .
+      - name: Lint av skalskripten med shellcheck
+        run: uv run --no-project --with shellcheck-py==0.12.0.1 shellcheck --norc agent/*.sh
 
   projekt:
     name: Projektets kontroller

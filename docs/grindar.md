@@ -111,9 +111,10 @@ pythonversion:  ## Arbetssättets skript och grindarna kräver golvet i .python-
 install: pythonversion  ## Projektets beroenden
 	uv sync
 
-lint:  ## ruff med reglerna i ruff.toml och den fasta versionen, som i CI (R1 punkt 5)
+lint:  ## ruff med reglerna i ruff.toml och shellcheck, med fasta versioner som i CI (R1 punkt 5 och 6)
 	uv run --no-project --with ruff==0.17.8 ruff check .
 	uv run --no-project --with ruff==0.17.8 ruff format --check .
+	uv run --no-project --with shellcheck-py==0.12.0.1 shellcheck --norc agent/*.sh
 
 test:  ## Testerna med täckning per nivå i .tackning/
 	mkdir -p .tackning
@@ -154,6 +155,13 @@ arbetssättets skript och projektets kod. Lägg projektets ruffregler där, inte
 inställningarna. `target-version` i `ruff.toml` ska stämma med `.python-version`, som ruff inte
 läser, och ruffversionen står på tre ställen som ett prov håller lika: `required-version` i
 `ruff.toml`, målet `lint` och steget i jobbet *Arbetssättets verktyg* (R1 punkt 5).
+
+Målet `lint` kör också shellcheck på skalskripten, med samma rad som steget i jobbet
+*Arbetssättets verktyg*. uv hämtar shellcheck ur paketet `shellcheck-py`, så inget behöver
+installeras. Lägg till projektets egna skalskript sist på raden på båda ställena. Ett prov håller
+versionen lika och fallerar om ett skalskript i git saknas på någon av raderna. `--norc` gör att
+ingen `.shellcheckrc` eller `.editorconfig` kan stänga av regler, och ett undantag i ett skript
+kräver ägarens ja (R1 punkt 6).
 
 Arkitekturgrindens historik behöver hela gitloggen och `origin/main`. Jobbet *Projektets
 kontroller* i `.github/workflows/ci.yml` hämtar därför med `fetch-depth: 0`. Grenens commits
