@@ -132,8 +132,8 @@ brutet i ett projekt.
        `--exit-zero`, `set +e` och en smalare sökväg.
    - Utan prov: `|| true` på pytest-steget, eftersom provet körs i samma steg, andra
      rader i shellchecksteget (punkt 6), till exempel `set +e` eller `exit 0`, och
-     `working-directory`, som kan ge ruff en smalare sökväg. De fångas i granskningen. Begränsningen ovan gäller också
-     `shell` på pytest-steget.
+     `working-directory`, som kan ge ruff en smalare sökväg. De fångas i granskningen.
+     Begränsningen ovan gäller också `shell` på pytest-steget.
 
 6. **Lint av skalskript med shellcheck** (ägarens beslut 2026-12-28, issue #30).
    - shellcheck körs med uv ur PyPI-paketet `shellcheck-py`, som ruff:

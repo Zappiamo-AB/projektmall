@@ -10,8 +10,10 @@ Provet läser `ci.yml` utan att köra något. Ruffstegets rader prövas i `test_
 
 Begränsning: provet körs i samma jobb. Om pytest-steget eller jobbet hoppas över, eller om
 pytest-steget har `continue-on-error` eller ett `shell` som döljer felet, stoppar det därför inte
-ändringen i CI. Då fångas den bara när proven körs på annat håll eller i granskningen. `|| true`
-på pytest-steget och `set +e` i shellchecksteget har inget prov och fångas i granskningen.
+ändringen i CI. Då fångas den bara när proven körs på annat håll eller i granskningen.
+
+Utan prov: `|| true` på pytest-steget, andra rader i shellchecksteget, till exempel `set +e` eller
+`exit 0`, och `working-directory`, som kan ge ruff en smalare sökväg. De fångas i granskningen.
 """
 
 from __future__ import annotations
