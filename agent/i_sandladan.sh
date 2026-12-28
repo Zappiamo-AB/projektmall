@@ -59,7 +59,7 @@ esac
 PYTHONVERSION="${PYTHONVERSION%"${RATTELSEN}"}"
 TOLKEN="/opt/homebrew/bin/python${PYTHONVERSION}"
 if [ ! -x "${TOLKEN}" ]; then
-  echo "i_sandladan: ${TOLKEN} saknas (docs/autonomt.md)." >&2
+  echo "i_sandladan: ${TOLKEN} saknas. Installera med: brew install python@${PYTHONVERSION} (docs/autonomt.md)" >&2
   exit 1
 fi
 
