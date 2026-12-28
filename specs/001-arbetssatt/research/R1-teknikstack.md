@@ -64,6 +64,17 @@ brutet i ett projekt.
    - Målet `pythonversion` jämför `python3` med filen, och CI-jobbet *Arbetssättets verktyg*
      låter uv läsa filen i stället för att ange versionen. Ett prov som bara körs i GitHub
      Actions visar att tolken där har versionen i filen.
+   - CI-jobben *Projektets kontroller* och *Måtten i PR:en* kör `python3` direkt, i `make check`
+     och i stegen för måtten, så `uv run` räcker inte där. De installerar tolken med
+     `actions/setup-python` och `python-version-file: .python-version` direkt efter
+     utcheckningen, så att den står först i PATH för alla steg som följer (ägarens beslut
+     2026-12-27, issue #20). setup-uv:s `python-version` åsidosätter `.python-version` och
+     används inte. *Måtten i PR:en* läser filen från `main`, som den checkar ut, och kör
+     alltså både tolken och skripten från `main`. Ett steg i båda jobben fäller jobbet om
+     `python3` inte har `3.NN` ur filen, och ett prov kontrollerar stegen i `ci.yml`.
+   - *Projektets kontroller* installerar också uv med samma version och samma fästa
+     setup-uv som *Arbetssättets verktyg*, eftersom Makefile-exemplet kör `uv sync` och
+     `uv run` (ägarens beslut 2026-12-27, issue #20: "Inkludera uv-installation här.").
    - Kommentarer och dokument hänvisar till golvet i `.python-version` i stället för att
      upprepa siffran. Ett prov fallerar om versionen står hårdkodad i arbetssättets filer
      (`scripts/`, `agent/`, `.claude/`, `.github/`, `docs/`, `tests/unit/`, `README.md` och

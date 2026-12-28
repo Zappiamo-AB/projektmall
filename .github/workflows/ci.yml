@@ -8,9 +8,12 @@
 # - "Projektets kontroller" kör `make check`, som är projektets gemensamma gränssnitt för lint,
 #   typkontroll, arkitektur och tester. Mallen har ingen Makefile, så jobbet säger det och är grönt.
 #   Ett projekt ska ha en Makefile med målet check innan första PR:en med kod. Jobbet räknar
-#   också grindarnas mått och sparar dem som artefakten matt (beslut R8).
+#   också grindarnas mått och sparar dem som artefakten matt (beslut R8). Jobbet installerar
+#   tolken ur .python-version med setup-python, fäller sig om python3 har en annan version, och
+#   installerar uv som "Arbetssättets verktyg" (beslut R1 punkt 4).
 #
-# Jobbet "Måtten i PR:en" skriver måtten som en kommentar på PR:en, med skripten från main.
+# Jobbet "Måtten i PR:en" skriver måtten som en kommentar på PR:en, med skripten från main och
+# tolken ur .python-version på main, som setup-python installerar (beslut R1 punkt 4).
 #
 # Utcheckningarna sparar inte jobbets token i .git/config, där koden som jobbet kör kan läsa den.
 name: CI
@@ -58,8 +61,25 @@ jobs:
           persist-credentials: false
           # Hela gitloggen och origin/main, som arkitekturgrindens historik läser (beslut R8).
           fetch-depth: 0
-      # [PROJEKT: installera språkets verktyg här, till exempel actions/setup-go eller
+      # Tolken ur .python-version först i PATH för make check och måtten, och uv som i
+      # Arbetssättets verktyg, för Makefile-exemplets uv sync och uv run. Närmast före make check
+      # fäller ett steg jobbet om python3 inte har versionen i filen, så att det kontrollerar
+      # samma PATH som make check får (beslut R1 punkt 4).
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with:
+          version: "0.14.0"
+      # [PROJEKT: installera språkets övriga verktyg här, till exempel actions/setup-go eller
       # dtolnay/rust-toolchain, fäst med commitens SHA och taggen i en kommentar.]
+      - name: Pythonversionen stämmer med .python-version
+        run: >-
+          python3 -c 'import sys;
+          filens = ".".join(open(".python-version").read().strip().split(".")[:2]);
+          tolkens = "%d.%d" % sys.version_info[:2];
+          print("python3 är", sys.version.split()[0], "och .python-version har", filens);
+          tolkens == filens or sys.exit("python3 har inte versionen i .python-version (R1 punkt 4)")'
       - name: make check
         run: |
           if [ -f Makefile ] && grep -q '^check:' Makefile; then
@@ -118,6 +138,17 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
+      # Tolken ur .python-version på main, som skripten också kommer från (beslut R1 punkt 4).
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - name: Pythonversionen stämmer med .python-version
+        run: >-
+          python3 -c 'import sys;
+          filens = ".".join(open(".python-version").read().strip().split(".")[:2]);
+          tolkens = "%d.%d" % sys.version_info[:2];
+          print("python3 är", sys.version.split()[0], "och .python-version har", filens);
+          tolkens == filens or sys.exit("python3 har inte versionen i .python-version (R1 punkt 4)")'
       - name: Hämta måtten
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         continue-on-error: true
