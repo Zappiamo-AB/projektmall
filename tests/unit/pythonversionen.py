@@ -9,6 +9,7 @@ prov fallerar om den står någon annanstans än i filen (`test_pythonversion.py
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 ROT = Path(__file__).resolve().parents[2]
@@ -47,6 +48,11 @@ GILTIGA_RATTELSEDELAR = ("", RATTELSEN, "16")
 GILTIGA_FORMAT = ("3.NN", "3.NN.N", "3.NN.NN")
 RATTELSEDELAR = GILTIGA_RATTELSEDELAR[1:]
 RATTELSEDELARNAS_FORMAT = GILTIGA_FORMAT[1:]
+# Uppmaningen att installera tolken när den saknas (issue #19), med versionen som den står.
+BREW_UPPMANINGEN = re.compile(r"brew install python@(3\.\d+(?:\.\d+)?)")
+# Efter sökvägen till tolken får inte en rättelsedel följa, men gärna en punkt som avslutar
+# meningen.
+INGEN_RATTELSEDEL_EFTER = r"(?!\.?\d)"
 
 
 def version() -> str:
@@ -64,6 +70,16 @@ def nasta_version() -> str:
     """En annan version än repots, för proven som byter versionen i filen."""
     huvud, del_ = version().split(".")
     return f"{huvud}.{int(del_) + 1}"
+
+
+def brew_uppmaningarna(text: str) -> list[str]:
+    """Versionerna i varje `brew install python@<version>` i texten (issue #19)."""
+    return BREW_UPPMANINGEN.findall(text)
+
+
+def namner_tolken(text: str, tolken: str) -> bool:
+    """Om texten nämner tolkens hela sökväg, utan en rättelsedel efter (issue #19)."""
+    return re.search(re.escape(tolken) + INGEN_RATTELSEDEL_EFTER, text) is not None
 
 
 def med_rattelse(version_: str, rattelse: str = RATTELSEN) -> str:
