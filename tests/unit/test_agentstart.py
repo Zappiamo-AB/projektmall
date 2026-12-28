@@ -426,3 +426,57 @@ def test_en_felaktig_pythonversionsfil_stoppar_starten_innan_tolken_kors(
     assert resultat.returncode != 0, resultat.stderr
     assert not _sessionen_startade(starten), _anropen(starten)
     assert not _tolkens_anrop(starten), _anropen(starten)
+
+
+# --- Kontrollen av undermoduler (issue #28) ------------------------------------------------
+
+
+FALSK_GIT = """#!/bin/sh
+case " $* " in
+*" ls-files "*)
+  {ls_files}
+  ;;
+esac
+exec "{git}" "$@"
+"""
+
+UNDERMODULEN = f"160000 {'a' * 40} 0\tundermodul\n"
+VANLIGA_FILER = "".join(
+    f"100644 {'b' * 40} 0\tvanlig/{nummer:05d}.txt\n" for nummer in range(20000)
+)
+
+
+def _med_falsk_git(starten: Starten, ls_files: str) -> None:
+    """En git först i PATH som kör `ls_files` för `git ls-files` och annars riktiga git."""
+    git = shutil.which("git") or "/usr/bin/git"
+    _skriv_programmet(starten.bin / "git", FALSK_GIT.format(ls_files=ls_files, git=git))
+
+
+def _startens_fel(resultat: subprocess.CompletedProcess[str]) -> list[str]:
+    return [rad for rad in resultat.stderr.splitlines() if rad.startswith("start: ")]
+
+
+def test_en_undermodul_i_worktreen_stoppar_starten_innan_sessionen_startar(
+    starten: Starten, tmp_path: Path
+) -> None:
+    """Pipefail-race i kontrollen av undermoduler enligt SC2337 (issue #28)."""
+    listan = tmp_path / "ls-files.txt"
+    listan.write_text(UNDERMODULEN + VANLIGA_FILER, encoding="utf-8")
+    _med_falsk_git(starten, f'exec cat "{listan}"')
+
+    resultat = _starta(starten)
+
+    assert resultat.returncode != 0, resultat.stderr
+    assert not _sessionen_startade(starten), _anropen(starten)
+    assert any("undermodul" in rad for rad in _startens_fel(resultat)), resultat.stderr
+
+
+def test_starten_avbryter_nar_git_ls_files_misslyckas(starten: Starten) -> None:
+    """Utan svar från git är kontrollen av undermoduler inte gjord (issue #28)."""
+    _med_falsk_git(starten, "echo 'fatal: falskt fel' >&2; exit 128")
+
+    resultat = _starta(starten)
+
+    assert resultat.returncode != 0, resultat.stderr
+    assert not _sessionen_startade(starten), _anropen(starten)
+    assert _startens_fel(resultat), resultat.stderr
