@@ -124,13 +124,15 @@ brutet i ett projekt.
        `jobs.<job_id>.steps[*].shell`). Andra nycklar under `defaults.run`, som
        `working-directory`, är tillåtna.
      - `needs` på jobbet. Fallerar jobbet det beror på hoppas det här jobbet över, och då
-       blockerar det kanske inte en merge.
+       blockerar det kanske inte en merge
+       (docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks,
+       "Handling skipped but required checks").
      - Ruffsteget kör exakt två rader, `ruff check .` och `ruff format --check .` med
        `uv run --no-project --with ruff==…` före. Då faller också `|| true`, `; true`, ett rör,
        `--exit-zero`, `set +e` och en smalare sökväg.
-   - Utan prov: `|| true` på pytest-steget, eftersom provet körs i samma steg, `set +e` i
-     shellchecksteget (punkt 6) och `working-directory`, som kan ge ruff en smalare sökväg. De
-     fångas i granskningen. Begränsningen ovan gäller också
+   - Utan prov: `|| true` på pytest-steget, eftersom provet körs i samma steg, andra
+     rader i shellchecksteget (punkt 6), till exempel `set +e` eller `exit 0`, och
+     `working-directory`, som kan ge ruff en smalare sökväg. De fångas i granskningen. Begränsningen ovan gäller också
      `shell` på pytest-steget.
 
 6. **Lint av skalskript med shellcheck** (ägarens beslut 2026-12-28, issue #30).
