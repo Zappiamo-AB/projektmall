@@ -112,9 +112,10 @@ brutet i ett projekt.
      Dependabots sju dagar när den valdes.
    - Inget steg i jobbet *Arbetssättets verktyg*, och inte heller jobbet självt, får ha
      `continue-on-error` eller `if`, oavsett värde, så att ett fynd inte kan döljas (ägarens
-     beslut 2026-12-28, issue #34). Ett prov fäller nycklarna. Provet körs i samma jobb, så om
-     pytest-steget eller jobbet hoppas över fångas det bara när proven körs på annat håll eller
-     i granskningen.
+     beslut 2026-12-28, issue #34). Ett prov fäller nycklarna. Provet körs i samma jobb. Om
+     pytest-steget eller jobbet hoppas över, eller om pytest-steget har `continue-on-error`,
+     stoppar det därför inte ändringen i CI. Då fångas den bara när proven körs på annat håll
+     eller i granskningen.
 
 6. **Lint av skalskript med shellcheck** (ägarens beslut 2026-12-28, issue #30).
    - shellcheck körs med uv ur PyPI-paketet `shellcheck-py`, som ruff:

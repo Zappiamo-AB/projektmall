@@ -3,8 +3,9 @@
 Varken stegen eller jobbet får ha `continue-on-error` eller `if`, oavsett värde, så att ett fynd
 inte kan döljas. Provet läser `ci.yml` utan att köra något.
 
-Begränsning: provet körs i samma jobb. Om pytest-steget eller jobbet hoppas över körs provet inte
-i CI, och då fångas det bara när proven körs på annat håll eller i granskningen.
+Begränsning: provet körs i samma jobb. Om pytest-steget eller jobbet hoppas över, eller om
+pytest-steget har `continue-on-error`, stoppar det därför inte ändringen i CI. Då fångas den bara
+när proven körs på annat håll eller i granskningen.
 """
 
 from __future__ import annotations
