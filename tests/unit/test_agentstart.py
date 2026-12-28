@@ -428,7 +428,7 @@ def test_en_felaktig_pythonversionsfil_stoppar_starten_innan_tolken_kors(
     assert not _tolkens_anrop(starten), _anropen(starten)
 
 
-# --- Kontrollen av undermoduler (issue #28) ------------------------------------------------
+# --- Kontrollen av eget repo och undermoduler (issue #28) ----------------------------------
 
 
 FALSK_GIT = """#!/bin/sh
@@ -456,12 +456,30 @@ def _startens_fel(resultat: subprocess.CompletedProcess[str]) -> list[str]:
     return [rad for rad in resultat.stderr.splitlines() if rad.startswith("start: ")]
 
 
-def test_en_undermodul_i_worktreen_stoppar_starten_innan_sessionen_startar(
-    starten: Starten, tmp_path: Path
+def test_ett_eget_repo_i_worktreen_stoppar_starten_innan_sessionen_startar(
+    starten: Starten,
 ) -> None:
-    """Pipefail-race i kontrollen av undermoduler enligt SC2337 (issue #28)."""
+    (starten.worktree / "katalog" / ".git").mkdir(parents=True)
+
+    resultat = _starta(starten)
+
+    assert resultat.returncode != 0, resultat.stderr
+    assert not _sessionen_startade(starten), _anropen(starten)
+    assert any("eget repo" in rad for rad in _startens_fel(resultat)), resultat.stderr
+
+
+@pytest.mark.parametrize(
+    "indexet",
+    [UNDERMODULEN + VANLIGA_FILER, VANLIGA_FILER + UNDERMODULEN],
+    ids=["forst", "efter_vanliga_filer"],
+)
+def test_en_undermodul_i_worktreen_stoppar_starten_innan_sessionen_startar(
+    indexet: str, starten: Starten, tmp_path: Path
+) -> None:
+    """Undermodulen hittas var den än står i listan. Fallet med den först prövar pipefail-racet
+    enligt SC2337 (issue #28)."""
     listan = tmp_path / "ls-files.txt"
-    listan.write_text(UNDERMODULEN + VANLIGA_FILER, encoding="utf-8")
+    listan.write_text(indexet, encoding="utf-8")
     _med_falsk_git(starten, f'exec cat "{listan}"')
 
     resultat = _starta(starten)
