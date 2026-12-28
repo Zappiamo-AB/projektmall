@@ -32,12 +32,16 @@ import pytest
 from pythonversionen import (
     FELAKTIGA,
     FILNAMN,
+    GILTIGA_FORMAT,
+    GILTIGA_RATTELSEDELAR,
     HOMEBREWS_PYTHON,
     RATTELSEDELAR,
     RATTELSEDELARNAS_FORMAT,
+    brew_uppmaningarna,
     felaktigt_innehall,
     med_rattelse,
     naiva_tolkar,
+    namner_tolken,
     nasta_version,
     skriv_versionen,
     version,
@@ -338,13 +342,21 @@ def test_starten_kor_skripten_med_den_fasta_tolken_och_e_s(starten: Starten) -> 
     assert _skripten_som_tolken_korde(starten) == {"agentprojekt.py", "agentprofil.py"}, anropen
 
 
-def test_utan_den_fasta_tolken_avbryter_starten(starten: Starten, tmp_path: Path) -> None:
+@pytest.mark.parametrize("rattelse", GILTIGA_RATTELSEDELAR, ids=GILTIGA_FORMAT)
+def test_utan_den_fasta_tolken_avbryter_starten(
+    rattelse: str, starten: Starten, tmp_path: Path
+) -> None:
+    """Felet nämner tolkens hela sökväg och `brew install python@3.NN`, också när klonens fil
+    har en rättelsedel (issue #19, beslut R1 punkt 4)."""
+    skriv_versionen(_klonen(starten.hem), med_rattelse(version(), rattelse))
     _byt_tolken(starten.hem, tmp_path / "saknas")
 
     resultat = _starta(starten)
 
     assert resultat.returncode != 0, resultat.stderr
     assert not _sessionen_startade(starten), _anropen(starten)
+    assert namner_tolken(resultat.stderr, f"{tmp_path}/saknas/python{version()}"), resultat.stderr
+    assert brew_uppmaningarna(resultat.stderr) == [version()], resultat.stderr
 
 
 # --- Tolkens version står i klonens .python-version (beslut R1 punkt 4, issue #21) ----------
