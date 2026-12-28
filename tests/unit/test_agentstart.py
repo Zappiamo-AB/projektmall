@@ -498,3 +498,14 @@ def test_starten_avbryter_nar_git_ls_files_misslyckas(starten: Starten) -> None:
     assert resultat.returncode != 0, resultat.stderr
     assert not _sessionen_startade(starten), _anropen(starten)
     assert any("worktreens index" in rad for rad in _startens_fel(resultat)), resultat.stderr
+
+
+def test_starten_avbryter_nar_find_misslyckas(starten: Starten) -> None:
+    """Felkoden från find når starten, som avbryter med ett eget fel (issue #31)."""
+    _skriv_programmet(starten.bin / "find", "#!/bin/sh\necho 'find: falskt fel' >&2\nexit 1\n")
+
+    resultat = _starta(starten)
+
+    assert resultat.returncode != 0, resultat.stderr
+    assert not _sessionen_startade(starten), _anropen(starten)
+    assert any("söka igenom worktreen" in rad for rad in _startens_fel(resultat)), resultat.stderr
