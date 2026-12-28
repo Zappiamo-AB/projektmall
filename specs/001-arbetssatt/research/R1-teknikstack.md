@@ -111,6 +111,29 @@ brutet i ett projekt.
      och med `required-version = "==0.17.8"` i `ruff.toml`. 0.17.8 hade funnits längre än
      Dependabots sju dagar när den valdes.
 
+6. **Lint av skalskript med shellcheck** (ägarens beslut 2026-12-28, issue #30).
+   - shellcheck körs med uv ur PyPI-paketet `shellcheck-py`, som ruff:
+     `uv run --no-project --with shellcheck-py==… shellcheck --norc agent/*.sh`. Samma rad står
+     i ett steg i jobbet *Arbetssättets verktyg* och i målet `lint` i Makefile-exemplet, och
+     ingen separat installation behövs.
+   - Versionen är fast, 0.12.0.1, som innehåller shellcheck 0.12.0. Ett prov håller den lika på
+     båda ställena. shellchecks README rekommenderar en bestämd version i CI, så att en ny
+     version med nya varningar inte fäller bygget. 0.12.0 är den första versionen med SC2337
+     (issue #28). Både den och paketet hade funnits längre än Dependabots sju dagar när de
+     valdes. Dependabot bevakar inte versionen.
+   - Paketet ges inte ut av shellchecks utvecklare. Binärerna i paketen för macOS arm64 och
+     Linux x86_64 var identiska med dem i den officiella releasen v0.12.0 (SHA-256,
+     kontrollerat 2026-12-28). Jämförelsen görs om vid ett versionsbyte.
+   - Alla standardregler gäller, också nivåerna `info` och `style`. `--norc` gör att ingen
+     `.shellcheckrc` eller `.editorconfig` kan stänga av regler. Fynden rättas i koden. Ett
+     undantag kräver ägarens ja och skrivs i skriptet med `# shellcheck disable=` och skälet.
+   - Alla skalskript i git omfattas, med filändelse eller skalets shebang, utom `.specify/`,
+     där Spec Kit lägger sina egna. Ett prov fallerar om ett skript inte omfattas av båda
+     kommandona. Ett projekt lägger till sina egna skript på båda ställena.
+   - Valdes bort: `brew install shellcheck`, som följer den senaste versionen, den
+     förinstallerade i `ubuntu-latest`, som är 0.9.0 och saknar SC2337, och den officiella
+     binären med kontrollsumma, som kräver egen kod för nedladdningen per plattform.
+
 Underlag, kontrollerat 2026-12-26: nono 0.84.0 med basen `python-dev` nekade skrivförsök på
 `/opt/homebrew/.nono-prov`, `/opt/homebrew/lib/python3.12/site-packages/nono-prov.pth` och
 `/opt/homebrew/Cellar/python@3.12/nono-prov` (`Operation not permitted`), medan arbetskatalogen
