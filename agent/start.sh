@@ -239,10 +239,16 @@ esac
   avbryt "Kör först: git config --global safe.bareRepository explicit (docs/autonomt.md)"
 # En tidigare session ska inte ha lämnat ett eget repo eller en undermodul i worktreen.
 # git status läser en sådan konfiguration, också utanför sandlådan.
-if [ -n "$(find "${WORKTREE}" -mindepth 2 -name .git -not -path "${WORKTREE}/.git/*" -print -quit)" ] ||
-  git -C "${WORKTREE}" ls-files --stage | grep -q '^160000 '; then
-  avbryt "Worktreen innehåller ett eget repo eller en undermodul. Ta bort det före start."
-fi
+EGET_REPO="Worktreen innehåller ett eget repo eller en undermodul. Ta bort det före start."
+[ -z "$(find "${WORKTREE}" -mindepth 2 -name .git -not -path "${WORKTREE}/.git/*" -print -quit)" ] ||
+  avbryt "${EGET_REPO}"
+# Listan läses till en variabel och söks utan pipe (SC2337), så att gits felkod når starten.
+# En undermodul har läget 160000 först på raden.
+INDEXET="$(git -C "${WORKTREE}" ls-files --stage)" ||
+  avbryt "Kunde inte läsa worktreens index med git ls-files: ${WORKTREE}"
+case $'\n'"${INDEXET}" in
+*$'\n160000 '*) avbryt "${EGET_REPO}" ;;
+esac
 NAMN="${PROJEKTNAMN}-$(date +%H%M%S)-$$"
 SESSION="${SESSIONER}/$(date +%Y%m%d)-${NAMN}"
 GITCONFIG="${SESSION}/delat/gitconfig"
