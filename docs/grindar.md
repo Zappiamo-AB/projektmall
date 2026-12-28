@@ -158,8 +158,10 @@ läser, och ruffversionen står på tre ställen som ett prov håller lika: `req
 
 Målet `lint` kör också shellcheck på skalskripten, med samma rad som steget i jobbet
 *Arbetssättets verktyg*. uv hämtar shellcheck ur paketet `shellcheck-py`, så inget behöver
-installeras. Lägg till projektets egna skalskript sist på raden på båda ställena. Ett prov håller
-versionen lika och fallerar om ett skalskript i git saknas på någon av raderna. `--norc` gör att
+installeras. I ett projekt står raden på tre ställen: i `ci.yml`, i exemplet ovan och i projektets
+`Makefile`. Lägg till projektets egna skalskript sist på raden på alla tre. Ett prov håller
+versionen lika i `ci.yml` och exemplet och fallerar om ett skalskript i git (sh, bash, dash eller
+ksh) saknas på någon av de två raderna. Det läser inte projektets `Makefile`. `--norc` gör att
 ingen `.shellcheckrc` eller `.editorconfig` kan stänga av regler, och ett undantag i ett skript
 kräver ägarens ja (R1 punkt 6).
 

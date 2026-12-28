@@ -38,7 +38,7 @@ FLAGGORNA = ["--norc"]
 # Miljövariabeln som shellcheck läser extra flaggor ur.
 FLAGGVARIABELN = "SHELLCHECK_OPTS"
 
-# Skalen som shellcheck stöder, som filändelse och i shebang.
+# Skalen som provet gäller enligt beslutet, som filändelse och i shebang.
 SKALEN = {"sh", "bash", "dash", "ksh"}
 SPEC_KITS_KATALOG = ".specify"
 

@@ -127,9 +127,10 @@ brutet i ett projekt.
    - Alla standardregler gäller, också nivåerna `info` och `style`. `--norc` gör att ingen
      `.shellcheckrc` eller `.editorconfig` kan stänga av regler. Fynden rättas i koden. Ett
      undantag kräver ägarens ja och skrivs i skriptet med `# shellcheck disable=` och skälet.
-   - Alla skalskript i git omfattas, med filändelse eller skalets shebang, utom `.specify/`,
-     där Spec Kit lägger sina egna. Ett prov fallerar om ett skript inte omfattas av båda
-     kommandona. Ett projekt lägger till sina egna skript på båda ställena.
+   - Alla skalskript i git för sh, bash, dash och ksh omfattas, med filändelse eller skalets
+     shebang, utom `.specify/`, där Spec Kit lägger sina egna. Ett prov fallerar om ett skript
+     inte omfattas av båda kommandona. Ett projekt lägger till sina egna skript på båda
+     ställena och i sin `Makefile`, som provet inte läser.
    - Valdes bort: `brew install shellcheck`, som följer den senaste versionen, den
      förinstallerade i `ubuntu-latest`, som är 0.9.0 och saknar SC2337, och den officiella
      binären med kontrollsumma, som kräver egen kod för nedladdningen per plattform.
