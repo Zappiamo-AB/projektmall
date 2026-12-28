@@ -389,7 +389,7 @@ def test_radprovet_godtar_beslutets_rader_bredvid_andra_steg(tmp_path: Path) -> 
     ],
 )
 def test_radprovet_faller_andra_rader_an_beslutets(tmp_path: Path, stegen: list[list[str]]) -> None:
-    """Ett temporärt CI-flöde med en påhittad version."""
+    """Varje annan rad i ruffsteget än beslutets två fälls (R1 punkt 5, issue #35)."""
     _skriv_filer(tmp_path, {CI: _ci_med_rader(stegen)})
     assert ruffstegens_rader(tmp_path) != [RUFFRADERNA]
 
