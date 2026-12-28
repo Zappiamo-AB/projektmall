@@ -522,6 +522,7 @@ def olasbar_katalog(starten: Starten) -> Iterator[Path]:
     katalogen.chmod(0o700)
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="root kan läsa katalogen")
 @pytest.mark.usefixtures("olasbar_katalog")
 def test_starten_avbryter_nar_en_katalog_i_worktreen_inte_gar_att_lasa(starten: Starten) -> None:
     """Det riktiga find ger en felkod för en oläsbar katalog, och starten avbryter (issue #31)."""
