@@ -172,6 +172,8 @@ def test_hooken_nekar_att_en_overkatalog_flyttas_eller_tas_bort(
         "cd docs && mv matt ../dist/matt",
         "git -C docs rm -r matt",
         "git -C docs mv matt doman/matt",
+        "git rm -r .",
+        "mv . ../x",
     ],
 )
 def test_hooken_nekar_overkatalogen_hur_den_an_skrivs(kommando: str, projekt: Path) -> None:
@@ -196,6 +198,10 @@ def test_hooken_nekar_overkatalogen_hur_den_an_skrivs(kommando: str, projekt: Pa
         "ln -s src/config .",
         "ln -s src/config",
         "ln -s ../src/matt docs/",
+        "mv src/config . 2>/dev/null",
+        "git mv src/config .",
+        "cp -t . src/config",
+        "mv -t . src/config",
     ],
 )
 def test_hooken_nekar_nar_kallans_namn_i_malkatalogen_ar_skyddat(
@@ -225,9 +231,18 @@ def test_skalet_sager_varfor_och_vad_agenten_ska_gora(kommando: str, projekt: Pa
     assert "fråga ägaren" in skal
 
 
-def test_en_skyddad_fil_har_kvar_sitt_eget_skal(projekt: Path) -> None:
-    skal = _bash("rm config/prisregler.toml", projekt)
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "rm config/prisregler.toml",
+        "cp src/x .claude/a 2>&1",
+        "find src -name x -exec cp {} .claude/ \\;",
+    ],
+)
+def test_det_skyddade_har_kvar_sitt_eget_skal(kommando: str, projekt: Path) -> None:
+    skal = _bash(kommando, projekt)
     assert skal is not None
+    assert "fråga ägaren" in skal
     assert "under sig" not in skal
 
 
@@ -260,6 +275,10 @@ def test_en_skyddad_fil_har_kvar_sitt_eget_skal(projekt: Path) -> None:
         "git add scripts config docs",
         'git commit -m "docs: ny text"',
         "git restore .",
+        "mv src/a config/ 2>/dev/null",
+        "cp src/a config/ 2>&1",
+        "find src -name x -exec mv {} config/ \\;",
+        "cp -r src/. .",
     ],
 )
 def test_hooken_tillater_arbete_i_en_overkatalog(kommando: str, projekt: Path) -> None:

@@ -9,7 +9,8 @@ katalogen för kommandona efter. När kedjan slutar kan nästa kommando stå i k
 började också, eftersom `cd` kan ha misslyckats.
 
 Här finns också sessionen som hooken prövar ett anrop i, med katalogerna som en relativ
-sökväg räknas från.
+sökväg räknas från, och det som känner igen skaltecknen: skiljetecken, omdirigeringar och
+citattecken.
 
 Skriptet använder bara standardbiblioteket och körs med Homebrews Python i versionen i
 `.python-version` (beslut R1).
@@ -55,9 +56,73 @@ def ar_omdirigering(ett: str) -> bool:
     return ">" in ett and set(ett) <= set("<>&|")
 
 
+def utan_omdirigeringar(enkelt: list[str]) -> list[str]:
+    """Kommandot utan `> fil` och `2>&1`, så att det sista argumentet är målet för `mv`."""
+    kvar: list[str] = []
+    hoppa_over = False
+    for ett in enkelt:
+        if ar_omdirigering(ett):
+            # Siffran i `2>` är ett eget ord efter tolkningen.
+            kvar = kvar[:-1] if kvar and kvar[-1].isdigit() else kvar
+        elif not hoppa_over:
+            kvar.append(ett)
+        hoppa_over = ar_omdirigering(ett)
+    return kvar
+
+
 def ar_skiljetecken(ett: str) -> bool:
     """Sant för `;`, `&&`, `|` och parenteser. Ett tomt ord (`''`) är ett vanligt argument."""
     return bool(ett) and set(ett) <= set(SKILJETECKEN) and not ar_omdirigering(ett)
+
+
+def ar_citattecken(citat: str, tecken: str, forra: str) -> bool:
+    """Sant om tecknet öppnar eller stänger ett citat. Efter ett bakstreck gör det inte det,
+    utom inne i enkla citattecken, där bakstrecket är ett vanligt tecken."""
+    if tecken not in "'\"":
+        return False
+    return forra != "\\" or citat == "'"
+
+
+def citat_efter(citat: str, tecken: str, forra: str) -> str:
+    """Vilket citattecken som är öppet efter det här tecknet. Tom text om inget är öppet."""
+    if not ar_citattecken(citat, tecken, forra):
+        return citat
+    if not citat:
+        return tecken
+    return "" if tecken == citat else citat
+
+
+def avslutar_find(kommando: str, plats: int, citat: str) -> bool:
+    """Sant om `;` på platsen inte är ett skiljetecken för skalet: `\\;`, `';'` eller `";"`.
+    Så avslutas `find -exec`. Efter två bakstreck är `;` ett vanligt skiljetecken."""
+    fore = kommando[max(plats - 2, 0) : plats]
+    if not citat:
+        return fore.endswith("\\") and not fore.endswith("\\\\")
+    return fore.endswith(citat) and kommando[plats + 1 : plats + 2] == citat
+
+
+def for_tolken(kommando: str, plats: int, citat: str) -> str:
+    """Tecknet som tolken ska se. `$` och backtick i enkla citattecken blir mellanslag, för
+    där kör skalet inget. Ett `;` som avslutar `find -exec` blir `+`, så att kommandot inte
+    delas där."""
+    tecken = kommando[plats]
+    if citat == "'" and tecken in "$`":
+        return " "
+    if tecken == ";" and avslutar_find(kommando, plats, citat):
+        return "+"
+    return tecken
+
+
+def dolj_for_tolken(kommando: str) -> str:
+    """Kommandot med de tecken utbytta som tolken annars läser fel, se `for_tolken`."""
+    resultat = []
+    citat = ""
+    forra = ""
+    for plats, tecken in enumerate(kommando):
+        citat = citat_efter(citat, tecken, forra)
+        resultat.append(for_tolken(kommando, plats, citat))
+        forra = tecken
+    return "".join(resultat)
 
 
 @dataclass(frozen=True)

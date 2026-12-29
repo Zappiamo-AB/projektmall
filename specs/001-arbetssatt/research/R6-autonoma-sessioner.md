@@ -19,7 +19,9 @@ Del av [research för 001-arbetssatt](../research.md).
 3. Sandlådan skrivskyddar kärnan och projektets skyddade filer, och en `PreToolUse`-hook
    (`scripts/agentskydd.py`) nekar förstörande kommandon, skrivning till skyddade filer, nya
    beroenden och kommandon som når ut ur sessionen, med ett skäl som agenten kan agera på.
-   Hooken är ett skyddsräcke. Gränserna är sandlådan och GitHub.
+   Katalogerna ovanför det skyddade, till och med worktreens rot, går inte att flytta, byta ut
+   eller ta bort, men det oskyddade i dem är skrivbart. Listan räknas fram ur de skyddade
+   posterna (`scripts/agentskyddat.py`). Hooken är ett skyddsräcke. Gränserna är sandlådan och GitHub.
 4. En session får sluta bara när `make check` är grön, efter en fråga till ägaren
    (`python3 scripts/agentskydd.py fraga '…'`) eller när tiden är slut (Stop-hooken
    `scripts/agentstopp.py`). Efter 30 minuter tillåts bara överlämning, och efter 35 minuter
@@ -51,6 +53,11 @@ Spec Kits tillägg hör till kärnan eftersom hookarna där styr arbetssättet, 
 `issuekrav` (R3 punkt 8). Provet som fäller en avstängd hook räcker inte, eftersom en session
 kan ändra provet. Resten av `.specify/` är skrivbart, eftersom Spec Kit skriver `feature.json`
 där (ägarens beslut 2026-12-29, #43).
+
+Ett skydd för en fil gäller dess sökväg. Därför hör katalogerna ovanför till skyddet (ägarens
+beslut 2026-12-29, #45). Bara katalogen själv skyddas, inte innehållet, så att till exempel
+`.specify/feature.json` går att skriva. En överkatalog som saknas skapas av ägaren, inte av en
+session.
 
 **Alternativ som övervägdes**:
 
