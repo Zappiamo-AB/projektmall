@@ -90,6 +90,30 @@ def test_git_push_med_kolon_har_kvar_sin_egen_regel(projekt: Path) -> None:
     assert "tar bort en gren" in skal
 
 
+# --- Sökvägarna till git i en fil ------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "flaggan",
+    [
+        "--pathspec-from-file=lista.txt",
+        "--pathspec-from-file lista.txt",
+        "--pathspec-fr=lista.txt",
+    ],
+)
+def test_git_rm_nekas_nar_sokvagarna_inte_star_i_kommandot(flaggan: str, projekt: Path) -> None:
+    _nekas_med_fraga(f"git rm {flaggan}", projekt)
+
+
+@pytest.mark.parametrize(
+    "kommando", ["git rm docs/drift.md", "git add --pathspec-from-file=lista.txt"]
+)
+def test_git_rm_med_sokvagen_i_kommandot_och_git_add_fran_en_fil_gar(
+    kommando: str, projekt: Path
+) -> None:
+    assert _bash(kommando, projekt) is None
+
+
 # --- Parenteser ------------------------------------------------------------------------------
 
 

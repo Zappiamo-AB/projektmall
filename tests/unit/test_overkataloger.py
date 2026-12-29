@@ -755,6 +755,41 @@ def test_en_lank_pa_en_skyddad_fils_plats_far_inte_bytas_ut(kommando: str, proje
     _kontrollera_att_agaren_ska_fragas(_bash(kommando, projekt))
 
 
+# --- `install` prövas som `cp` ---------------------------------------------------------------
+#
+# Målet och källans namn i målet prövas. Med `-d` är alla argument kataloger som skapas.
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "install src/agentskydd.py scripts/",
+        "install -m 644 src/Makefile .",
+        "install -t scripts src/agentskydd.py",
+        "install src/*.py scripts/",
+        "cd src; install agentskydd.py ../scripts/",
+        "find src -name x -exec install src/agentskydd.py scripts/ \\;",
+        "install -d .claude/nytt",
+    ],
+)
+def test_install_skriver_inte_nagot_skyddat(kommando: str, projekt: Path) -> None:
+    _kontrollera_att_agaren_ska_fragas(_bash(kommando, projekt))
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "install src/a.py scripts/",
+        "install -m 644 src/a.md docs/",
+        "install src/a.py dist/",
+        "install -d scripts/nytt docs/nytt",
+        "install -d config",
+    ],
+)
+def test_install_far_skriva_det_oskyddade_i_en_overkatalog(kommando: str, projekt: Path) -> None:
+    assert _bash(kommando, projekt) is None
+
+
 # --- Jokertecken i källan --------------------------------------------------------------------
 #
 # Källans namn i målet jämförs med det skyddade som mönster, utan att läsa disken. Filerna som
