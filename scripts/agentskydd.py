@@ -15,12 +15,12 @@ Reglerna:
   stanna och fråga ägaren.
   En **överkatalog** har något skyddat under sig, till exempel `config/`, `specs/<spec>/` och
   worktreens rot. Den får inte flyttas eller tas bort med `mv`, `rm`, `git mv` och `git rm`, och
-  `mv`, `cp`, `ln` och `git mv` får inte lägga något med dess namn på dess plats. En överkatalog
-  som finns får vara målet, och det oskyddade i den går att skriva. Innehållet i en katalog
-  (`cp -r src/.`) får inte kopieras till en överkatalog. Med en flagga som gör målet till källans
-  nya namn, till exempel `mv -T` och `ln -sfn`, får målet inte vara en överkatalog, och är målet
-  en länk prövas länkens egen plats. `git checkout`, `git restore` och `git reset` får inte hämta
-  en överkatalog från en annan version än HEAD.
+  `mv`, `cp`, `ln`, `install` och `git mv` får inte lägga något med dess namn på dess plats.
+  En överkatalog som finns får vara målet, och det oskyddade i den går att skriva. Innehållet i en
+  katalog (`cp -r src/.`) får inte kopieras till en överkatalog. Med en flagga som gör målet till
+  källans nya namn, till exempel `mv -T` och `ln -sfn`, får målet inte vara en överkatalog, och är
+  målet en länk prövas länkens egen plats. `git checkout`, `git restore` och `git reset` får inte
+  hämta en överkatalog från en annan version än HEAD. `git rm` får inte läsa sökvägarna ur en fil.
   Går inställningen inte att läsa nekas alla anrop. En relativ sökväg prövas från varje katalog som
   kommandot kan stå i efter `cd` och `git -C`. `find` med `-delete` eller `-exec` får bara
   börja där inget skyddat finns, och kommandot efter `-exec` prövas som ett eget kommando.
@@ -77,9 +77,12 @@ from agentflaggor import (
     flytten,
     fran_en_annan_version,
     git_argument,
+    har_sokvagar_i_en_fil,
     korta_flaggor,
     malkataloger,
     skal_for_beroenden,
+    skal_for_gh,
+    skapar_kataloger,
     utan_flaggor,
 )
 from agentkedja import (
@@ -174,10 +177,9 @@ PA_PLATS = re.compile(r"--in-place.*|-\w*i\S*")
 
 GIT_SKRIVER_FILER = frozenset({"checkout", "restore", "apply", "rm", "mv"})
 GIT_LAMNAR_OVER = frozenset({"add", "commit", "push", "status"})
-GH_SKYDDAT = ("graphql", "rulesets", "secrets", "/merge")
 CDK_UTAN_AWS = frozenset({"synth", "synthesize", "ls", "list", "doctor"})
 UTANFOR_SESSIONEN = frozenset({"orca", "op", "aws", "claude", "nono"})
-SKRIVER_FILER = frozenset({"touch", "truncate", "chmod", "install", "tee"})
+SKRIVER_FILER = frozenset({"touch", "truncate", "chmod", "tee"})
 SKRIVER_PA_PLATS = frozenset({"sed", "perl"})
 BYTER_KATALOG = frozenset({"cd", "pushd"})
 # Varje `cd` kan fördubbla antalet kataloger som kommandot kan stå i. Fler än så här nekas.
@@ -207,7 +209,6 @@ DELAT_FIND = (
     "ett find-uttryck står utan find och går inte att pröva. Skriv find med ett enda -exec, "
     "sist i kommandot"
 )
-RECEPTEN = "bara gh api fungerar i en autonom session, se recepten i docs/autonomt.md"
 KLAMRARNA = (
     "klamrarna eller parenteserna i kommandot går inte att pröva. Skriv sökvägarna var för sig, "
     "eller stanna och fråga ägaren"
@@ -215,6 +216,10 @@ KLAMRARNA = (
 GITS_SKRIVNING = (
     "är skriven på gits eget sätt, med `:` först eller bakstreck, och går inte att pröva. Skriv "
     "sökvägen som den är, eller stanna och fråga ägaren"
+)
+SOKVAGAR_I_EN_FIL = (
+    "git rm med sökvägarna i en fil går inte att pröva. Skriv sökvägarna i kommandot, eller "
+    "stanna och fråga ägaren"
 )
 UPPAT_EFTER_JOKERTECKEN = (
     "har `..` efter ett jokertecken och går inte att pröva. Skriv sökvägen utan `..`, eller "
@@ -453,7 +458,8 @@ def git_skyddade(argument: list[str], session: Session) -> str | None:
     if underkommando == "mv":
         return skal_for_flytten("git mv", argument[1:], session)
     if underkommando == "rm":
-        return skal_for_hela(sokvagar, session)
+        i_en_fil = har_sokvagar_i_en_fil(argument)
+        return SOKVAGAR_I_EN_FIL if i_en_fil else skal_for_hela(sokvagar, session)
     return skal_for_skyddade(sokvagar, session)
 
 
@@ -495,16 +501,7 @@ def regel_rm(enkelt: list[str], session: Session) -> str | None:
 
 
 def regel_gh(enkelt: list[str], _session: Session) -> str | None:
-    argument = enkelt[1:]
-    if argument[:2] == ["pr", "merge"]:
-        return "agenten mergar aldrig. Ägaren mergar"
-    if argument[:1] != ["api"]:
-        return RECEPTEN
-    # Fält som `-f body=...` och uttryck till `--jq` är text, inte adressen som anropas.
-    adresser = [ett for ett in argument if not re.search(r"[\s=]", ett)]
-    if any(skyddat in adress for adress in adresser for skyddat in GH_SKYDDAT):
-        return "gh api mot rulesets, hemligheter, merge och GraphQL är inte tillåtet"
-    return None
+    return skal_for_gh(enkelt[1:])
 
 
 def regel_cdk(enkelt: list[str], _session: Session) -> str | None:
@@ -521,6 +518,15 @@ def regel_utanfor_sessionen(enkelt: list[str], _session: Session) -> str | None:
 def regel_skriver_filer(enkelt: list[str], session: Session) -> str | None:
     argument = enkelt[1:]
     return skal_for_skyddade([*malkataloger(argument), *utan_flaggor(argument)], session)
+
+
+def regel_installerar(enkelt: list[str], session: Session) -> str | None:
+    """`install` prövas som `cp`, och en skyddad fil får inte heller vara källan. Med `-d` är alla
+    argument kataloger som skapas."""
+    skyddade = regel_skriver_filer(enkelt, session)
+    if skapar_kataloger(enkelt[1:]):
+        return skyddade
+    return forsta_skalet([skyddade, skal_for_kopian("install", enkelt[1:], session)])
 
 
 def regel_kopierar(enkelt: list[str], session: Session) -> str | None:
@@ -603,6 +609,7 @@ REGLER: dict[str, Regel] = {
     **dict.fromkeys(UTANFOR_SESSIONEN, regel_utanfor_sessionen),
     **dict.fromkeys(SKRIVER_FILER, regel_skriver_filer),
     **dict.fromkeys(KOPIERAR, regel_kopierar),
+    "install": regel_installerar,
     "mv": regel_flyttar,
     **dict.fromkeys(SKRIVER_PA_PLATS, regel_skriver_pa_plats),
 }

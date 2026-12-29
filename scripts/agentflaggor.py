@@ -9,7 +9,8 @@ går målet inte att peka ut, och då prövar hooken alla argument.
 
 `git checkout`, `git reset` och `git restore` kan hämta sökvägar från en annan version. Vilka det
 är läses ur argumenten (`fran_en_annan_version`). `GIT_REGLER` nekar det som förstör arbete eller
-historik, och `skal_for_beroenden` det som ändrar beroendena. Båda avgörs av argumenten.
+historik, `skal_for_beroenden` det som ändrar beroendena och `skal_for_gh` det som `gh` inte får
+göra. Alla tre avgörs av argumenten.
 
 - **Innehållet i en katalog**: en källa till `cp` som slutar på `/`, `.` eller `..`, eller vars
   sista led är ett mönster som kan träffa `.` eller `..`. Regeln beror varken på plattformen
@@ -50,11 +51,16 @@ MALET_SJALVT_LANGA = {"mv": ("--no-t",), "cp": ("--no-t",), "ln": ("--no-t", "--
 # Ett uttryck som `[a-z]`, `[!a]` eller `[[:alpha:]_]`.
 TECKENMANGD = re.compile(r"\[[!^]?\]?(?:\[[:.=].*?[:.=]\]|[^\]])*\]")
 TECKENKLASS = re.compile(r"\[[:.=]")
+# `install -d` och `--directory`, också i en klunga. Före `d` står bara flaggor utan värde, så
+# att `-odaemon` inte räknas.
+SKAPAR_KATALOGER = re.compile(r"-[bcCMpsTUvZ]*d.*|--di[a-z]*")
 NPM_ANDRAR = ("install", "i", "add", "uninstall", "un", "rm", "remove")
 ANDRAR_BEROENDEN = frozenset(
     {("uv", "add"), ("uv", "remove"), *(("npm", underkommando) for underkommando in NPM_ANDRAR)}
 )
 NYTT_BEROENDE = "ett ändrat beroende är ägarens beslut. Stanna och fråga ägaren"
+GH_SKYDDAT = ("graphql", "rulesets", "secrets", "/merge")
+RECEPTEN = "bara gh api fungerar i en autonom session, se recepten i docs/autonomt.md"
 
 
 def utan_flaggor(argument: list[str]) -> list[str]:
@@ -214,10 +220,20 @@ GIT_REGLER: dict[str, Callable[[list[str]], str | None]] = {
 }
 
 
+def skapar_kataloger(argument: list[str]) -> bool:
+    """Sant för `install -d`, där alla argument är kataloger som skapas."""
+    return any(SKAPAR_KATALOGER.fullmatch(ett) for ett in argument)
+
+
+def har_sokvagar_i_en_fil(argument: list[str]) -> bool:
+    """Sant om git läser sökvägarna ur en fil (`--pathspec-from-file`, som får förkortas)."""
+    return any(ett.startswith("--pathspec-fr") for ett in argument)
+
+
 def _galler_hela_worktreen(flaggor: list[str]) -> bool:
     """Sant när git inte får sökvägarna som argument: de står i en fil, eller väljs med `-p`."""
-    langa = any(ett.startswith(("--pathspec-fr", "--patc")) for ett in flaggor)
-    return langa or "p" in korta_flaggor(flaggor)
+    valjer = "p" in korta_flaggor(flaggor) or any(ett.startswith("--patc") for ett in flaggor)
+    return valjer or har_sokvagar_i_en_fil(flaggor)
 
 
 def _kallversioner(argument: list[str]) -> list[str]:
@@ -263,3 +279,16 @@ def skal_for_beroenden(enkelt: list[str]) -> str | None:
     platser = [plats for plats, ett in enumerate(par) if ett in ANDRAR_BEROENDEN]
     andrar = bool(platser) and bool(utan_flaggor(enkelt[platser[0] + 2 :]))
     return NYTT_BEROENDE if andrar else None
+
+
+def skal_for_gh(argument: list[str]) -> str | None:
+    """Av `gh` går bara `gh api`, och inte mot det i `GH_SKYDDAT`."""
+    if argument[:2] == ["pr", "merge"]:
+        return "agenten mergar aldrig. Ägaren mergar"
+    if argument[:1] != ["api"]:
+        return RECEPTEN
+    # Fält som `-f body=...` och uttryck till `--jq` är text, inte adressen som anropas.
+    adresser = [ett for ett in argument if not re.search(r"[\s=]", ett)]
+    if any(skyddat in adress for adress in adresser for skyddat in GH_SKYDDAT):
+        return "gh api mot rulesets, hemligheter, merge och GraphQL är inte tillåtet"
+    return None
