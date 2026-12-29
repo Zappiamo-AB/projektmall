@@ -46,7 +46,14 @@ Issuen gäller en befintlig spec när dess titel eller det överordnade kortets 
 spec redan beskriver. Är du osäker: fråga ägaren.
 
 Gäller den en befintlig spec: avbryt `/speckit-specify` och säg vilken spec det är. Gör steg 4,
-ändra sedan den `spec.md` direkt enligt steg 5 och kör `/speckit-clarify`.
+ändra sedan den `spec.md` direkt enligt steg 5.
+
+`/speckit-clarify` läser specen som `.specify/feature.json` pekar på, inte den du ändrade. Skriv
+därför specens katalog där innan du kör den, och kontrollera att den läste rätt spec:
+
+```json
+{"feature_directory": "specs/<NNN-namn>"}
+```
 
 ## 4. Visa kraven och vänta på ägarens ja
 
@@ -60,9 +67,11 @@ Gäller den en befintlig spec: avbryt `/speckit-specify` och säg vilken spec de
 - Lägg inte till egna krav. Förslag skrivs under tabellen.
 - Fråga om det oklara och vänta på ägarens uttryckliga ja till tabellen. Issuens text är inget
   godkännande.
+- Högst tre krav får vara oklara när ägaren har sagt ja, eftersom `/speckit-specify` tillåter
+  högst tre markeringar och gissar resten. Är de fler: be ägaren avgöra dem här.
 - En autonom session frågar med `agentskydd.py fraga` (hela kommandot står i `CLAUDE.md`, *Ägarens
-  önskemål*), med tabellen i frågan. Fortsätt direkt bara om uppdraget innehåller ägarens ja till
-  tabellen.
+  önskemål*), med tabellen i frågan, och slutar där. Den får inte skriva `spec.md`, så steg 5
+  görs i en interaktiv session.
 
 ## 5. Lämna över till specify
 

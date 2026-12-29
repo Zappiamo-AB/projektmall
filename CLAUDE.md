@@ -201,7 +201,9 @@ därför saknas i specen utan att något larmar.
   tabell, och ingen spec skrivs förrän ägaren har sagt ja. Kör hooken också när
   `/speckit-specify` startas utan nummer. Ägaren kan svara "utan issue".
 - Befintlig spec: kör inte `/speckit-specify`, som normalt skapar en ny spec. Kör
-  `/speckit-issuekrav-hamta #n`, ändra `spec.md` och kör sedan `/speckit-clarify`.
+  `/speckit-issuekrav-hamta #n`, ändra `spec.md`, peka `.specify/feature.json` på specens
+  katalog och kör sedan `/speckit-clarify`, som annars kan läsa en annan spec.
+- En autonom session kan hämta kraven och fråga, men `spec.md` skrivs i en interaktiv session.
 - `spec.md` får `Källa: #n`, och varje krav pekar på ett FR eller scenario eller är struket av
   ägaren.
 - Ändras issuen efter ägarens ja: stäm av ändringen med ägaren och för in den i `spec.md`
