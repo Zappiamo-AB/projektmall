@@ -20,7 +20,7 @@ import agentprofil
 import agentskydd as skript
 import agentskyddat
 from agentprojekt import Projekt
-from exempelprojekt import EXEMPEL
+from exempelprojekt import EXEMPEL, byt_skyddet
 
 TOMT = Projekt(namn="tomt", repo="Zappiamo-AB/tomt")
 # En skyddad katalog som inte ligger direkt i roten, så att `infra` är en överkatalog.
@@ -47,10 +47,7 @@ GITDIR = "/Users/agare/repon/exempel/.git"
 
 @pytest.fixture(autouse=True)
 def projektets_skydd(monkeypatch: pytest.MonkeyPatch) -> None:
-    skyddat, har_skyddat = skript.skyddade_monster(PROJEKTET)
-    monkeypatch.setattr(skript, "SKYDDAT", skyddat)
-    monkeypatch.setattr(skript, "HAR_SKYDDAT", har_skyddat)
-    monkeypatch.setattr(agentprofil, "PROJEKT", PROJEKTET)
+    byt_skyddet(monkeypatch, PROJEKTET)
 
 
 @pytest.fixture
@@ -127,6 +124,53 @@ def test_specs_star_i_listan_nar_projektet_skyddar_nagot_dar() -> None:
 def test_hookens_monster_tacker_overkatalogerna(katalog: str) -> None:
     _, har_skyddat = skript.skyddade_monster(PROJEKTET)
     assert har_skyddat.fullmatch(katalog)
+
+
+def test_monstren_skiljer_en_skyddad_katalog_fran_katalogen_ovanfor() -> None:
+    skyddat, har_skyddat = agentskyddat.skyddade_monster(PROJEKTET)
+    assert skyddat.fullmatch("infra/stackar/sajt.py")
+    assert not skyddat.fullmatch("infra")
+    assert har_skyddat.fullmatch("infra")
+
+
+@pytest.mark.parametrize(
+    ("katalog", "gruppen"),
+    [("specs/001-webbplats", "specs/001-webbplats"), ("specs", None), ("config", None)],
+)
+def test_gruppen_spec_ar_ett_namn_direkt_i_specs(katalog: str, gruppen: str | None) -> None:
+    traff = skript.HAR_SKYDDAT.fullmatch(katalog)
+    assert traff is not None
+    assert traff["spec"] == gruppen
+
+
+# --- Posterna ---------------------------------------------------------------------------------
+#
+# Samma innehåll som i mönstren, skrivet med jokertecken. `**` går över `/`, och den tomma texten
+# är worktreens rot.
+
+
+def test_de_skyddade_posterna_ar_specarna_karnan_och_projektets_tillagg() -> None:
+    kataloger = (*agentskyddat.KARNANS_KATALOGER, "infra/stackar")
+    vantade = {
+        "specs/*/spec.md",
+        *agentskyddat.KARNANS_FILER,
+        *EXEMPEL.skyddade_filer,
+        *kataloger,
+        *(f"{katalog}/**" for katalog in kataloger),
+    }
+    assert set(agentskyddat.skyddade_poster(PROJEKTET)) == vantade
+
+
+def test_overkatalogernas_poster_ar_roten_specs_och_overkatalogerna() -> None:
+    vantade = {"", "specs", "specs/*", *ALLA_OVERKATALOGER}
+    assert set(agentskyddat.overkatalogernas_poster(PROJEKTET)) == vantade
+
+
+def test_hookens_poster_raknas_ur_projektets_installning(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.undo()  # hookens egna värden, inte exempelprojektets
+    projektet = agentskyddat.PROJEKT
+    assert skript.SKYDDADE_POSTER == agentskyddat.skyddade_poster(projektet)
+    assert skript.OVERKATALOGERNAS_POSTER == agentskyddat.overkatalogernas_poster(projektet)
 
 
 # --- Profilen --------------------------------------------------------------------------------
@@ -306,6 +350,60 @@ def test_hooken_tillater_arbete_i_en_overkatalog(kommando: str, projekt: Path) -
     assert _bash(kommando, projekt) is None
 
 
+# --- En annan version i git ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "git checkout main -- config",
+        "git checkout HEAD~5 -- .",
+        "git checkout main config",
+        "git checkout abc123 -- src docs/",
+        "git checkout main -- specs/001-webbplats",
+        "git restore --source=HEAD~5 .specify",
+        "git restore --source HEAD~5 config",
+        "git restore -s main .",
+        "git restore -smain config",
+        "git restore --staged --source=main config",
+        "git -C docs checkout main -- matt",
+        "git reset main -- config",
+        "git reset HEAD~1 config",
+        "git reset main -- config/prisregler.toml",
+    ],
+)
+def test_en_overkatalog_hamtas_inte_fran_en_annan_version(kommando: str, projekt: Path) -> None:
+    skal = _bash(kommando, projekt)
+    assert skal is not None
+    assert "fråga ägaren" in skal
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "git restore .",
+        "git restore config",
+        "git restore --staged config",
+        "git restore --source=HEAD config",
+        "git checkout -- config",
+        "git checkout HEAD -- config",
+        "git checkout main",
+        "git checkout -b docs",
+        "git checkout -b docs origin/main",
+        "git checkout main -- src/a.py",
+        "git checkout main -- docs/drift.md",
+        "git restore --source=main src",
+        "git reset",
+        "git reset HEAD -- config",
+        "git reset -- config",
+        "git reset --soft HEAD~1",
+        "git reset main -- src",
+    ],
+)
+def test_head_och_oskyddade_sokvagar_i_git_gar(kommando: str, projekt: Path) -> None:
+    assert _bash(kommando, projekt) is None
+
+
 # --- Filer och kataloger direkt i specs ------------------------------------------------------
 
 
@@ -376,6 +474,11 @@ def utan_config(projekt: Path) -> Path:
     (projekt / "src/config").mkdir()
     (projekt / "src/a.toml").write_text("a = 1\n", encoding="utf-8")
     return projekt
+
+
+def _kontrollera_att_agaren_ska_fragas(skal: str | None) -> None:
+    assert skal is not None
+    assert "fråga ägaren" in skal
 
 
 def _kontrollera_skalet_for_overkatalogen(skal: str | None) -> None:
@@ -495,7 +598,8 @@ def test_malet_nekas_nar_det_bara_finns_fran_den_ena_katalogen(
 # --- Innehållet i en katalog -----------------------------------------------------------------
 #
 # En källa som slutar på `/`, `.` eller `..` är innehållet i katalogen. Regeln beror varken på
-# plattformen eller på vad källan innehåller.
+# plattformen eller på vad källan innehåller. Innehållet kan ha vilka namn som helst, så skälet
+# får gälla en skyddad fil i målet eller målet självt.
 
 
 @pytest.mark.parametrize(
@@ -516,7 +620,7 @@ def test_malet_nekas_nar_det_bara_finns_fran_den_ena_katalogen(
 def test_innehallet_i_en_katalog_far_inte_kopieras_till_en_overkatalog(
     kommando: str, projekt: Path
 ) -> None:
-    _kontrollera_skalet_for_overkatalogen(_bash(kommando, projekt))
+    _kontrollera_att_agaren_ska_fragas(_bash(kommando, projekt))
 
 
 @pytest.mark.parametrize(
@@ -619,92 +723,64 @@ def test_kallans_namn_i_malet_provas_ocksa_med_flaggorna(med_lankar: Path) -> No
 
 
 # --- Jokertecken i källan --------------------------------------------------------------------
+#
+# Källans namn i målet jämförs med det skyddade som mönster, utan att läsa disken. Filerna som
+# finns i `src/texter` ändrar därför inte svaret. Fler mönster står i test_jokertecken.py.
 
 
 @pytest.fixture
-def med_traffar(projekt: Path) -> Path:
-    """Kataloger i `src/` där ett av namnen är skyddat i ett visst mål, och en utan sådana."""
-    for fil in (
-        "Makefile",
-        "src/skript/a.py",
-        "src/skript/agentskydd.py",
-        "src/krav/plan.md",
-        "src/krav/spec.md",
-        "src/rot/config/a.toml",
-        "src/texter/a.md",
-        "src/texter/b.md",
-    ):
-        (projekt / fil).parent.mkdir(parents=True, exist_ok=True)
-        (projekt / fil).write_text("text\n", encoding="utf-8")
+def med_texter(projekt: Path) -> Path:
+    """En worktree där `src/texter` bara har filer med oskyddade namn."""
+    (projekt / "src/texter").mkdir()
+    for namn in ("a.md", "b.md"):
+        (projekt / "src/texter" / namn).write_text("text\n", encoding="utf-8")
     return projekt
 
 
 @pytest.mark.parametrize(
     "kommando",
     [
-        "cp -r src/skript/* scripts/",
+        "mv src/texter/* docs/",
+        "git mv src/texter/*.md docs/",
+        "cp src/texter/*.md specs/",
         "cp src/skript/agentskyd?.py scripts/",
         "cp src/skript/agent[a-z]kydd.py scripts/",
         "cp src/*/agent* scripts/",
-        "mv src/krav/* specs/001-webbplats/",
-        "cp -r src/rot/* .",
-        "ln -s src/skript/* scripts/",
-        "git mv src/skript/* scripts/",
         "git -C src mv skript/* ../scripts/",
-        # Skalet slår upp mönstret där kommandot står, före `-C`.
         "git -C docs mv src/skript/* ../scripts/",
-        "cp -r src/rot/* specs/",
         "cd src && cp skript/* ../scripts/",
         "cd src; cp skript/* ../scripts/",
         "cd src; cp src/skript/* scripts/",
         "find src -name x -exec cp src/skript/* scripts/ \\;",
     ],
 )
-def test_varje_namn_som_monstret_traffar_provas_i_malet(kommando: str, med_traffar: Path) -> None:
-    skal = _bash(kommando, med_traffar)
-    assert skal is not None
-    assert "fråga ägaren" in skal
-
-
-@pytest.mark.parametrize(
-    "kommando",
-    [
-        "mv conf* dist/",
-        "mv Make* dist/",
-        "git mv conf* dist/",
-        "cd src; mv ../conf* ../dist/",
-    ],
-)
-def test_det_som_monstret_traffar_provas_som_kalla_nar_det_flyttas(
-    kommando: str, med_traffar: Path
+def test_ett_monster_som_kan_ge_ett_skyddat_namn_i_malet_nekas(
+    kommando: str, med_texter: Path
 ) -> None:
-    skal = _bash(kommando, med_traffar)
-    assert skal is not None
-    assert "fråga ägaren" in skal
+    _kontrollera_att_agaren_ska_fragas(_bash(kommando, med_texter))
+
+
+@pytest.mark.parametrize("kommando", ["mv Make* dist/", "cd src; mv ../conf* ../dist/"])
+def test_ett_monster_som_kan_traffa_nagot_skyddat_flyttas_inte(
+    kommando: str, projekt: Path
+) -> None:
+    _kontrollera_att_agaren_ska_fragas(_bash(kommando, projekt))
 
 
 @pytest.mark.parametrize(
     "kommando",
     [
+        "cp src/*.md docs/",
         "cp src/texter/*.md docs/",
-        "mv src/texter/* docs/",
-        "git mv src/texter/*.md docs/",
-        "cp src/skript/* dist/",
         "cp Make* dist/",
         "cd src; cp texter/*.md ../docs/",
-        "cp src/*.saknas scripts/",
-        "cp src/texter/*.md specs/",
         "cp -r src/.* dist",
         "cp -r src/*/ dist",
         "cp -r src/.[a-z]* scripts/",
     ],
 )
-def test_ett_monster_utan_skyddade_namn_far_anvandas(kommando: str, med_traffar: Path) -> None:
-    assert _bash(kommando, med_traffar) is None
-
-
-def test_ett_monster_utan_traff_provas_som_en_okand_kalla(med_traffar: Path) -> None:
-    _kontrollera_skalet_for_overkatalogen(_bash("mv src/saknas* specs/", med_traffar))
+def test_ett_monster_utan_skyddade_namn_far_anvandas(kommando: str, med_texter: Path) -> None:
+    assert _bash(kommando, med_texter) is None
 
 
 @pytest.mark.parametrize(
@@ -717,7 +793,7 @@ def test_ett_monster_utan_traff_provas_som_en_okand_kalla(med_traffar: Path) -> 
     ],
 )
 def test_ett_monster_for_innehallet_i_en_katalog_provas_som_innehallet(
-    kommando: str, med_traffar: Path
+    kommando: str, projekt: Path
 ) -> None:
     """Ett sista led som kan träffa `.` eller `..`, eller ett mönster som slutar på `/`."""
-    _kontrollera_skalet_for_overkatalogen(_bash(kommando, med_traffar))
+    _kontrollera_att_agaren_ska_fragas(_bash(kommando, projekt))
