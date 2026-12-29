@@ -1,7 +1,7 @@
 """Det som en autonom session inte får skriva: kärnan och projektets egna tillägg.
 
-Kärnan är skyddad i alla projekt: specarna, constitution, `.claude/`, `.github/`, `agent/`,
-skripten som skyddar sessionen, `Makefile` och grindarna med
+Kärnan är skyddad i alla projekt: specarna, constitution, Spec Kits tillägg, `.claude/`,
+`.github/`, `agent/`, skripten som skyddar sessionen, `Makefile` och grindarna med
 baslinjerna och adaptrarna. Projektets egna skyddade filer och kataloger
 står i `agent/projekt.json` (scripts/agentprojekt.py). Hooken (scripts/agentskydd.py) nekar
 skrivningar i allt detta, och profilen (scripts/agentprofil.py) skrivskyddar det i sandlådan.
@@ -19,10 +19,21 @@ import agentprojekt
 from agentprojekt import Projekt
 
 # Adaptrarna lämnar grindarnas data, så en session som ändrar dem kan sänka ribban.
-KARNANS_KATALOGER = (".claude", ".github", "agent", "scripts/adaptrar")
+# Spec Kits tillägg har hookar som styr arbetssättet, till exempel `issuekrav`, och en session
+# får inte stänga av dem (beslut R6 punkt 2). Resten av `.specify/` går att skriva, eftersom
+# Spec Kit skriver `feature.json` där.
+KARNANS_KATALOGER = (
+    ".claude",
+    ".github",
+    ".specify/extensions",
+    "agent",
+    "scripts/adaptrar",
+)
 KARNANS_FILER = (
     ".mcp.json",
     ".specify/memory/constitution.md",
+    # Registret över Spec Kits hookar (beslut R6 punkt 2).
+    ".specify/extensions.yml",
     # Den fasta tolkens version (beslut R1 punkt 4). En session får inte byta tolk.
     ".python-version",
     "scripts/agentskydd.py",

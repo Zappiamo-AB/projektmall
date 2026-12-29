@@ -12,7 +12,8 @@ Del av [research för 001-arbetssatt](../research.md).
 2. Allt som skiljer projekten åt står i `agent/projekt.json`: namn, repo, appen, de skyddade
    filerna och katalogerna, nätverkets värdar och nonos basprofil
    (`scripts/agentprojekt.py`). Kärnans skydd står i koden (`scripts/agentskyddat.py`) och
-   gäller i alla projekt: specarna, constitution, `.claude/`, `.github/`, `agent/`,
+   gäller i alla projekt: specarna, constitution, Spec Kits tillägg
+   (`.specify/extensions.yml` och `.specify/extensions/`), `.claude/`, `.github/`, `agent/`,
    `.mcp.json`, skyddsskripten och `Makefile`. Går inställningen inte att läsa nekar hooken
    alla anrop.
 3. Sandlådan skrivskyddar kärnan och projektets skyddade filer, och en `PreToolUse`-hook
@@ -46,6 +47,11 @@ filer, skript som sessionen själv skriver, ett skrivbart revisionsspår) står 
 begränsningar i `docs/autonomt.md`. Inställningen i `agent/projekt.json` gör att samma kod
 fungerar i projekt med andra språk, värdar och skyddade filer.
 
+Spec Kits tillägg hör till kärnan eftersom hookarna där styr arbetssättet, till exempel
+`issuekrav` (R3 punkt 8). Provet som fäller en avstängd hook räcker inte, eftersom en session
+kan ändra provet. Resten av `.specify/` är skrivbart, eftersom Spec Kit skriver `feature.json`
+där (ägarens beslut 2026-12-29, #43).
+
 **Alternativ som övervägdes**:
 
 - *Bara hookar, ingen sandlåda*: en hook ser bara anropet, inte vad ett skript gör.
@@ -54,4 +60,5 @@ fungerar i projekt med andra språk, värdar och skyddade filer.
   macOS Seatbelt.
 - *Projektets skydd i koden, som i DJ Piggvar*: varje projekt skulle få ändra skyddsskripten,
   och mallens förbättringar skulle bli svåra att ta in.
+- *Hela `.specify/` skyddat*: Spec Kit skriver `.specify/feature.json` under arbetet.
 - *Sessionen under ägarens GitHub-konto*: en session skulle kunna merga och ändra rulesets.
