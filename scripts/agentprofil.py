@@ -14,6 +14,8 @@ klonen av `main`, och skriver profilen som JSON på stdout:
 - Skrivskyddat: kärnan och projektets skyddade filer (`scripts/agentskyddat.py`) och allt
   annat i `.git`, till exempel `config`, `hooks` och pekarfilerna. Inget eget repo kan
   skapas under worktreen. Inget under `/opt/homebrew`, där den fasta tolken ligger (beslut R1).
+- Står kvar: katalogerna ovanför det skyddade och worktreens rot. De går inte att flytta, byta
+  ut, ta bort eller skapa som länk, men det oskyddade i dem är skrivbart.
 - Nätverk: bara GitHub, Anthropic och projektets värdar i `agent/projekt.json`. GitHub och
   Anthropic nås genom nonos proxy, som lägger på inloggningen. Sessionen ser bara en skenbar
   token.
@@ -130,7 +132,8 @@ def _skrivskydda_katalog(sokvag: str) -> str:
     return f'(deny file-write* (subpath "{kontrollera_sokvag(sokvag)}"))'
 
 
-def _skrivskydda_fil(sokvag: str) -> str:
+def _skrivskydda_sokvagen(sokvag: str) -> str:
+    """Gäller bara sökvägen själv: en fil, eller en katalog men inte innehållet i den."""
     return f'(deny file-write* (literal "{kontrollera_sokvag(sokvag)}"))'
 
 
@@ -183,7 +186,7 @@ def _skydda_worktreens_git(session: Session) -> list[str]:
     """
     worktree = bokstavligt(kontrollera_sokvag(session.worktree))
     return [
-        _skrivskydda_fil(f"{session.worktree}/.git"),
+        _skrivskydda_sokvagen(f"{session.worktree}/.git"),
         f'(deny file-write* (regex #"^{worktree}/(.+/)?\\.git(/.*)?$"))',
     ]
 
@@ -196,13 +199,25 @@ def skyddade_filer() -> tuple[str, ...]:
     return agentskyddat.skyddade_filer(PROJEKT)
 
 
+def _skydda_overkatalogerna(session: Session) -> list[str]:
+    """Worktreens rot och katalogerna ovanför det skyddade, utan innehållet i dem."""
+    over = [f"{session.worktree}/{namn}" for namn in agentskyddat.overkataloger(PROJEKT)]
+    return [_skrivskydda_sokvagen(sokvag) for sokvag in (session.worktree, *over)]
+
+
 def skrivskydd(session: Session) -> list[str]:
-    """Seatbelt-regler som gör skydden och Homebrew läsbara men inte skrivbara."""
+    """Seatbelt-regler som gör skydden och Homebrew läsbara men inte skrivbara, och som håller
+    kvar katalogerna ovanför skydden. Reglerna för gits data står sist, se `skydda_git`."""
     kataloger = [f"{session.worktree}/{namn}" for namn in skyddade_kataloger()]
     filer = [f"{session.worktree}/{namn}" for namn in skyddade_filer()]
-    regler = [_skrivskydda_katalog(k) for k in kataloger] + [_skrivskydda_fil(f) for f in filer]
-    homebrew = [_skrivskydda_katalog(HOMEBREW)]
-    return homebrew + regler + _skydda_worktreens_git(session) + skydda_git(session)
+    return [
+        _skrivskydda_katalog(HOMEBREW),
+        *(_skrivskydda_katalog(katalog) for katalog in kataloger),
+        *(_skrivskydda_sokvagen(fil) for fil in filer),
+        *_skydda_overkatalogerna(session),
+        *_skydda_worktreens_git(session),
+        *skydda_git(session),
+    ]
 
 
 def github_anrop() -> list[dict[str, str]]:

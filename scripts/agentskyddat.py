@@ -6,6 +6,9 @@ baslinjerna och adaptrarna. Projektets egna skyddade filer och kataloger
 står i `agent/projekt.json` (scripts/agentprojekt.py). Hooken (scripts/agentskydd.py) nekar
 skrivningar i allt detta, och profilen (scripts/agentprofil.py) skrivskyddar det i sandlådan.
 
+Katalogerna ovanför det skyddade (`overkataloger`) ska stå kvar där de är. Det oskyddade i dem
+går att skriva. Hooken och profilen använder samma lista.
+
 Går inställningen inte att läsa är `PROJEKTFEL` skälet, och hooken nekar då alla anrop.
 """
 
@@ -80,13 +83,29 @@ def skyddade_kataloger(projekt: Projekt) -> tuple[str, ...]:
     return (*KARNANS_KATALOGER, *projekt.skyddade_kataloger)
 
 
+def overkataloger(projekt: Projekt) -> tuple[str, ...]:
+    """Katalogerna ovanför varje skyddad fil och katalog, räknade från worktreen.
+
+    Till exempel `config` när `config/regler.toml` är skyddad. Skiftläget är som i listorna.
+    Worktreens rot är inte med. `specs` är med bara när projektet skyddar något där. Hooken har
+    alltid `specs` och specarnas kataloger i sitt mönster (`skyddade_monster`).
+    """
+    poster = (*skyddade_filer(projekt), *skyddade_kataloger(projekt))
+    over = {str(katalog) for post in poster for katalog in Path(post).parents}
+    return tuple(sorted(over - {"."}))
+
+
 def skyddade_monster(projekt: Projekt) -> tuple[re.Pattern[str], re.Pattern[str]]:
-    """Mönstren för det skyddade och för katalogerna som har en skyddad fil under sig.
+    """Mönstren för det skyddade och för katalogerna som har något skyddat under sig.
 
     Det första matchar en skyddad fil eller katalog, räknad från worktreen. Det andra matchar
-    en katalog som `find -delete` inte får börja i, till exempel `config` när
-    `config/regler.toml` är skyddad. Jämförs med små bokstäver, eftersom filsystemet på macOS
-    inte skiljer på stora och små.
+    en överkatalog (`overkataloger`), `specs` eller en specs katalog. En sådan får inte flyttas
+    eller tas bort, och `find -delete` får inte börja i den. Jämförs med små bokstäver,
+    eftersom filsystemet på macOS inte skiljer på stora och små.
+
+    Gruppen `spec` i det andra mönstret är ett namn direkt i `specs/` som inte står i listan. Det
+    är en överkatalog bara om det inte är en vanlig fil, till exempel `specs/README.md`.
+    För `ln` räknas det alltid som en överkatalog.
     """
     filer = skyddade_filer(projekt)
     skyddat = re.compile(
@@ -98,9 +117,8 @@ def skyddade_monster(projekt: Projekt) -> tuple[re.Pattern[str], re.Pattern[str]
             ]
         )
     )
-    foraldrar = {str(katalog).casefold() for fil in filer for katalog in Path(fil).parents}
-    over = sorted(foraldrar - {"."})
-    har_skyddat = re.compile("|".join([r"specs(/[^/]+)?", *map(re.escape, over)]))
+    over = [re.escape(katalog.casefold()) for katalog in overkataloger(projekt)]
+    har_skyddat = re.compile("|".join(["specs", *over, r"(?P<spec>specs/[^/]+)"]))
     return skyddat, har_skyddat
 
 
