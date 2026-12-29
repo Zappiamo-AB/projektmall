@@ -37,6 +37,7 @@ KARNANS_OVERKATALOGER = (
 )
 PROJEKTETS_OVERKATALOGER = ("docs/doman", "frontend", "infra")
 ALLA_OVERKATALOGER = tuple(sorted((*KARNANS_OVERKATALOGER, *PROJEKTETS_OVERKATALOGER)))
+MED_KONTRAKT = dataclasses.replace(TOMT, skyddade_filer=("specs/001-x/contracts/api.yaml",))
 KARNANS_POSTER = (*agentskyddat.KARNANS_FILER, *agentskyddat.KARNANS_KATALOGER)
 POSTER_I_EN_KATALOG = tuple(post for post in KARNANS_POSTER if "/" in post)
 
@@ -117,6 +118,11 @@ def test_roten_och_specs_star_inte_i_listan(katalog: str) -> None:
     assert katalog not in agentskyddat.overkataloger(PROJEKTET)
 
 
+def test_specs_star_i_listan_nar_projektet_skyddar_nagot_dar() -> None:
+    kontraktets = {"specs", "specs/001-x", "specs/001-x/contracts"}
+    assert kontraktets <= set(agentskyddat.overkataloger(MED_KONTRAKT))
+
+
 @pytest.mark.parametrize("katalog", [*ALLA_OVERKATALOGER, "specs", "specs/001-webbplats"])
 def test_hookens_monster_tacker_overkatalogerna(katalog: str) -> None:
     _, har_skyddat = skript.skyddade_monster(PROJEKTET)
@@ -133,6 +139,13 @@ def test_profilen_nekar_skrivning_av_overkatalogen_sjalv(katalog: str) -> None:
 
 def test_profilen_nekar_skrivning_av_worktreens_rot() -> None:
     assert _forbud(WORKTREE) in _regler()
+
+
+def test_profilen_nekar_skrivning_av_specs_nar_projektet_skyddar_nagot_dar(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(agentprofil, "PROJEKT", MED_KONTRAKT)
+    assert _forbud(f"{WORKTREE}/specs") in _regler()
 
 
 @pytest.mark.parametrize("sokvag", [WORKTREE, *(f"{WORKTREE}/{k}" for k in ALLA_OVERKATALOGER)])
@@ -237,6 +250,9 @@ def test_skalet_sager_varfor_och_vad_agenten_ska_gora(kommando: str, projekt: Pa
         "rm config/prisregler.toml",
         "cp src/x .claude/a 2>&1",
         "find src -name x -exec cp {} .claude/ \\;",
+        "find src -name x -exec cp {} .claude/ \\; 2>/dev/null",
+        "find src -name x -exec cp {} .claude/ \\; -print",
+        "find src -name x -exec cp {} .claude/ + 2>/dev/null",
     ],
 )
 def test_det_skyddade_har_kvar_sitt_eget_skal(kommando: str, projekt: Path) -> None:
@@ -278,8 +294,58 @@ def test_det_skyddade_har_kvar_sitt_eget_skal(kommando: str, projekt: Path) -> N
         "mv src/a config/ 2>/dev/null",
         "cp src/a config/ 2>&1",
         "find src -name x -exec mv {} config/ \\;",
+        "find src -name x -exec mv {} config/ \\; 2>/dev/null",
+        "find src -name x -exec mv {} config/ \\; -print",
+        "find src -name x -exec mv {} config/ + 2>/dev/null",
         "cp -r src/. .",
     ],
 )
 def test_hooken_tillater_arbete_i_en_overkatalog(kommando: str, projekt: Path) -> None:
     assert _bash(kommando, projekt) is None
+
+
+# --- Filer och kataloger direkt i specs ------------------------------------------------------
+
+
+@pytest.fixture
+def med_filer_i_specs(projekt: Path) -> Path:
+    """Vanliga filer i `specs/` och `src/`, och en katalog i `src/` som kan bli en spec."""
+    for fil in ("specs/README.md", "specs/anteckning.md", "src/oversikt.md"):
+        (projekt / fil).write_text("text\n", encoding="utf-8")
+    (projekt / "src/002-ny").mkdir()
+    return projekt
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "rm specs/README.md",
+        "mv specs/anteckning.md docs/",
+        "cp src/oversikt.md specs/",
+        "mv src/oversikt.md specs/",
+    ],
+)
+def test_en_vanlig_fil_direkt_i_specs_ar_ingen_overkatalog(
+    kommando: str, med_filer_i_specs: Path
+) -> None:
+    assert _bash(kommando, med_filer_i_specs) is None
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "rm -r specs/001-webbplats",
+        "cp -r src/002-ny specs",
+        "mv src/002-ny specs/",
+        "cp -r src/001-webbplats specs",
+        "mv src/001-webbplats specs/",
+        "mv src/finns-inte specs/",
+        "rm -r specs/finns-inte",
+    ],
+)
+def test_en_katalog_eller_en_okand_sokvag_direkt_i_specs_nekas(
+    kommando: str, med_filer_i_specs: Path
+) -> None:
+    skal = _bash(kommando, med_filer_i_specs)
+    assert skal is not None
+    assert "skyddade filer under sig" in skal
