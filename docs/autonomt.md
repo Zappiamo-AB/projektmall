@@ -219,7 +219,7 @@ Hooken är ett skyddsräcke som ger ett tydligt besked. Gränserna är sandlåda
 | Utanför sessionen | `orca`, `op`, `aws`, `claude`, `nono`, `cdk` utom `synth`, `ls` och `doctor` | stanna och fråga ägaren |
 | Beroenden | `uv add`, `uv remove`, `npm install <paket>`, `npm uninstall` och npm:s alias för dem | stanna och fråga ägaren |
 | Skyddade filer | skrivning med filverktygen, `>`, `tee`, `sed -i`, `cp` och `ln` till filen, `mv`, `rm`, `git checkout` med flera till `specs/*/spec.md`, constitution, `.specify/extensions.yml`, `.specify/extensions/`, `.github/`, `.claude/`, `agent/`, `.mcp.json`, skyddsskripten (`scripts/agent*.py`, `scripts/subagentskydd.py`, `scripts/omradesskydd.py`), `Makefile` och projektets skyddade filer och kataloger i `agent/projekt.json` | stanna och fråga ägaren |
-| Kataloger ovanför skyddade filer | `mv`, `rm`, `git mv` och `git rm` på till exempel `.specify/`, `config/`, `scripts/` eller `specs/<spec>/`, och `mv`, `cp`, `ln` och `git mv` som lägger något med en sådan katalogs namn på dess plats | flytta eller ta bort enskilda filer, eller stanna och fråga ägaren |
+| Kataloger ovanför skyddade filer | `mv`, `rm`, `git mv` och `git rm` på till exempel `.specify/`, `config/`, `scripts/` eller `specs/<spec>/`, och `mv`, `cp`, `ln` och `git mv` som lägger något med en sådan katalogs namn på dess plats. `cp` av innehållet i en katalog (`src/.`, `src/`) till en sådan katalog. `git checkout`, `git restore` och `git reset` som hämtar den från en annan version än `HEAD`, till exempel `git checkout main -- config` | flytta eller ta bort enskilda filer, eller stanna och fråga ägaren |
 | Inställningen | allt, om `agent/projekt.json` inte går att läsa | rätta inställningen i en vanlig PR |
 | MCP | alla MCP-verktyg utom CodeScenes fem granskningsverktyg | – |
 | Efter 30 minuter | allt utom `git add`, `git commit`, `git push`, `git status`, `gh api` och kommandot `fraga` | lämna över: pusha och öppna ett utkast till PR som säger vad som återstår |
@@ -235,17 +235,33 @@ nivån, utan parentes och variabler framför, som följs av `&&` flyttar katalog
 kedjan med `&&`, eftersom resten bara körs när `cd` lyckades. Katalogen efter `cd` räknas
 både som bash gör, där `l/..` tas bort som text, och genom länkarna, och sökvägen prövas från
 båda. Efter `;`, `||`, `|` eller en parentes kan resten stå i katalogen före `cd`, och då
-prövas sökvägen därifrån också. `cd -`, `popd` och `cd` till en variabel nekas, eftersom
-hooken inte kan följa dem. `cp` och `ln` nekas bara när målet, eller källans namn i målet när
+prövas sökvägen därifrån också. `cd -`, `popd` och `cd` till en variabel eller ett
+jokertecken nekas, eftersom hooken inte kan följa dem. `cp` och `ln` nekas bara när målet, eller källans namn i målet när
 det är en katalog, är skyddat eller har något skyddat under sig. För `mv` prövas också källan.
-En överkatalog som finns får vara målet, så `mv src/a.py scripts/` går. En skyddad fil får vara källan
-för `cp` och `ln`. Med en flagga som tar ett värde (`-t`, `-S`) prövas alla argument.
+En överkatalog som finns får vara målet, så `mv src/a.py scripts/` går. Med en flagga som gör
+målet till källans nya namn (`-T` och `--no-target-directory`, `-h` för `mv` och `ln`, `-n`,
+`-F` och `--no-dereference` för `ln`) får den inte vara det: skriv `ln -s ../src/a.md docs/`
+utan `-n`. En skyddad fil får vara källan för `cp` och `ln`. Med en flagga som tar ett värde
+(`-t`, `-S`) prövas alla argument, och värdet i flaggan (`--target-directory=dist`). Orden efter
+`< fil` hör till kommandot och prövas också.
+
+En sökväg med jokertecken (`*`, `?`, `[…]`) eller klamrar (`{a,b}`) jämförs med det skyddade som
+mönster, oavsett vad som finns på disken. `*` träffar också namn som börjar med punkt, och ett
+intervall (`{a..z}`) räknas som `*`. `rm src/*.pyc` och `cp src/*.md docs/` går, men inte
+`rm -r docs/*` eller `mv src/texter/* docs/`. `cp -r src/. dist/` går, men inte till en katalog
+ovanför det skyddade. I git går jokertecknen också över `/`, och ett argument som börjar med `:`
+eller innehåller bakstreck nekas. Det som inte går att pröva nekas: `..` efter ett led med
+jokertecken, ett ord följt av en parentes, fler än 64 alternativ i ett ord och ett kommando som
+tar mer än fem sekunder att pröva. Skriv då filerna med namn.
 
 Ändra reglerna i `scripts/agentskydd.py` med testerna i `tests/unit/test_agentskydd.py`, i en
 vanlig PR. De gäller när ägaren har mergat. Katalogerna ovanför det skyddade har sina tester i
 `tests/unit/test_overkataloger.py` och, i en riktig sandlåda, i
-`tests/unit/test_overkataloger_i_sandladan.py`. Kör den senare lokalt på en Mac med nono, för CI
-hoppar över den. Stop-hooken har sina tester i
+`tests/unit/test_overkataloger_i_sandladan.py`. Kör den senare lokalt på en Mac med nono. Den
+hoppas över i CI och i en autonom session, eftersom nono inte startar inne i nono (prövat med
+0.84.0). Jokertecknen och skrivsätten har sina i `tests/unit/test_jokertecken.py`,
+`tests/unit/test_skrivsatt_i_kommandon.py` och `tests/unit/test_provningens_granser.py`.
+Stop-hooken har sina tester i
 `tests/unit/test_agentstopp.py` och revisionsspåret i `tests/unit/test_agentsession.py`.
 
 ## Så slutar en session
