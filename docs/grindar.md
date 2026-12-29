@@ -156,6 +156,11 @@ inställningarna. `target-version` i `ruff.toml` ska stämma med `.python-versio
 läser, och ruffversionen står på tre ställen som ett prov håller lika: `required-version` i
 `ruff.toml`, målet `lint` och steget i jobbet *Arbetssättets verktyg* (R1 punkt 5).
 
+Undantag i koden, till exempel `# noqa`, `# ruff: ignore`, `# fmt: skip` och `# isort: off`, är
+förbjudna i alla `.py`- och `.pyi`-filer, även projektets egna. Ett prov i `tests/unit` fäller dem
+och skriver ut fil och rad. Rätta fyndet i koden i stället. Tar ett befintligt projekt in den här
+regeln rättas dess undantag i samma PR (R1 punkt 5).
+
 Målet `lint` kör också shellcheck på skalskripten, med samma rad som steget i jobbet
 *Arbetssättets verktyg*. uv hämtar shellcheck ur paketet `shellcheck-py`, så inget behöver
 installeras. I ett projekt står raden på tre ställen: i `ci.yml`, i exemplet ovan och i projektets
