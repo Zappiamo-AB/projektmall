@@ -63,7 +63,7 @@ from typing import Any
 
 import agentprojekt
 from agentbetrodda import skriver_betrodda
-from agentflaggor import KOPIERAR, Flytt, flytten, korta_flaggor, langa_flaggor, utan_flaggor
+from agentflaggor import KOPIERAR, flytten, korta_flaggor, langa_flaggor, utan_flaggor
 from agentkedja import (
     SKILJETECKEN,
     Kedjan,
@@ -358,22 +358,24 @@ def aldrig_en_fil(_hel: Path) -> bool:
     return False
 
 
-def skal_for_namnet(kallan: str, namnet: str, session: Session, ar_fil: ProvarFil) -> str | None:
-    """Skälet att neka namnet som källan får. Källan avgör om det blir en vanlig fil där."""
+def som_kallan(kallan: str, session: Session, ar_fil: ProvarFil) -> ProvarFil:
+    """Källan avgör om det blir en vanlig fil på platsen den hamnar på."""
     blir_fil = all(ar_fil(hel) for hel in hela_sokvagar(kallan, session))
-    return skal_for_hela([namnet], session, lambda _hel: blir_fil)
+    return lambda _hel: blir_fil
 
 
-def ar_en_katalog(sokvag: str, session: Session) -> bool:
-    """Sant om katalogen finns på disk, räknat från varje katalog som kommandot kan stå i."""
-    return all(hel.is_dir() for hel in hela_sokvagar(sokvag, session))
+def skal_for_namnet(kallan: str, namnet: str, session: Session, ar_fil: ProvarFil) -> str | None:
+    """Skälet att neka namnet som källan får i ett mål som är en katalog."""
+    return skal_for_hela([namnet], session, som_kallan(kallan, session, ar_fil))
 
 
-def namnen_efter(flytt: Flytt, session: Session) -> list[tuple[str, str]]:
-    """Varje källa och namnen den kan få. Ett mål som inte är en katalog på disk är självt
-    namnet."""
-    nya = [malet for malet in flytt.malet if not ar_en_katalog(malet, session)]
-    return [*flytt.namnen_i_malet, *itertools.product(flytt.kallorna, nya)]
+def skal_for_malet(kallan: str, malet: str, session: Session, ar_fil: ProvarFil) -> str | None:
+    """Skälet att neka målet som källans nya namn. Varje hel sökväg som målet kan bli prövas för
+    sig: den nekas när den saknas som katalog på disk och är en överkatalog."""
+    blir_fil = som_kallan(kallan, session, ar_fil)
+    saknas = [hel for hel in hela_sokvagar(malet, session) if not hel.is_dir()]
+    nekas = any(har_skyddat_under_sig(hel, session.projekt, blir_fil) for hel in saknas)
+    return f"{malet} {HAR_SKYDDAT_UNDER_SIG}" if nekas else None
 
 
 def skal_for_kopian(
@@ -385,8 +387,10 @@ def skal_for_kopian(
     flytt = flytten(utan_omdirigeringar(argument))
     if flytt is None:
         return skal_for_hela(utan_flaggor(argument), session, ar_fil)
-    namnen = [skal_for_namnet(*paret, session, ar_fil) for paret in namnen_efter(flytt, session)]
-    return forsta_skalet([skal_for_skyddade(flytt.malet, session), *namnen])
+    namnen = [skal_for_namnet(*paret, session, ar_fil) for paret in flytt.namnen_i_malet]
+    paren = itertools.product(flytt.kallorna, flytt.malet)
+    malen = [skal_for_malet(*paret, session, ar_fil) for paret in paren]
+    return forsta_skalet([skal_for_skyddade(flytt.malet, session), *namnen, *malen])
 
 
 def skal_for_flytten(argument: list[str], session: Session) -> str | None:
