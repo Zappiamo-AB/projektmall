@@ -442,3 +442,52 @@ def test_malet_far_vara_en_ny_fil_i_specs_eller_en_vanlig_ny_katalog(
     kommando: str, med_filer_i_specs: Path
 ) -> None:
     assert _bash(kommando, med_filer_i_specs) is None
+
+
+# --- Målet efter `cd` och `;` ----------------------------------------------------------------
+#
+# Efter `;` kan kommandot stå i katalogen före eller efter `cd`, och målet prövas från båda.
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "cd src; mv a.py ../scripts/",
+        "cd src\nmv a.py ../scripts/",
+        "cd docs; cp a.md matt/",
+    ],
+)
+def test_en_overkatalog_som_finns_far_vara_malet_efter_cd(kommando: str, projekt: Path) -> None:
+    assert _bash(kommando, projekt) is None
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "cd src; mv 002-ny ../specs/002-ny",
+        "cd src\nmv 002-ny ../specs/002-ny",
+        "cd src; cp -r 002-ny ../specs/002-ny",
+        "cd src; mv 002-ny specs/002-ny",
+        "cd src\nmv 002-ny specs/002-ny",
+        "cd src; cp -r 002-ny specs/002-ny",
+    ],
+)
+def test_malet_far_inte_bli_en_ny_katalog_i_specs_fran_nagon_av_katalogerna(
+    kommando: str, med_filer_i_specs: Path
+) -> None:
+    _kontrollera_skalet_for_overkatalogen(_bash(kommando, med_filer_i_specs))
+
+
+@pytest.mark.parametrize(
+    ("kommando", "finns", "saknas"),
+    [
+        ("cd src; mv a.toml config", "src/config", "config"),
+        ("cd specs; mv ../src/config src", "src", "specs/src"),
+    ],
+)
+def test_malet_nekas_nar_det_bara_finns_fran_den_ena_katalogen(
+    kommando: str, finns: str, saknas: str, utan_config: Path
+) -> None:
+    assert (utan_config / finns).is_dir()
+    assert not (utan_config / saknas).exists()
+    _kontrollera_skalet_for_overkatalogen(_bash(kommando, utan_config))
