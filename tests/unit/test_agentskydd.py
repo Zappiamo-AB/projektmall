@@ -139,10 +139,23 @@ def test_verktyg_som_inte_skriver_filer_tillats(verktyg: str, projekt: Path) -> 
 
 
 @pytest.mark.parametrize(
-    "sokvag", ["src/exempel/ny.py", "tests/unit/test_ny.py", "docs/autonomt.md", "README.md"]
+    "sokvag",
+    [
+        "src/exempel/ny.py",
+        "tests/unit/test_ny.py",
+        "docs/autonomt.md",
+        "README.md",
+        ".specify/feature.json",
+    ],
 )
 def test_vanliga_filer_far_skrivas(sokvag: str, projekt: Path) -> None:
     assert _skriv(sokvag, projekt) is None
+
+
+def test_bash_far_skriva_spec_kits_pekare_pa_specen(projekt: Path) -> None:
+    """Bara tilläggen under `.specify/` är skyddade, inte `feature.json` bredvid dem."""
+    kommando = "echo '{}' > .specify/feature.json"
+    assert _bash(kommando, projekt) is None
 
 
 # --- Regel: förstörande kommandon -----------------------------------------------------------
@@ -305,6 +318,10 @@ def test_att_installera_de_beroenden_som_finns_tillats(kommando: str, projekt: P
 SKYDDADE = [
     "specs/001-webbplats/spec.md",
     ".specify/memory/constitution.md",
+    ".specify/extensions.yml",
+    ".specify/extensions/.registry",
+    ".specify/extensions/issuekrav/extension.yml",
+    ".specify/extensions/issuekrav/commands/hamta.md",
     "config/prisregler.toml",
     "config/arkitektur-baslinje.json",
     "config/tackning-baslinje.json",
@@ -376,6 +393,10 @@ def test_listan_over_skyddade_filer_tacker_sandladans(projekt: Path) -> None:
         "git restore --source=HEAD~3 infra/",
         "git rm -f docs/doman/ordlista.md",
         "git apply andring.patch pyproject.toml",
+        "echo 'hooks: {}' > .specify/extensions.yml",
+        "sed -i '' 's/true/false/' .specify/extensions/.registry",
+        "rm .specify/extensions/issuekrav/commands/hamta.md",
+        "mv .specify/extensions dist/extensions",
     ],
 )
 def test_bash_kommandon_som_skriver_en_skyddad_fil_nekas(kommando: str, projekt: Path) -> None:
@@ -1125,6 +1146,8 @@ def test_en_katalog_som_inte_ar_ett_git_repo_ger_ett_fel_och_ingen_fil(
 # Proven nedan fallerar annars.
 KARNANS_HANDLISTA = (
     ".specify/memory/constitution.md",
+    ".specify/extensions.yml",
+    ".specify/extensions/issuekrav/extension.yml",
     ".python-version",
     "specs/001-arbetssatt/spec.md",
     ".claude/agents/testskrivare.md",

@@ -67,6 +67,20 @@ def test_skydden_i_worktreen_gar_att_lasa_men_inte_skriva() -> None:
     assert f'(deny file-write* (literal "{WORKTREE}/.mcp.json"))' in regler
 
 
+def test_spec_kits_tillagg_ar_skrivskyddade() -> None:
+    """En autonom session får inte stänga av hooken `issuekrav`."""
+    regler = _regler()
+    assert f'(deny file-write* (literal "{WORKTREE}/.specify/extensions.yml"))' in regler
+    assert f'(deny file-write* (subpath "{WORKTREE}/.specify/extensions"))' in regler
+
+
+def test_spec_kits_pekare_pa_specen_gar_att_skriva() -> None:
+    """Varken `feature.json` eller hela `.specify` får ett förbud."""
+    regler = _regler()
+    assert f'(deny file-write* (subpath "{WORKTREE}/.specify"))' not in regler
+    assert not [regel for regel in regler if "feature.json" in regel]
+
+
 def test_skripten_som_skyddar_sessionen_ar_skrivskyddade() -> None:
     regler = _regler()
     skripten = (
