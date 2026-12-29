@@ -26,7 +26,9 @@ Uppdraget är ett eller flera task-id (`T132`), pekare med `fil:rad` till scenar
 mönster och testerna, och ibland ägarens beslut från dialogen eller fynd att rätta (från
 förgranskningen eller CodeScene). Uppdraget pekar bara. Läs själv uppgifternas rader i
 `specs/*/tasks.md`, scenarierna i `spec.md`, de kontrakt och den del av `plan.md` och
-`data-model.md` som uppgifterna pekar på, och testerna.
+`data-model.md` som uppgifterna pekar på, och testerna. I en PR som bara gör en issue är
+uppdraget i stället issuens nummer och de krav ur den som ägaren har godkänt, ordagrant. Då
+finns ingen rad i `tasks.md`.
 
 ## Så arbetar du
 

@@ -24,7 +24,10 @@ säga vad specen säger, varken mer eller mindre.
 ## Uppdraget
 
 Uppdraget är ett eller flera task-id (`T132`), pekare med `fil:rad` till scenarier, kontrakt
-och mönster, och ibland ägarens beslut från dialogen. Uppdraget pekar bara. Läs själv:
+och mönster, och ibland ägarens beslut från dialogen. Uppdraget pekar bara. I en PR
+som bara gör en issue är uppdraget i stället issuens nummer och de krav ur den som ägaren har
+godkänt, ordagrant. Då finns ingen rad i `tasks.md`, och kraven gäller tillsammans med specen.
+Läs själv:
 
 - uppgifternas rader i `specs/*/tasks.md`,
 - acceptansscenarierna i `spec.md` och de delar av `contracts/`, `data-model.md` och
