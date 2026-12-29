@@ -195,7 +195,8 @@ HAR_SKYDDAT_UNDER_SIG = (
 )
 FRAN_EN_ANNAN_VERSION = (
     "är en katalog med skyddade filer under sig och får inte hämtas från en annan version än "
-    "HEAD. Ta enskilda filer i stället, eller stanna och fråga ägaren"
+    "HEAD. Skriv sökvägar från indexet efter `--`, ta enskilda filer i stället, eller stanna och "
+    "fråga ägaren"
 )
 TIDEN_AR_SLUT = (
     "Tiden är slut (30 minuter). Lämna över: git add, git commit, git push origin HEAD "

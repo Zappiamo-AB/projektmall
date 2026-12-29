@@ -370,6 +370,14 @@ def test_hooken_tillater_arbete_i_en_overkatalog(kommando: str, projekt: Path) -
         "git reset main -- config",
         "git reset HEAD~1 config",
         "git reset main -- config/prisregler.toml",
+        # Med `-p` eller sökvägarna i en fil gäller kommandot hela worktreen.
+        "git checkout -p main",
+        "git restore --patch --source=main",
+        "git restore --source=main --pathspec-from-file=lista.txt",
+        "git reset --pathspec-from-file=lista.txt main",
+        # `-` är grenen som var utcheckad förut.
+        "git checkout - -- config",
+        "git restore -Wsmain config",
     ],
 )
 def test_en_overkatalog_hamtas_inte_fran_en_annan_version(kommando: str, projekt: Path) -> None:
@@ -398,10 +406,20 @@ def test_en_overkatalog_hamtas_inte_fran_en_annan_version(kommando: str, projekt
         "git reset -- config",
         "git reset --soft HEAD~1",
         "git reset main -- src",
+        "git restore --source=@ config",
+        "git checkout @ -- config",
+        "git reset -- src docs",
     ],
 )
 def test_head_och_oskyddade_sokvagar_i_git_gar(kommando: str, projekt: Path) -> None:
     assert _bash(kommando, projekt) is None
+
+
+def test_skalet_sager_att_sokvagar_skrivs_efter_tva_streck(projekt: Path) -> None:
+    """Utan `--` räknas det första av flera ord som en version."""
+    skal = _bash("git reset src docs", projekt)
+    assert skal is not None
+    assert "efter `--`" in skal
 
 
 # --- Filer och kataloger direkt i specs ------------------------------------------------------
