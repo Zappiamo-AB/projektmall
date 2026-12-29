@@ -21,7 +21,7 @@ Del av [research för 001-arbetssatt](../research.md).
    beroenden och kommandon som når ut ur sessionen, med ett skäl som agenten kan agera på.
    Katalogerna ovanför det skyddade, till och med worktreens rot, går inte att flytta, byta ut
    eller ta bort, men det oskyddade i dem är skrivbart. Regeln gäller också målet för `mv`,
-   `cp`, `ln` och `git mv`: en överkatalog som finns får vara målet, men inget får läggas på
+   `cp`, `ln`, `install` och `git mv`: en överkatalog som finns får vara målet, men inget får läggas på
    dess plats med dess namn. Det gäller också när en flagga (`-T`, `-h`, `ln -n`, `ln -F`) gör
    målet till källans nya namn, och `cp` får inte kopiera innehållet i en katalog (`src/.`,
    `src/`) till en överkatalog. `git checkout`, `git restore` och `git reset` får inte hämta en

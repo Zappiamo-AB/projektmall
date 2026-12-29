@@ -219,7 +219,7 @@ Hooken är ett skyddsräcke som ger ett tydligt besked. Gränserna är sandlåda
 | Utanför sessionen | `orca`, `op`, `aws`, `claude`, `nono`, `cdk` utom `synth`, `ls` och `doctor` | stanna och fråga ägaren |
 | Beroenden | `uv add`, `uv remove`, `npm install <paket>`, `npm uninstall` och npm:s alias för dem | stanna och fråga ägaren |
 | Skyddade filer | skrivning med filverktygen, `>`, `tee`, `sed -i`, `cp` och `ln` till filen, `mv`, `rm`, `git checkout` med flera till `specs/*/spec.md`, constitution, `.specify/extensions.yml`, `.specify/extensions/`, `.github/`, `.claude/`, `agent/`, `.mcp.json`, skyddsskripten (`scripts/agent*.py`, `scripts/subagentskydd.py`, `scripts/omradesskydd.py`), `Makefile` och projektets skyddade filer och kataloger i `agent/projekt.json` | stanna och fråga ägaren |
-| Kataloger ovanför skyddade filer | `mv`, `rm`, `git mv` och `git rm` på till exempel `.specify/`, `config/`, `scripts/` eller `specs/<spec>/`, och `mv`, `cp`, `ln` och `git mv` som lägger något med en sådan katalogs namn på dess plats. `cp` av innehållet i en katalog (`src/.`, `src/`) till en sådan katalog. `git checkout`, `git restore` och `git reset` som hämtar den från en annan version än `HEAD`, till exempel `git checkout main -- config` | flytta eller ta bort enskilda filer, eller stanna och fråga ägaren |
+| Kataloger ovanför skyddade filer | `mv`, `rm`, `git mv` och `git rm` på till exempel `.specify/`, `config/`, `scripts/` eller `specs/<spec>/`, och `mv`, `cp`, `ln`, `install` och `git mv` som lägger något med en sådan katalogs namn på dess plats. `cp` av innehållet i en katalog (`src/.`, `src/`) till en sådan katalog. `git checkout`, `git restore` och `git reset` som hämtar den från en annan version än `HEAD`, till exempel `git checkout main -- config` | flytta eller ta bort enskilda filer, eller stanna och fråga ägaren |
 | Inställningen | allt, om `agent/projekt.json` inte går att läsa | rätta inställningen i en vanlig PR |
 | MCP | alla MCP-verktyg utom CodeScenes fem granskningsverktyg | – |
 | Efter 30 minuter | allt utom `git add`, `git commit`, `git push`, `git status`, `gh api` och kommandot `fraga` | lämna över: pusha och öppna ett utkast till PR som säger vad som återstår |
@@ -255,7 +255,11 @@ den börjar med `:` eller innehåller bakstreck. Skriv sökvägar från indexet 
 exempel `git reset -- src docs`, för utan `--` läses det första ordet som en version. Det som
 inte går att pröva nekas: `..` efter ett led med jokertecken, ett ord följt av en parentes, fler
 än 64 alternativ i ett ord och ett kommando som tar mer än fem sekunder att pröva. Skriv då
-filerna med namn.
+filerna med namn. `git rm` med `--pathspec-from-file` nekas också, eftersom sökvägarna inte står
+i kommandot.
+
+`install` prövas som `cp`, men en skyddad fil får inte vara källan. Med `-d` är alla argument
+kataloger som skapas, och då prövas bara om de är skyddade.
 
 Ändra reglerna i `scripts/agentskydd.py` med testerna i `tests/unit/test_agentskydd.py`, i en
 vanlig PR. De gäller när ägaren har mergat. Katalogerna ovanför det skyddade har sina tester i
