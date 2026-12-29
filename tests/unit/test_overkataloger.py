@@ -664,6 +664,10 @@ def test_innehallet_i_en_katalog_far_kopieras_till_en_vanlig_katalog(
         "cd src; mv -T nytt ../scripts",
         "cd docs && ln -sfn ../src/nytt matt",
         "find src -type d -exec mv -T {} scripts \\;",
+        # Med `-S` går målet inte att peka ut, och då prövas alla argument.
+        "mv -T -S .bak src/nytt scripts",
+        # Utan mål är det nya namnet källans namn i katalogen som kommandot står i.
+        "ln -sfn src/config",
     ],
 )
 def test_en_overkatalog_som_finns_far_inte_vara_kallans_nya_namn(
@@ -678,6 +682,7 @@ def test_en_overkatalog_som_finns_far_inte_vara_kallans_nya_namn(
         "mv -T src/a.py scripts/b.py",
         "ln -s ../src/a.md docs/",
         "ln -sfn ../src/a.md docs/b.md",
+        "ln -sfn docs/a.md",
         "mv -n src/a.py scripts/",
         "mv --no-clobber src/a.py scripts/",
         "cp -n src/a.py scripts/",
@@ -710,6 +715,8 @@ def med_lankar(projekt: Path) -> Path:
         "mv -h src/nytt specs/001-x",
         "cp -RT src/nytt specs/001-x",
         "cd docs; ln -sfn ../src/nytt matt",
+        "mv -T -S .bak src/nytt docs/matt",
+        "cd docs && ln -sfn ../src/matt",
     ],
 )
 def test_en_lank_pa_overkatalogens_plats_far_inte_bytas_ut(kommando: str, med_lankar: Path) -> None:
@@ -720,6 +727,14 @@ def test_kallans_namn_i_malet_provas_ocksa_med_flaggorna(med_lankar: Path) -> No
     skal = _bash("ln -sfn ../src/agentskydd.py src/skriptlank", med_lankar)
     assert skal is not None
     assert "fråga ägaren" in skal
+
+
+@pytest.mark.parametrize("kommando", ["ln -sfn src/x Makefile", "mv -T src/ny Makefile"])
+def test_en_lank_pa_en_skyddad_fils_plats_far_inte_bytas_ut(kommando: str, projekt: Path) -> None:
+    """Platsen är skyddad, också när länken pekar på en oskyddad fil."""
+    (projekt / "src/x").write_text("text\n", encoding="utf-8")
+    (projekt / "Makefile").symlink_to("src/x")
+    _kontrollera_att_agaren_ska_fragas(_bash(kommando, projekt))
 
 
 # --- Jokertecken i källan --------------------------------------------------------------------
@@ -777,6 +792,7 @@ def test_ett_monster_som_kan_traffa_nagot_skyddat_flyttas_inte(
         "cp -r src/.* dist",
         "cp -r src/*/ dist",
         "cp -r src/.[a-z]* scripts/",
+        "cp -r src/.[[:alpha:]]* dist",
     ],
 )
 def test_ett_monster_utan_skyddade_namn_far_anvandas(kommando: str, med_texter: Path) -> None:
@@ -790,10 +806,12 @@ def test_ett_monster_utan_skyddade_namn_far_anvandas(kommando: str, med_texter: 
         "cp -r src/.?* scripts",
         "cp -r src/*/ scripts",
         "cd src && cp -r .* ../scripts",
+        "cp -r src/.[[:alpha:]]* scripts",
     ],
 )
 def test_ett_monster_for_innehallet_i_en_katalog_provas_som_innehallet(
     kommando: str, projekt: Path
 ) -> None:
-    """Ett sista led som kan träffa `.` eller `..`, eller ett mönster som slutar på `/`."""
+    """Ett sista led som kan träffa `.` eller `..`, eller ett mönster som slutar på `/`. En
+    teckenklass (`[:alpha:]`) räknas som vilket tecken som helst."""
     _kontrollera_att_agaren_ska_fragas(_bash(kommando, projekt))
