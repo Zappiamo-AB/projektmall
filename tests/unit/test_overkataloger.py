@@ -1,0 +1,266 @@
+"""Katalogerna ovanför det skyddade: listan, hooken och profilen (beslut R6, issue #45).
+
+En överkatalog har en skyddad fil eller katalog under sig, till exempel `config` när
+`config/grindar.json` är skyddad. Själva katalogen ska stå kvar, men oskyddade filer i den går
+att skapa, ändra, flytta och ta bort. Proven i en riktig sandlåda står i
+test_overkataloger_i_sandladan.py.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+
+import agentprofil
+import agentskydd as skript
+import agentskyddat
+from agentprojekt import Projekt
+from exempelprojekt import EXEMPEL
+
+TOMT = Projekt(namn="tomt", repo="Zappiamo-AB/tomt")
+# En skyddad katalog som inte ligger direkt i roten, så att `infra` är en överkatalog.
+PROJEKTET = dataclasses.replace(EXEMPEL, skyddade_kataloger=("infra/stackar",))
+
+# För hand, oberoende av hur listan räknas fram. En ny post i kärnan i en ny katalog förs in här.
+KARNANS_OVERKATALOGER = (
+    ".specify",
+    ".specify/memory",
+    "config",
+    "docs",
+    "docs/matt",
+    "scripts",
+)
+PROJEKTETS_OVERKATALOGER = ("docs/doman", "frontend", "infra")
+ALLA_OVERKATALOGER = tuple(sorted((*KARNANS_OVERKATALOGER, *PROJEKTETS_OVERKATALOGER)))
+KARNANS_POSTER = (*agentskyddat.KARNANS_FILER, *agentskyddat.KARNANS_KATALOGER)
+POSTER_I_EN_KATALOG = tuple(post for post in KARNANS_POSTER if "/" in post)
+
+WORKTREE = "/Users/agare/orca/exempel/gren"
+GITDIR = "/Users/agare/repon/exempel/.git"
+
+
+@pytest.fixture(autouse=True)
+def projektets_skydd(monkeypatch: pytest.MonkeyPatch) -> None:
+    skyddat, har_skyddat = skript.skyddade_monster(PROJEKTET)
+    monkeypatch.setattr(skript, "SKYDDAT", skyddat)
+    monkeypatch.setattr(skript, "HAR_SKYDDAT", har_skyddat)
+    monkeypatch.setattr(agentprofil, "PROJEKT", PROJEKTET)
+
+
+@pytest.fixture
+def projekt(tmp_path: Path) -> Path:
+    """En worktree med överkatalogerna och några oskyddade kataloger."""
+    rot = tmp_path.resolve() / "worktree"
+    for katalog in (*ALLA_OVERKATALOGER, "specs/001-webbplats", ".github/workflows", "src", "dist"):
+        (rot / katalog).mkdir(parents=True, exist_ok=True)
+    return rot
+
+
+def _bash(kommando: str, projekt: Path) -> str | None:
+    session = skript.Session(projekt=projekt, katalog=projekt, tiden_ar_slut=False)
+    anrop = {"tool_name": "Bash", "tool_input": {"command": kommando}}
+    return skript.skal_att_neka_anrop(anrop, session)
+
+
+def _regler() -> list[str]:
+    return agentprofil.skrivskydd(
+        agentprofil.Session(
+            worktree=WORKTREE,
+            gitdir=GITDIR,
+            egen_gitdata=f"{GITDIR}/worktrees/gren",
+            gitconfig="/Users/agare/delat/gitconfig",
+            klon="/Users/agare/regler",
+            hem="/Users/agare/hem/session",
+            claude_token="op://valv/claude/credential",
+            codescene_token="",
+        )
+    )
+
+
+def _forbud(sokvag: str) -> str:
+    return f'(deny file-write* (literal "{sokvag}"))'
+
+
+# --- Listan ----------------------------------------------------------------------------------
+
+
+def test_karnans_overkataloger_ar_de_i_handlistan() -> None:
+    assert agentskyddat.overkataloger(TOMT) == KARNANS_OVERKATALOGER
+
+
+def test_projektets_filer_och_kataloger_ger_ocksa_overkataloger() -> None:
+    assert agentskyddat.overkataloger(PROJEKTET) == ALLA_OVERKATALOGER
+
+
+@pytest.mark.parametrize("post", POSTER_I_EN_KATALOG)
+def test_varje_post_i_karnan_har_sin_katalog_bland_overkatalogerna(post: str) -> None:
+    assert post.rpartition("/")[0] in agentskyddat.overkataloger(TOMT)
+
+
+def test_alla_nivaer_ovanfor_en_skyddad_katalog_raknas() -> None:
+    projektet = dataclasses.replace(TOMT, skyddade_kataloger=("moln/miljo/prod",))
+    assert {"moln", "moln/miljo"} <= set(agentskyddat.overkataloger(projektet))
+
+
+def test_overkatalogerna_har_skiftlaget_som_i_installningen() -> None:
+    projektet = dataclasses.replace(TOMT, skyddade_filer=("Sources/App/Regler.swift",))
+    assert {"Sources", "Sources/App"} <= set(agentskyddat.overkataloger(projektet))
+
+
+@pytest.mark.parametrize("katalog", [".", "", "specs"])
+def test_roten_och_specs_star_inte_i_listan(katalog: str) -> None:
+    assert katalog not in agentskyddat.overkataloger(PROJEKTET)
+
+
+@pytest.mark.parametrize("katalog", [*ALLA_OVERKATALOGER, "specs", "specs/001-webbplats"])
+def test_hookens_monster_tacker_overkatalogerna(katalog: str) -> None:
+    _, har_skyddat = skript.skyddade_monster(PROJEKTET)
+    assert har_skyddat.fullmatch(katalog)
+
+
+# --- Profilen --------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("katalog", ALLA_OVERKATALOGER)
+def test_profilen_nekar_skrivning_av_overkatalogen_sjalv(katalog: str) -> None:
+    assert _forbud(f"{WORKTREE}/{katalog}") in _regler()
+
+
+def test_profilen_nekar_skrivning_av_worktreens_rot() -> None:
+    assert _forbud(WORKTREE) in _regler()
+
+
+@pytest.mark.parametrize("sokvag", [WORKTREE, *(f"{WORKTREE}/{k}" for k in ALLA_OVERKATALOGER)])
+def test_profilen_nekar_inte_allt_under_en_overkatalog(sokvag: str) -> None:
+    assert f'(deny file-write* (subpath "{sokvag}"))' not in _regler()
+
+
+# --- Hooken nekar ----------------------------------------------------------------------------
+
+FLYTTAR_ELLER_TAR_BORT = (
+    "mv {} dist/flyttad",
+    "rm -rf {}",
+    "git mv {} dist/flyttad",
+    "git rm -r {}",
+)
+
+
+@pytest.mark.parametrize("mall", FLYTTAR_ELLER_TAR_BORT)
+@pytest.mark.parametrize("katalog", [*ALLA_OVERKATALOGER, "specs", "specs/001-webbplats"])
+def test_hooken_nekar_att_en_overkatalog_flyttas_eller_tas_bort(
+    katalog: str, mall: str, projekt: Path
+) -> None:
+    assert _bash(mall.format(katalog), projekt) is not None
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "mv config dist/config",
+        "mv config/ dist/config",
+        "mv ./config dist/config",
+        "mv CONFIG dist/config",
+        "mv src/a.py config dist/",
+        "mv -t dist config",
+        "mv -S .bak config dist/config",
+        "cd docs && rm -r matt",
+        "cd docs && mv matt ../dist/matt",
+        "git -C docs rm -r matt",
+        "git -C docs mv matt doman/matt",
+    ],
+)
+def test_hooken_nekar_overkatalogen_hur_den_an_skrivs(kommando: str, projekt: Path) -> None:
+    assert _bash(kommando, projekt) is not None
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "mv src/Makefile .",
+        "mv src/prisregler.toml config/",
+        "mv src/config .",
+        "mv src/memory .specify/",
+        "mv src/a.py src/config .",
+        "mv src/specs .",
+        "mv src/001-webbplats specs/",
+        "cp src/Makefile .",
+        "cp -r src/config .",
+        "cp -r src/matt docs/",
+        "cp -r src/001-webbplats specs",
+        "ln -s ../src/Makefile .",
+        "ln -s src/config .",
+        "ln -s src/config",
+        "ln -s ../src/matt docs/",
+    ],
+)
+def test_hooken_nekar_nar_kallans_namn_i_malkatalogen_ar_skyddat(
+    kommando: str, projekt: Path
+) -> None:
+    skal = _bash(kommando, projekt)
+    assert skal is not None
+    assert "fråga ägaren" in skal
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "mv config dist/config",
+        "rm -rf config",
+        "git mv config dist/config",
+        "git rm -r config",
+        "cp -r src/config .",
+    ],
+)
+def test_skalet_sager_varfor_och_vad_agenten_ska_gora(kommando: str, projekt: Path) -> None:
+    skal = _bash(kommando, projekt)
+    assert skal is not None
+    assert "config" in skal
+    assert "skyddade filer under sig" in skal
+    assert "enskilda filer" in skal
+    assert "fråga ägaren" in skal
+
+
+def test_en_skyddad_fil_har_kvar_sitt_eget_skal(projekt: Path) -> None:
+    skal = _bash("rm config/prisregler.toml", projekt)
+    assert skal is not None
+    assert "under sig" not in skal
+
+
+# --- Hooken tillåter -------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "echo '{}' > .specify/feature.json",
+        "mv .specify/feature.json.tmp .specify/feature.json",
+        "touch scripts/nytt.py",
+        "sed -i '' 's/a/b/' docs/drift.md",
+        "mv scripts/a.py scripts/b.py",
+        "mv config/egen.toml src/egen.toml",
+        "rm docs/drift.md",
+        "rm -r scripts/nytt",
+        "mkdir -p docs/nytt scripts/nytt",
+        "mv src/a.py scripts/",
+        "mv src/a.py scripts",
+        "cp src/a.toml config/",
+        "ln -s ../src/a.md docs/",
+        "cp -r config dist/config",
+        "git mv src/a.py scripts/",
+        "git mv docs/a.md docs/b.md",
+        "git rm docs/drift.md",
+        "mv src/plan.md specs/001-webbplats/",
+        "rm -r specs/001-webbplats/checklists",
+        "git add -A",
+        "git add scripts config docs",
+        'git commit -m "docs: ny text"',
+        "git restore .",
+    ],
+)
+def test_hooken_tillater_arbete_i_en_overkatalog(kommando: str, projekt: Path) -> None:
+    assert _bash(kommando, projekt) is None
