@@ -21,11 +21,23 @@ Del av [research för 001-arbetssatt](../research.md).
    beroenden och kommandon som når ut ur sessionen, med ett skäl som agenten kan agera på.
    Katalogerna ovanför det skyddade, till och med worktreens rot, går inte att flytta, byta ut
    eller ta bort, men det oskyddade i dem är skrivbart. Regeln gäller också målet för `mv`,
-   `cp`, `ln` och `git mv`: en överkatalog som finns får vara målet, men inget får läggas på
-   dess plats med dess namn. Listan räknas fram ur de skyddade
+   `cp`, `ln`, `install` och `git mv`: en överkatalog som finns får vara målet, men inget får läggas på
+   dess plats med dess namn. Det gäller också när en flagga (`-T`, `-h`, `ln -n`, `ln -F`) gör
+   målet till källans nya namn, och `cp` får inte kopiera innehållet i en katalog (`src/.`,
+   `src/`) till en överkatalog. `git checkout`, `git restore` och `git reset` får inte hämta en
+   överkatalog från en annan version än `HEAD` och indexet. Listan räknas fram ur de skyddade
    filerna och katalogerna (`scripts/agentskyddat.py`) och gäller i hooken och sandlådan. För
    `specs/` och specarnas kataloger gäller regeln i hooken, och i sandlådan när projektet
-   skyddar något där. Hooken är ett skyddsräcke. Gränserna är sandlådan och GitHub.
+   skyddar något där.
+   Hooken jämför en sökväg med jokertecken (`*`, `?`, `[…]`) eller klamrar (`{a,b}`) med det
+   skyddade som mönster, utan att läsa disken. Kan mönstret träffa något skyddat, eller en
+   överkatalog som ska stå kvar, nekas kommandot. I git går jokertecknen också över `/`,
+   och en sökväg med gits egen skrivning (`:` först, eller bakstreck) nekas i de
+   git-kommandon som skriver filer. Det som inte går att pröva nekas: `..` efter ett led
+   med jokertecken, `cd` till ett jokertecken, ett ord följt av en parentes (men inte
+   `$(…)`), fler än 64 alternativ i ett ord och en prövning som tar mer än fem sekunder.
+   Hooken är ett skyddsräcke och inte en tolk för hela skalet. Gränserna är sandlådan och
+   GitHub.
 4. En session får sluta bara när `make check` är grön, efter en fråga till ägaren
    (`python3 scripts/agentskydd.py fraga '…'`) eller när tiden är slut (Stop-hooken
    `scripts/agentstopp.py`). Efter 30 minuter tillåts bara överlämning, och efter 35 minuter
@@ -63,6 +75,12 @@ beslut 2026-12-29, #45). Bara katalogen själv skyddas, inte innehållet, så at
 `.specify/feature.json` går att skriva. En överkatalog som saknas skapas av ägaren, inte av en
 session.
 
+Jokertecken jämförs som mönster och slås inte upp på disken (ägarens beslut 2026-12-29, #50).
+Svaret beror då inte på vilka filer som finns, och ett tidigare led i samma kommando kan inte
+ändra det. Priset är att till exempel `mv src/texter/* docs/` nekas också när filerna är
+oskyddade. Då skriver sessionen filerna med namn. Reglerna för jokertecken, skrivsätt och andra
+versioner i git kommer från DJ Piggvar.
+
 **Alternativ som övervägdes**:
 
 - *Bara hookar, ingen sandlåda*: en hook ser bara anropet, inte vad ett skript gör.
@@ -71,5 +89,7 @@ session.
   macOS Seatbelt.
 - *Projektets skydd i koden, som i DJ Piggvar*: varje projekt skulle få ändra skyddsskripten,
   och mallens förbättringar skulle bli svåra att ta in.
+- *Slå upp jokertecken på disken*: färre kommandon nekas i onödan, men svaret beror på vad som
+  finns när hooken prövar och inte när kommandot körs.
 - *Hela `.specify/` skyddat*: Spec Kit skriver `.specify/feature.json` under arbetet.
 - *Sessionen under ägarens GitHub-konto*: en session skulle kunna merga och ändra rulesets.

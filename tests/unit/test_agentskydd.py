@@ -19,7 +19,7 @@ import agentprojekt
 import agentskydd as skript
 import agentskyddat
 from agentprojekt import Projekt
-from exempelprojekt import EXEMPEL
+from exempelprojekt import EXEMPEL, byt_skyddet
 from pythonversionen import fasta_tolken
 
 START = 1_000_000.0
@@ -29,10 +29,7 @@ MINUT = 60.0
 @pytest.fixture(autouse=True)
 def exempelprojektets_skydd(monkeypatch: pytest.MonkeyPatch) -> None:
     """Proven gäller exempelprojektet, inte mallens `agent/projekt.json`."""
-    skyddat, har_skyddat = skript.skyddade_monster(EXEMPEL)
-    monkeypatch.setattr(skript, "SKYDDAT", skyddat)
-    monkeypatch.setattr(skript, "HAR_SKYDDAT", har_skyddat)
-    monkeypatch.setattr(agentprofil, "PROJEKT", EXEMPEL)
+    byt_skyddet(monkeypatch, EXEMPEL)
 
 
 @pytest.fixture
