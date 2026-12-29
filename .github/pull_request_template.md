@@ -2,10 +2,10 @@
 
 <!-- En eller två meningar. Vilket problem löser PR:en? -->
 
-**Tasks:** <!-- T001, T002 -->
+**Tasks:** <!-- T001, T002. Utelämnas när PR:en bara gör en issue -->
 **Klara uppgifter:** <!-- T001 (CI bockar av i tasks.md efter merge) -->
 **Spec:** <!-- specs/<nr>-<namn>/spec.md, berörda US/FR/SC -->
-**Issue:** <!-- Refs #n, eller Closes #n när PR:en gör fasen klar -->
+**Issue:** <!-- Refs #n, eller Closes #n när PR:en gör fasen eller issuen klar -->
 
 ## Bevis per acceptansscenario
 
@@ -55,6 +55,6 @@
 - [ ] Inga sårbarhetsdetaljer i PR-text eller commit-meddelanden
 - [ ] Inget halvfärdigt når användarna efter merge (för en webbplats: inga platshållare eller döda länkar)
 - [ ] Nya begrepp finns i `docs/doman/ordlista.md`
-- [ ] Tillfälliga lösningar har en uppgift i `tasks.md`
+- [ ] Tillfälliga lösningar har en uppgift i `tasks.md` (en issue om repot saknar `tasks.md`)
 - [ ] Engångssteg är loggade i `docs/drift.md`
 - [ ] Ändring i constitution: versionen höjd och Sync Impact Report uppdaterad

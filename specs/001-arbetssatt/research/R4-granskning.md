@@ -13,7 +13,7 @@ Del av [research för 001-arbetssatt](../research.md).
    `granska-igen`.
 3. *Blockerande* och *Bör åtgärdas* rättas i PR:en. *Förslag* om dokumentation och formalia rättas
    också i samma PR. *Förslag* som ändrar beteende eller går utanför PR:ens uppgifter blir en
-   uppgift eller avböjs.
+   uppgift eller issue enligt `CLAUDE.md`, *Uppgift eller issue*, eller avböjs.
 4. Sessionen som skrev PR:en slutför granskningsrundan själv och postar en kommentar *Rättelser
    efter agentgranskningen av <sha>*, även när inget behövde rättas. Först därefter säger den att
    PR:en kan mergas.

@@ -66,7 +66,9 @@ Boarden ska från början visa vad som ska byggas, inte bara uppstart och teknis
   gör den (`Closes #n`), eller för hand när detaljen inte kräver någon PR.
 - Kortet stängs när fasen är klar, inte när sub-issues är stängda.
 - En ny detalj under en pågående fas läggs direkt som sub-issue under fasens kort, inte i
-  inkorgen.
+  inkorgen, om fasen kan bli klar utan den. Behövs den för att fasen ska bli klar är den en
+  uppgift i `tasks.md`, där framdriften räknas (`CLAUDE.md`, *Uppgift eller issue*).
+  Uppstartslapparnas detaljer är undantaget: de är sub-issues i båda fallen.
 
 ## Uppdraget till efterarbetaren
 

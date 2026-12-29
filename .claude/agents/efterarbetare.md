@@ -1,6 +1,6 @@
 ---
 name: efterarbetare
-description: "Efterarbetet kring en PR: flyttar issuens kort på projektboarden, sammanställer ett förslag till PR-beskrivning, lägger uppskjutna fynd i inkorgen eller skapar kort med sub-issues efter skillen boardkort. Uppdraget börjar med Flytta, PR-beskrivning, Uppskjutna fynd eller Fas-kort. Ändrar inga filer."
+description: "Efterarbetet kring en PR: flyttar issuens kort på projektboarden, sammanställer ett förslag till PR-beskrivning, lägger uppskjutna fynd i inkorgen eller under fasens kort, eller skapar kort med sub-issues efter skillen boardkort. Uppdraget börjar med Flytta, PR-beskrivning, Uppskjutna fynd eller Fas-kort. Ändrar inga filer."
 tools: Read, Grep, Glob, Bash
 model: sonnet
 maxTurns: 30
@@ -37,8 +37,9 @@ rader i `tasks.md` och det huvudagenten skickar med. Du postar det inte, huvudag
 Beskrivningen följer `.github/pull_request_template.md` och har:
 
 - en kort sammanfattning av vad PR:en gör, för en ägare som inte är expert på språket,
-- task-id med en rad var, och raden `Klara uppgifter: T169, T170` (bocka inte av i `tasks.md`),
-- `Refs #n`, eller `Closes #n` om huvudagenten säger att PR:en gör fasen klar,
+- task-id med en rad var, och raden `Klara uppgifter: T169, T170` (bocka inte av i `tasks.md`).
+  En PR som bara gör en issue har inga task-id,
+- `Refs #n`, eller `Closes #n` om huvudagenten säger att PR:en gör fasen eller issuen klar,
 - *Delmoment*: en rad per subagent med dess statusrad och commit,
 - *Förgranskning*: förgranskarens fynd som huvudagenten skickade dem, och vad som rättades
   eller avböjdes. Skriv inte om fynden och lägg inte till egna,
@@ -47,10 +48,14 @@ Beskrivningen följer `.github/pull_request_template.md` och har:
 ### `Uppskjutna fynd i #<pr>`
 
 Huvudagenten skickar med fynd ur förgranskningen eller granskningen som inte rättas i PR:en.
-Lägg var och en som en issue utan status (inkorgen) med `gh issue create`, med länk till PR:en.
-Skapa inga andra issues. Det görs innan PR:en markeras som klar, så att inget återstår efter
-merge. Det som händer efter merge gör CI och boarden: CI bockar av och skriver framdriften, och
-boardens inbyggda arbetsflöde flyttar en stängd issue till Done.
+För varje fynd anger huvudagenten platsen enligt *Uppgift eller issue* i `CLAUDE.md`: inkorgen,
+eller sub-issue under ett kort med nummer. Skapa en issue per fynd, med länk till PR:en:
+`gh issue create` för inkorgen och `gh issue create --parent <kortets nummer>` för en
+sub-issue. Sätt ingen status. Saknar ett fynd plats skapar du ingen issue för det, utan skriver
+det under *Kräver ägaren eller huvudagenten*. Fynd som hör hemma i `tasks.md` skriver
+huvudagenten själv dit. Skapa inga andra issues. Det görs innan PR:en markeras som klar, så att
+inget återstår efter merge. Det som händer efter merge gör CI och boarden: CI bockar av och
+skriver framdriften, och boardens inbyggda arbetsflöde flyttar en stängd issue till Done.
 
 ### `Fas-kort för <spec>`
 

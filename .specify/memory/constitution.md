@@ -1,5 +1,7 @@
 <!--
-Mall-constitution 1.7.0 (projektmall, 2026-12-22: publika repon som förval, med regler för
+Mall-constitution 1.16.0 (projektmall, 2026-12-29: uppgift eller issue enligt kriteriet i
+CLAUDE.md, och en PR som bara gör en issue länkar till den i stället för till task-id.
+1.7.0, 2026-12-22: publika repon som förval, med regler för
 vad som får ligga i repot och vad en främling kan starta.
 1.6.0, 2026-12-21: en autonom session kör i sandlådan som
 projektets app, och rulesetet kräver ägarens godkännande av appens PR:er.
@@ -96,7 +98,8 @@ gäller, med motivering i planens tabell för komplexitet. Källa: MASTER_Lärdo
 - **Reversibilitet**: externa tjänster ligger bakom portar.
 - **Spårljus**: varje ny kedja byggs först tunn hela vägen till produktion. Första skivan är ett
   spårljus.
-- **Inga krossade fönster**: fel och varningar åtgärdas direkt eller blir en uppgift i `tasks.md`.
+- **Inga krossade fönster**: fel och varningar åtgärdas direkt eller blir en uppgift i `tasks.md`,
+  eller en issue enligt kriteriet *Uppgift eller issue* i `CLAUDE.md`.
 - **Automatisering**: det som görs mer än två gånger automatiseras.
 - **YAGNI**: inget byggs för behov som inte finns i en godkänd spec.
 
@@ -162,13 +165,15 @@ gäller, med motivering i planens tabell för komplexitet. Källa: MASTER_Lärdo
 - `main` har ett ruleset från dag ett: PR och grön CI krävs, även för administratörer. Bara
   avbockningens deploy-nyckel får gå förbi. Grenar tas bort automatiskt efter merge.
 - Varje PR länkar till sina task-id i `tasks.md` och skriver "Klara uppgifter: …" i beskrivningen.
+  En PR som bara gör en issue länkar till issuen i stället.
   CI bockar av i `tasks.md` efter merge, så att parallella PR:er inte krockar i filen.
 - En uppgift har en ägare och markeras som pågående innan arbetet börjar.
 - Alla löpnummer (uppgifter, beslut, krav, scenarier) tas från ett gemensamt reservationsverktyg,
   och en CI-kontroll fäller dubbletter i öppna PR:er.
 - Varje PR granskas av en ny agentsession med frisk kontext efter att CI gått igenom. Blockerande
   fynd och fynd som bör åtgärdas rättas i PR:en. Förslag om dokumentation och formalia rättas också i samma PR.
-  Förslag som ändrar beteende eller går utanför PR:ens uppgifter blir en uppgift eller avböjs.
+  Förslag som ändrar beteende eller går utanför PR:ens uppgifter blir en uppgift eller
+  issue enligt kriteriet i `CLAUDE.md`, eller avböjs.
 - Varje PR som kan ändra det som syns får visuellt granskningsunderlag: bevis per
   acceptansscenario, före- och efterbilder på dator och mobil och video av huvudflöden. PR:er som
   bara ändrar specar, dokument, infrastruktur eller tester utanför webbläsaren hoppar över det
