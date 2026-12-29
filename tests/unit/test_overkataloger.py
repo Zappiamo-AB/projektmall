@@ -253,6 +253,9 @@ def test_skalet_sager_varfor_och_vad_agenten_ska_gora(kommando: str, projekt: Pa
         "find src -name x -exec cp {} .claude/ \\; 2>/dev/null",
         "find src -name x -exec cp {} .claude/ \\; -print",
         "find src -name x -exec cp {} .claude/ + 2>/dev/null",
+        "find src -exec cp + .claude/ \\;",
+        "find src -exec cp + -f .claude/ \\;",
+        "find src -exec cp {} dist/ \\; -fprint .claude/x",
     ],
 )
 def test_det_skyddade_har_kvar_sitt_eget_skal(kommando: str, projekt: Path) -> None:
@@ -309,10 +312,18 @@ def test_hooken_tillater_arbete_i_en_overkatalog(kommando: str, projekt: Path) -
 
 @pytest.fixture
 def med_filer_i_specs(projekt: Path) -> Path:
-    """Vanliga filer i `specs/` och `src/`, och en katalog i `src/` som kan bli en spec."""
+    """Vanliga filer i `specs/` och `src/`, och kataloger och en länk som kan bli en spec.
+
+    Målet för en länk räknas från katalogen där länken ligger. `../a` i `specs/` är därför
+    katalogen `a` i worktreen, och `../b` saknas, fast båda är filer räknat från worktreen.
+    """
     for fil in ("specs/README.md", "specs/anteckning.md", "src/oversikt.md"):
         (projekt / fil).write_text("text\n", encoding="utf-8")
-    (projekt / "src/002-ny").mkdir()
+    for katalog in ("src/002-ny", "a"):
+        (projekt / katalog).mkdir()
+    (projekt / "src/lank").symlink_to("002-ny")
+    for fil in ("a", "b"):
+        (projekt.parent / fil).write_text("text\n", encoding="utf-8")
     return projekt
 
 
@@ -337,6 +348,9 @@ def test_en_vanlig_fil_direkt_i_specs_ar_ingen_overkatalog(
         "rm -r specs/001-webbplats",
         "cp -r src/002-ny specs",
         "mv src/002-ny specs/",
+        "mv src/lank specs/",
+        "ln -s ../a specs/",
+        "ln -s ../b specs/",
         "cp -r src/001-webbplats specs",
         "mv src/001-webbplats specs/",
         "mv src/finns-inte specs/",

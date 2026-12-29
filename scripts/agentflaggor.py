@@ -55,7 +55,8 @@ class Flytt:
 
     kallorna: list[str]
     malet: list[str]  # tomt när `ln` bara har en källa
-    namnen_i_malet: list[str]  # källornas namn i målet, som gäller när målet är en katalog
+    # Varje källa och dess namn i målet, som gäller när målet är en katalog.
+    namnen_i_malet: list[tuple[str, str]]
 
 
 def flytten(argument: list[str]) -> Flytt | None:
@@ -68,5 +69,6 @@ def flytten(argument: list[str]) -> Flytt | None:
     operander = utan_flaggor(argument)
     delning = max(len(operander) - 1, 1)
     kallorna, malet = operander[:delning], operander[delning:]
-    namnen = [namn for namn in map(_namnet, kallorna) if namn not in ("", ".", "..")]
-    return Flytt(kallorna, malet, [os.path.join(*malet, namn) for namn in namnen])
+    med_namn = [kallan for kallan in kallorna if _namnet(kallan) not in ("", ".", "..")]
+    namnen = [(kallan, os.path.join(*malet, _namnet(kallan))) for kallan in med_namn]
+    return Flytt(kallorna, malet, namnen)

@@ -71,8 +71,12 @@ from agentkedja import (
     ar_skiljetecken,
     dolj_for_tolken,
     efter_kommandot,
-    kataloger,
+    hela_sokvagar,
+    i_katalogen,
+    i_projektet,
     med_platserna,
+    relativt_projektet,
+    tolkningar_av_exec,
     utan_omdirigeringar,
 )
 from agentsession import (
@@ -180,6 +184,7 @@ EFTER_FRAGAN = (
 
 
 Regel = Callable[[list[str], Session], "str | None"]
+ProvarFil = Callable[[Path], bool]
 
 
 def forsta_skalet(skal: Iterable[str | None]) -> str | None:
@@ -188,31 +193,6 @@ def forsta_skalet(skal: Iterable[str | None]) -> str | None:
 
 
 # --- Sökvägar -------------------------------------------------------------------------------
-
-
-def i_katalogen(mal: str, session: Session) -> Session:
-    """Sessionen efter `cd <mål>`, räknat från varje katalog som kommandot kan stå i."""
-    nya = {(katalog / Path(mal).expanduser()).resolve() for katalog in kataloger(session)}
-    return dataclasses.replace(session, efter_cd=tuple(sorted(nya.union(session.efter_cd))))
-
-
-def relativt_projektet(hel: Path, projekt: Path) -> str | None:
-    """Sökvägen räknad från worktreen, med små bokstäver. None om den ligger utanför.
-    Worktreen själv blir en tom text."""
-    text = str(hel).casefold()
-    rot = str(projekt).casefold()
-    if text == rot:
-        return ""
-    return text[len(rot) + 1 :] if text.startswith(f"{rot}/") else None
-
-
-def i_projektet(sokvag: str, session: Session) -> list[str | None]:
-    """Sökvägen räknad från worktreen, en gång per katalog som den kan räknas från.
-
-    `~`, `..` och symboliska länkar löses upp. None betyder utanför worktreen.
-    """
-    hela = [(katalog / Path(sokvag).expanduser()).resolve() for katalog in kataloger(session)]
-    return [relativt_projektet(hel, session.projekt) for hel in hela]
 
 
 def ar_skyddad(sokvag: str, session: Session) -> bool:
@@ -225,10 +205,20 @@ def stannar_i_projektet(sokvag: str, session: Session) -> bool:
     return "$" not in sokvag and all(i_projektet(sokvag, session))
 
 
-def ar_overkatalog(sokvag: str, session: Session) -> bool:
-    """Sant om katalogen har något skyddat under sig. Worktreens rot har alltid det."""
-    relativa = [ett for ett in i_projektet(sokvag, session) if ett is not None]
-    return any(relativ == "" or HAR_SKYDDAT.fullmatch(relativ) for relativ in relativa)
+def har_skyddat_under_sig(hel: Path, projekt: Path, ar_fil: ProvarFil) -> bool:
+    """Worktreens rot har alltid det. En vanlig fil direkt i `specs/` har det inte."""
+    relativ = relativt_projektet(hel, projekt)
+    traff = HAR_SKYDDAT.fullmatch(relativ) if relativ else None
+    if traff is None:
+        return relativ == ""
+    return not (traff["spec"] and ar_fil(hel))
+
+
+def ar_overkatalog(sokvag: str, session: Session, ar_fil: ProvarFil = Path.is_file) -> bool:
+    """Sant om katalogen har något skyddat under sig. En sökväg som saknas på disk räknas som
+    en katalog, och en länk som det den pekar på."""
+    hela = hela_sokvagar(sokvag, session)
+    return any(har_skyddat_under_sig(hel, session.projekt, ar_fil) for hel in hela)
 
 
 def utan_skyddat(sokvag: str, session: Session) -> bool:
@@ -245,10 +235,12 @@ def skal_for_skyddade(sokvagar: Iterable[str], session: Session) -> str | None:
     return f"{skyddade[0]} {FRAGA_AGAREN}" if skyddade else None
 
 
-def skal_for_hela(sokvagar: list[str], session: Session) -> str | None:
+def skal_for_hela(
+    sokvagar: list[str], session: Session, ar_fil: ProvarFil = Path.is_file
+) -> str | None:
     """Skälet att neka ett kommando som flyttar, tar bort eller lägger något på sökvägarna.
     Då räknas överkatalogerna också, eftersom hela katalogen följer med."""
-    over = [sokvag for sokvag in sokvagar if ar_overkatalog(sokvag, session)]
+    over = [sokvag for sokvag in sokvagar if ar_overkatalog(sokvag, session, ar_fil)]
     skal_for_over = f"{over[0]} {HAR_SKYDDAT_UNDER_SIG}" if over else None
     return forsta_skalet([skal_for_skyddade(sokvagar, session), skal_for_over])
 
@@ -360,16 +352,28 @@ def omdirigeringar(enkelt: list[str]) -> list[str]:
 # --- Flytta och kopiera ---------------------------------------------------------------------
 
 
-def skal_for_kopian(argument: list[str], session: Session) -> str | None:
+def aldrig_en_fil(_hel: Path) -> bool:
+    """För `ln`, där ett namn direkt i `specs/` alltid räknas som en överkatalog."""
+    return False
+
+
+def skal_for_namnet(kallan: str, namnet: str, session: Session, ar_fil: ProvarFil) -> str | None:
+    """Skälet att neka källans namn i målet. Källan avgör om det blir en vanlig fil där."""
+    blir_fil = all(ar_fil(hel) for hel in hela_sokvagar(kallan, session))
+    return skal_for_hela([namnet], session, lambda _hel: blir_fil)
+
+
+def skal_for_kopian(
+    argument: list[str], session: Session, ar_fil: ProvarFil = Path.is_file
+) -> str | None:
     """`cp` och `ln` nekas när de skriver till en skyddad fil, eller när källans namn i målet
     är skyddat eller en överkatalog. En överkatalog får vara målet. När målet inte går att peka
     ut prövas alla argument."""
     flytt = flytten(utan_omdirigeringar(argument))
     if flytt is None:
-        return skal_for_hela(utan_flaggor(argument), session)
-    return forsta_skalet(
-        [skal_for_skyddade(flytt.malet, session), skal_for_hela(flytt.namnen_i_malet, session)]
-    )
+        return skal_for_hela(utan_flaggor(argument), session, ar_fil)
+    namnen = [skal_for_namnet(*paret, session, ar_fil) for paret in flytt.namnen_i_malet]
+    return forsta_skalet([skal_for_skyddade(flytt.malet, session), *namnen])
 
 
 def skal_for_flytten(argument: list[str], session: Session) -> str | None:
@@ -514,7 +518,8 @@ def regel_skriver_filer(enkelt: list[str], session: Session) -> str | None:
 
 
 def regel_kopierar(enkelt: list[str], session: Session) -> str | None:
-    return skal_for_kopian(enkelt[1:], session)
+    ar_fil = aldrig_en_fil if program(enkelt) == "ln" else Path.is_file
+    return skal_for_kopian(enkelt[1:], session, ar_fil)
 
 
 def regel_flyttar(enkelt: list[str], session: Session) -> str | None:
@@ -549,12 +554,11 @@ def find_kor(enkelt: list[str], session: Session) -> str | None:
     platser = [plats for plats, ett in enumerate(enkelt) if ett in FIND_SKRIVER - {"-delete"}]
     if len(platser) > 1:
         return "find med mer än ett -exec går inte att pröva. Dela upp det i flera kommandon"
-    # Avslutningen `;` eller `+` är inte ett argument till kommandot.
-    slut = len(enkelt) - 1 if enkelt[-1] == "+" else len(enkelt)
-    inre = fran_forsta_bevakade(enkelt[platser[0] + 1 : slut]) if platser else []
+    tolkningar = tolkningar_av_exec(enkelt[platser[0] + 1 :]) if platser else []
+    inre = [bevakat for bevakat in map(fran_forsta_bevakade, tolkningar) if bevakat]
     if inre and FIND_KOR_I_FILENS_KATALOG & set(enkelt):
-        return f"find -execdir med {program(inre)} går inte att pröva. Använd -exec"
-    return REGLER.get(program(inre), ingen_regel)(inre, session)
+        return f"find -execdir med {program(inre[0])} går inte att pröva. Använd -exec"
+    return forsta_skalet(REGLER.get(program(ett), ingen_regel)(ett, session) for ett in inre)
 
 
 def find_skriver_fil(enkelt: list[str], session: Session) -> str | None:

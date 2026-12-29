@@ -242,7 +242,10 @@ En överkatalog får vara målet, så `mv src/a.py scripts/` går. En skyddad fi
 för `cp` och `ln`. Med en flagga som tar ett värde (`-t`, `-S`) prövas alla argument.
 
 Ändra reglerna i `scripts/agentskydd.py` med testerna i `tests/unit/test_agentskydd.py`, i en
-vanlig PR. De gäller när ägaren har mergat. Stop-hooken har sina tester i
+vanlig PR. De gäller när ägaren har mergat. Katalogerna ovanför det skyddade har sina tester i
+`tests/unit/test_overkataloger.py` och, i en riktig sandlåda, i
+`tests/unit/test_overkataloger_i_sandladan.py`. Kör den senare lokalt på en Mac med nono, för CI
+hoppar över den. Stop-hooken har sina tester i
 `tests/unit/test_agentstopp.py` och revisionsspåret i `tests/unit/test_agentsession.py`.
 
 ## Så slutar en session

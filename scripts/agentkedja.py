@@ -52,6 +52,34 @@ def kataloger(session: Session) -> list[Path]:
     return [session.katalog, *session.efter_cd]
 
 
+def i_katalogen(mal: str, session: Session) -> Session:
+    """Sessionen efter `cd <mål>`, räknat från varje katalog som kommandot kan stå i."""
+    nya = {(katalog / Path(mal).expanduser()).resolve() for katalog in kataloger(session)}
+    return dataclasses.replace(session, efter_cd=tuple(sorted(nya.union(session.efter_cd))))
+
+
+def relativt_projektet(hel: Path, projekt: Path) -> str | None:
+    """Sökvägen räknad från worktreen, med små bokstäver. None om den ligger utanför.
+    Worktreen själv blir en tom text."""
+    text = str(hel).casefold()
+    rot = str(projekt).casefold()
+    if text == rot:
+        return ""
+    return text[len(rot) + 1 :] if text.startswith(f"{rot}/") else None
+
+
+def hela_sokvagar(sokvag: str, session: Session) -> list[Path]:
+    """Den fullständiga sökvägen, en gång per katalog som den kan räknas från. `~`, `..` och
+    symboliska länkar löses upp."""
+    return [(katalog / Path(sokvag).expanduser()).resolve() for katalog in kataloger(session)]
+
+
+def i_projektet(sokvag: str, session: Session) -> list[str | None]:
+    """Sökvägen räknad från worktreen, en gång per katalog som den kan räknas från. None
+    betyder utanför worktreen."""
+    return [relativt_projektet(hel, session.projekt) for hel in hela_sokvagar(sokvag, session)]
+
+
 def ar_omdirigering(ett: str) -> bool:
     return ">" in ett and set(ett) <= set("<>&|")
 
@@ -123,6 +151,29 @@ def dolj_for_tolken(kommando: str) -> str:
         resultat.append(for_tolken(kommando, plats, citat))
         forra = tecken
     return "".join(resultat)
+
+
+def _kan_folja_avslutningen(resten: list[str]) -> bool:
+    """Sant om orden kan stå efter avslutningen på `-exec`: inget, en omdirigering eller nästa
+    del av uttrycket."""
+    utan_siffran = resten[1:] if resten and resten[0].isdigit() else resten
+    if utan_siffran and ar_omdirigering(utan_siffran[0]):
+        return True
+    return not resten or resten[0].startswith(("-", "!", ","))
+
+
+def tolkningar_av_exec(efter_exec: list[str]) -> list[list[str]]:
+    """Kommandot som `find -exec` kör, utan avslutningen och det som står efter den.
+
+    `;` är redan utbytt mot `+` (`for_tolken`), och ett `+` kan också vara ett argument. Därför
+    ges en tolkning per möjlig avslutning, och hooken nekar om någon av dem ska nekas. Kan det
+    som står efter den sista inte följa en avslutning är hela raden också en tolkning.
+    """
+    sluten = [plats for plats, ett in enumerate(efter_exec) if ett.endswith("+")]
+    tolkningar = [efter_exec[:slut] for slut in sluten]
+    if sluten and _kan_folja_avslutningen(efter_exec[sluten[-1] + 1 :]):
+        return tolkningar
+    return [*tolkningar, efter_exec]
 
 
 @dataclass(frozen=True)

@@ -87,12 +87,12 @@ def overkataloger(projekt: Projekt) -> tuple[str, ...]:
     """Katalogerna ovanför varje skyddad fil och katalog, räknade från worktreen.
 
     Till exempel `config` när `config/regler.toml` är skyddad. Skiftläget är som i listorna.
-    Worktreens rot är inte med, och inte heller `specs`, vars kataloger hooken har i sitt
-    mönster (`skyddade_monster`).
+    Worktreens rot är inte med. `specs` är med bara när projektet skyddar något där. Hooken har
+    alltid `specs` och specarnas kataloger i sitt mönster (`skyddade_monster`).
     """
     poster = (*skyddade_filer(projekt), *skyddade_kataloger(projekt))
     over = {str(katalog) for post in poster for katalog in Path(post).parents}
-    return tuple(sorted(over - {".", "specs"}))
+    return tuple(sorted(over - {"."}))
 
 
 def skyddade_monster(projekt: Projekt) -> tuple[re.Pattern[str], re.Pattern[str]]:
@@ -102,6 +102,10 @@ def skyddade_monster(projekt: Projekt) -> tuple[re.Pattern[str], re.Pattern[str]
     en överkatalog (`overkataloger`), `specs` eller en specs katalog. En sådan får inte flyttas
     eller tas bort, och `find -delete` får inte börja i den. Jämförs med små bokstäver,
     eftersom filsystemet på macOS inte skiljer på stora och små.
+
+    Gruppen `spec` i det andra mönstret är ett namn direkt i `specs/` som inte står i listan. Det
+    är en överkatalog bara om det inte är en vanlig fil, till exempel `specs/README.md`.
+    För `ln` räknas det alltid som en överkatalog.
     """
     filer = skyddade_filer(projekt)
     skyddat = re.compile(
@@ -114,7 +118,7 @@ def skyddade_monster(projekt: Projekt) -> tuple[re.Pattern[str], re.Pattern[str]
         )
     )
     over = [re.escape(katalog.casefold()) for katalog in overkataloger(projekt)]
-    har_skyddat = re.compile("|".join([r"specs(/[^/]+)?", *over]))
+    har_skyddat = re.compile("|".join(["specs", *over, r"(?P<spec>specs/[^/]+)"]))
     return skyddat, har_skyddat
 
 
