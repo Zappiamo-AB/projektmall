@@ -21,7 +21,9 @@ Del av [research för 001-arbetssatt](../research.md).
    beroenden och kommandon som når ut ur sessionen, med ett skäl som agenten kan agera på.
    Katalogerna ovanför det skyddade, till och med worktreens rot, går inte att flytta, byta ut
    eller ta bort, men det oskyddade i dem är skrivbart. Listan räknas fram ur de skyddade
-   posterna (`scripts/agentskyddat.py`). Hooken är ett skyddsräcke. Gränserna är sandlådan och GitHub.
+   filerna och katalogerna (`scripts/agentskyddat.py`) och gäller i hooken och sandlådan. För
+   `specs/` och specarnas kataloger gäller regeln i hooken, och i sandlådan när projektet
+   skyddar något där. Hooken är ett skyddsräcke. Gränserna är sandlådan och GitHub.
 4. En session får sluta bara när `make check` är grön, efter en fråga till ägaren
    (`python3 scripts/agentskydd.py fraga '…'`) eller när tiden är slut (Stop-hooken
    `scripts/agentstopp.py`). Efter 30 minuter tillåts bara överlämning, och efter 35 minuter

@@ -14,7 +14,7 @@ I exemplen nedan är `<namn>` projektets namn i `agent/projekt.json`, till exemp
 |---|---|
 | Skriva | sin worktree, sessionens egen katalog (ny för varje session) och gits data: `objects/`, `refs/`, `logs/` och den egna worktreens gitdata (inte andra worktrees) |
 | Läsa men inte skriva | kärnan (`.claude/`, `.github/`, `agent/`, `.mcp.json`, constitution, Spec Kits tillägg (`.specify/extensions.yml` och `.specify/extensions/`), `Makefile` och skyddsskripten i `scripts/`), projektets skyddade filer och kataloger i `agent/projekt.json` och allt annat i huvudrepots `.git`: `config`, `hooks`, `commondir`, worktreens `.git` och pekarfilerna för alla worktrees |
-| Inte flytta, byta ut eller ta bort | katalogerna ovanför det skyddade, till exempel `.specify/`, `config/`, `scripts/` och worktreens rot. Oskyddade filer i dem går att skriva. Saknas en sådan katalog kan sessionen inte skapa den |
+| Inte flytta, byta ut eller ta bort | katalogerna ovanför det skyddade, till exempel `.specify/`, `config/`, `scripts/` och worktreens rot. Oskyddade filer i dem går att skriva. Saknas en sådan katalog kan sessionen inte skapa den. För `specs/` och specarnas kataloger gäller regeln i hooken (se *Det hooken nekar*) |
 | Inte skapa | ett eget repo (`.git`) någonstans under worktreen |
 | Inte nå | `~/.aws`, `~/.ssh`, ägarens `~/.claude`, nyckelringen, 1Password, Orca, inställningsfilen och sessionens profil |
 | Nätverk | Anthropic, GitHub och projektets värdar i `agent/projekt.json`. Allt annat nekas |
@@ -238,7 +238,7 @@ båda. Efter `;`, `||`, `|` eller en parentes kan resten stå i katalogen före 
 prövas sökvägen därifrån också. `cd -`, `popd` och `cd` till en variabel nekas, eftersom
 hooken inte kan följa dem. `cp` och `ln` nekas bara när målet, eller källans namn i målet när
 det är en katalog, är skyddat eller har något skyddat under sig. För `mv` prövas också källan.
-En överkatalog får vara målet, så `mv src/a.py scripts/` går. En skyddad fil får vara källan
+En överkatalog som finns får vara målet, så `mv src/a.py scripts/` går. En skyddad fil får vara källan
 för `cp` och `ln`. Med en flagga som tar ett värde (`-t`, `-S`) prövas alla argument.
 
 Ändra reglerna i `scripts/agentskydd.py` med testerna i `tests/unit/test_agentskydd.py`, i en

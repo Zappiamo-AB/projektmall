@@ -15,8 +15,8 @@ Reglerna:
   stanna och fråga ägaren.
   En **överkatalog** har något skyddat under sig, till exempel `config/`, `specs/<spec>/` och
   worktreens rot. Den får inte flyttas eller tas bort med `mv`, `rm`, `git mv` och `git rm`, och
-  `mv`, `cp` och `ln` får inte lägga något med dess namn på dess plats. Den får vara målet, och
-  det oskyddade i den går att skriva.
+  `mv`, `cp`, `ln` och `git mv` får inte lägga något med dess namn på dess plats. En överkatalog
+  som finns får vara målet, och det oskyddade i den går att skriva.
   Går inställningen inte att läsa nekas alla anrop. En relativ sökväg prövas från varje katalog som
   kommandot kan stå i efter `cd` och `git -C`. `find` med `-delete` eller `-exec` får bara
   börja där inget skyddat finns, och kommandot efter `-exec` prövas som ett eget kommando.
@@ -50,6 +50,7 @@ Starten skriver också sessionens `.claude.json` med `agentskydd.py betrodda <wo
 from __future__ import annotations
 
 import dataclasses
+import itertools
 import json
 import os
 import re
@@ -62,7 +63,7 @@ from typing import Any
 
 import agentprojekt
 from agentbetrodda import skriver_betrodda
-from agentflaggor import KOPIERAR, flytten, korta_flaggor, langa_flaggor, utan_flaggor
+from agentflaggor import KOPIERAR, Flytt, flytten, korta_flaggor, langa_flaggor, utan_flaggor
 from agentkedja import (
     SKILJETECKEN,
     Kedjan,
@@ -358,21 +359,33 @@ def aldrig_en_fil(_hel: Path) -> bool:
 
 
 def skal_for_namnet(kallan: str, namnet: str, session: Session, ar_fil: ProvarFil) -> str | None:
-    """Skälet att neka källans namn i målet. Källan avgör om det blir en vanlig fil där."""
+    """Skälet att neka namnet som källan får. Källan avgör om det blir en vanlig fil där."""
     blir_fil = all(ar_fil(hel) for hel in hela_sokvagar(kallan, session))
     return skal_for_hela([namnet], session, lambda _hel: blir_fil)
+
+
+def ar_en_katalog(sokvag: str, session: Session) -> bool:
+    """Sant om katalogen finns på disk, räknat från varje katalog som kommandot kan stå i."""
+    return all(hel.is_dir() for hel in hela_sokvagar(sokvag, session))
+
+
+def namnen_efter(flytt: Flytt, session: Session) -> list[tuple[str, str]]:
+    """Varje källa och namnen den kan få. Ett mål som inte är en katalog på disk är självt
+    namnet."""
+    nya = [malet for malet in flytt.malet if not ar_en_katalog(malet, session)]
+    return [*flytt.namnen_i_malet, *itertools.product(flytt.kallorna, nya)]
 
 
 def skal_for_kopian(
     argument: list[str], session: Session, ar_fil: ProvarFil = Path.is_file
 ) -> str | None:
     """`cp` och `ln` nekas när de skriver till en skyddad fil, eller när källans namn i målet
-    är skyddat eller en överkatalog. En överkatalog får vara målet. När målet inte går att peka
-    ut prövas alla argument."""
+    är skyddat eller en överkatalog. En överkatalog som finns får vara målet. Finns den inte
+    prövas målet som namnet källan får. När målet inte går att peka ut prövas alla argument."""
     flytt = flytten(utan_omdirigeringar(argument))
     if flytt is None:
         return skal_for_hela(utan_flaggor(argument), session, ar_fil)
-    namnen = [skal_for_namnet(*paret, session, ar_fil) for paret in flytt.namnen_i_malet]
+    namnen = [skal_for_namnet(*paret, session, ar_fil) for paret in namnen_efter(flytt, session)]
     return forsta_skalet([skal_for_skyddade(flytt.malet, session), *namnen])
 
 
