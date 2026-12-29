@@ -55,6 +55,6 @@
 - [ ] Inga sårbarhetsdetaljer i PR-text eller commit-meddelanden
 - [ ] Inget halvfärdigt når användarna efter merge (för en webbplats: inga platshållare eller döda länkar)
 - [ ] Nya begrepp finns i `docs/doman/ordlista.md`
-- [ ] Tillfälliga lösningar har en uppgift i `tasks.md` (en issue om repot saknar `tasks.md`)
+- [ ] Tillfälliga lösningar har en uppgift i `tasks.md` (en issue om repot saknar `tasks.md` eller ingen fas pågår)
 - [ ] Engångssteg är loggade i `docs/drift.md`
 - [ ] Ändring i constitution: versionen höjd och Sync Impact Report uppdaterad

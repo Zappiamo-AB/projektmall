@@ -33,7 +33,11 @@ Del av [research för 001-arbetssatt](../research.md).
    `tasks.md`. I `tasks.md` står det som den pågående fasen behöver för att bli klar,
    tillfälliga lösningar, kvarlämnade varningar och mätningar av ett success criterion. Det som
    hör till en pågående fas som kan bli klar utan det är en sub-issue under fasens kort, och
-   allt annat är en issue i inkorgen. Tabellen i `CLAUDE.md`, *Uppgift eller issue*, är
+   allt annat är en issue i inkorgen. Saknas `tasks.md`, eller pågår ingen fas, blir allt en
+   issue. Uppstartslapparnas detaljer är sub-issues också när fasen behöver dem, så att
+   uppstarten syns på boarden innan dess faser står i `tasks.md`. I en PR som bara gör en issue
+   får subagenterna issuens nummer och de krav som ägaren har godkänt, i stället för task-id.
+   Tabellen i `CLAUDE.md`, *Uppgift eller issue*, är
    kriteriet, och andra texter hänvisar dit (ägarens beslut 2026-12-29, #23).
 
 **Motivering**: Dialogen och samordningen behöver en kontext som inte fylls av filer och

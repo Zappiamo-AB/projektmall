@@ -21,7 +21,9 @@ uppgiften hör hemma, utan att själv fylla sin kontext med sökningen.
 ## Uppdraget
 
 Uppdraget är ett eller flera task-id (`T132`), ibland med en mening om vad sessionen undrar
-över. Läs uppgifternas rader i `specs/*/tasks.md` för att förstå vad de gäller.
+över. Läs uppgifternas rader i `specs/*/tasks.md` för att förstå vad de gäller. I en PR som
+bara gör en issue är uppdraget i stället issuens nummer och de krav ur den som ägaren har
+godkänt, ordagrant. Då finns ingen rad i `tasks.md`.
 
 ## Repot i korthet
 

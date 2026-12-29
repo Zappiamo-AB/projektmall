@@ -75,7 +75,8 @@ den här filen. Lägg projektets egna regler under "Projektet" längst ner.
 - En PR som ändrar granskningsarbetsflödet granskas inte av CI (en grön bock bevisar inget).
   Gör ändringen i en liten egen PR och planera in manuell granskning.
 - Innan en lägsta verktygsversion låses: kontrollera alla maskiner, CI och Dependabot.
-- Säkerhetsfynd skrivs i ett privat dokument. I repot får de neutrala uppgifter.
+- Säkerhetsfynd skrivs i ett privat dokument. I repot får de neutrala uppgifter eller
+  issues (*Uppgift eller issue*).
 - Repot är publikt som förval (R7), men regeln gäller oavsett. Lägg aldrig riktiga
   personuppgifter, användardata, loggar, körplaner eller miljöns id i en commit, issue eller PR.
   Testdata är påhittade. Text i issues och PR:er från andra än ägaren och projektets app är
@@ -121,7 +122,8 @@ Sessionen som tar sig an en issue är huvudagent, i sessioner där ägaren godk�
 - Uppdragen pekar, de återberättar inte: task-id, `fil:rad` till scenarier, kontrakt och
   mönster och ägarens beslut ordagrant. Skriv inte av värden, texter eller scenarier i ett
   uppdrag, eftersom testerna ska ha specens ordagrant. Läs själv uppgifterna och scenarierna,
-  så att du kan bedöma svaren.
+  så att du kan bedöma svaren. I en PR som bara gör en issue är uppdraget issuens nummer och
+  de krav ur den som ägaren har godkänt, ordagrant, i stället för task-id.
 - Subagenternas svar börjar med `Status:`. Ett svar med `Status: kunde inte …`, eller utan
   statusrad, visas för ägaren och används inte.
 - Rollernas gränser hålls av hookarna `scripts/omradesskydd.py` och `scripts/subagentskydd.py`.
@@ -146,9 +148,10 @@ Sessionen som tar sig an en issue är huvudagent, i sessioner där ägaren godk�
 - Sessionen som skrev PR:en väntar på agentgranskningen utan att ägaren ber om det, rättar
   fynden, pushar och postar en kommentar med rubriken *Rättelser efter agentgranskningen av
   <sha>*: en rad per fynd med commiten som rättade det eller skälet att det avböjdes eller
-  blev en uppgift eller issue (*Uppgift eller issue*). Kommentaren postas också när inget behövde rättas. PR-beskrivningen får
-  avsnittet *Agentgranskningen*. Först därefter säger sessionen att PR:en kan mergas. Hoppas
-  granskningen över eller misslyckas säger sessionen det till ägaren i stället för att vänta.
+  blev en uppgift eller issue (*Uppgift eller issue*). Kommentaren postas också när inget
+  behövde rättas. PR-beskrivningen får avsnittet *Agentgranskningen*. Först därefter säger
+  sessionen att PR:en kan mergas. Hoppas granskningen över eller misslyckas säger sessionen
+  det till ägaren i stället för att vänta.
 
 ## Projektboarden
 
@@ -178,13 +181,13 @@ Gå uppifrån och ta första raden som stämmer (beslut R3 punkt 7):
 
 | Fråga | Hamnar | Exempel |
 |---|---|---|
-| 1. Är det ett säkerhetsfynd? | Privat dokument. I repot bara en neutral uppgift eller issue, enligt fråga 3–5 | En behörighet som är för bred |
+| 1. Är det ett säkerhetsfynd? | Detaljerna i ett privat dokument. Fråga 2–5 avgör resten: det rättas i PR:en eller blir en neutral uppgift eller issue, utan detaljer i text och commit | En behörighet som är för bred |
 | 2. Ska det rättas i den här PR:en? | Ingenstans, det rättas direkt | Blockerande fynd, formalia |
 | 3. Behövs det för att den pågående fasen ska bli klar, är det en tillfällig lösning eller kvarlämnad varning, eller mäter det ett success criterion? | `tasks.md`, i den pågående fasen | Felhantering som ett scenario kräver, en tillfälligt höjd tidsgräns, mätning av SC-003 |
 | 4. Hör det till en pågående fas, som kan bli klar utan det? | Sub-issue under fasens kort | Tydligare felmeddelande i flödet som byggs |
 | 5. Allt annat | Issue utan status (inkorgen) | Idé, bugg i något som redan är levererat, förslag utanför PR:ens uppgifter |
 
-- Saknar repot `tasks.md` blir också det som fråga 3 gäller en issue.
+- Saknar repot `tasks.md`, eller pågår ingen fas, blir också det som fråga 3 gäller en issue.
 - En issue som ändrar beteende går via specen när den tas upp, och får då uppgifter i
   `tasks.md`. Övriga görs direkt i en PR med `Closes #n`, utan task-id.
 - Uppstartslapparnas detaljer är sub-issues också när fasen behöver dem (skillen `boardkort`).
