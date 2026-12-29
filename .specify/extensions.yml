@@ -1,0 +1,14 @@
+installed:
+- issuekrav
+settings:
+  auto_execute_hooks: true
+hooks:
+  before_specify:
+  - extension: issuekrav
+    command: speckit.issuekrav.hamta
+    enabled: true
+    optional: false
+    priority: 10
+    prompt: Execute speckit.issuekrav.hamta?
+    description: Hämta kraven ur issuen och vänta på ägarens ja
+    condition: null

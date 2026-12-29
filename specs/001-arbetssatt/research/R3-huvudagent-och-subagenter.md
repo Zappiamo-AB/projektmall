@@ -39,6 +39,15 @@ Del av [research för 001-arbetssatt](../research.md).
    får subagenterna issuens nummer och de krav som ägaren har godkänt, i stället för task-id.
    Tabellen i `CLAUDE.md`, *Uppgift eller issue*, är
    kriteriet, och andra texter hänvisar dit (ägarens beslut 2026-12-29, #23).
+8. Kraven i en issue hämtas innan specen skrivs, med Spec Kit-tillägget `issuekrav` som
+   obligatorisk `before_specify`-hook (`optional: false`, utan `condition`, eftersom Spec Kit
+   hoppar över en hook som har ett). Den läser issuen, kommentarerna, det överordnade kortet och
+   sub-issues, visar kraven i en tabell och väntar på ägarens ja. Gäller issuen en befintlig spec
+   avbryts `/speckit-specify` och `spec.md` ändras direkt. `spec.md` får `Källa: #n` och en tabell
+   där varje krav pekar på ett FR eller scenario eller är struket av ägaren. Hooken är en
+   instruktion till agenten, inte en teknisk spärr, och körs bara vid `/speckit-specify`. Regeln
+   *Från issue till spec* i `CLAUDE.md` täcker resten. Ett prov fäller om hooken tas bort, stängs
+   av, blir valfri eller får ett `condition` (ägarens beslut 2026-12-29, #41).
 
 **Motivering**: Dialogen och samordningen behöver en kontext som inte fylls av filer och
 testkörningar. Ett test som skrivs av en agent och uppfylls av en annan prövar tolkningen av
@@ -49,6 +58,10 @@ uppgifts-id, och ger då en ombasering eller ett nytt id och en ny CI-körning. 
 aldrig i git. Det som bär risk står kvar i `tasks.md`, där `/speckit-analyze`, granskningarna
 och framdriften läser det.
 
+Inget av `specify`, `clarify`, `plan`, `tasks` och `analyze` i Spec Kit v1.5.1 hämtar en issue.
+`specify` utgår från texten efter kommandot och fyller luckor med antaganden, så ett krav som
+bara står i issuen kan saknas utan att något larmar.
+
 **Alternativ som övervägdes**:
 
 - *En session gör allt*: kontexten tappar det som ägaren och sessionen kom överens om, och samma
@@ -57,3 +70,5 @@ och framdriften läser det.
 - *Allt som skjuts upp i `tasks.md`*: fler konflikter och omkörningar i CI utan minskad risk.
 - *Alla nya detaljer i en fas som sub-issues*: framdriften räknar bara `tasks.md`, så fasen ser
   klar ut för tidigt.
+- *Bara en regel i `CLAUDE.md`*: den glöms lättare än ett steg som `/speckit-specify` självt kör.
+- *Valfri hook*: Spec Kit visar den då bara som ett förslag.

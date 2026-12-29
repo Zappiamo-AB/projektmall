@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "extensions": {
+    "issuekrav": {
+      "version": "1.0.0",
+      "source": "local",
+      "manifest_hash": "sha256:2c4136b4ac42872d7014a088d37e538b96f9661b98dbe1b971af26f5eefe20c3",
+      "enabled": true,
+      "priority": 10,
+      "registered_commands": {
+        "claude": [
+          "speckit.issuekrav.hamta"
+        ]
+      },
+      "registered_skills": [],
+      "installed_at": "2026-12-29T08:23:50.480701+00:00"
+    }
+  }
+}
