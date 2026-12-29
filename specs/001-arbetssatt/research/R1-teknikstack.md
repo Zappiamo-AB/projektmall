@@ -101,6 +101,14 @@ brutet i ett projekt.
    - Reglerna är `E`, `F`, `W`, `I`, `UP` och `B` med `line-length = 100`, uttryckligen valda
      så att en ny ruffversion inte byter regler i tysthet. Fynden rättas i koden, utan undantag
      i konfigurationen.
+   - Undantag i koden är också förbjudna (ägarens beslut 2026-12-29, issue #25): `noqa`,
+     `ruff: noqa`, `flake8: noqa`, `ruff: ignore`, `ruff: file-ignore`, `ruff: disable`,
+     `fmt: off`, `fmt: skip`, `yapf: disable` och `isort:`, med eller utan regelkod. Ett prov
+     läser kommentarerna i alla `.py`- och `.pyi`-filer, även projektets egna. Ruff har ingen
+     regel som förbjuder dem: `PGH004` fäller bara `noqa` utan regelkod, och `--ignore-noqa`
+     rör varken `fmt:` eller `isort:` (docs.astral.sh/ruff/linter och /formatter; provat
+     2026-12-29 med ruff 0.17.8). Undantag i Markdown och notebooks fångas i granskningen.
+     Behöver ett projekt ett undantag ändras beslutet först, med ägarens ja.
    - `ruff format --check` ingår.
    - ruff läser inte `.python-version`, bara `requires-python` i `pyproject.toml`, och har
      annars förvalet `py311` (docs.astral.sh/ruff/settings, `target-version`; provat

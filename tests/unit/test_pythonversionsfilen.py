@@ -35,14 +35,21 @@ from pythonversionen import (
 ROT = Path(__file__).resolve().parents[2]
 NEKA = 2
 PROFILENS_ARGUMENT = (
-    "--worktree", "/Users/agare/orca/exempel/gren",
-    "--gitdir", "/Users/agare/repon/exempel/.git",
-    "--egen-gitdata", "/Users/agare/repon/exempel/.git/worktrees/gren",
-    "--gitconfig", "/Users/agare/.local/state/exempel-agent/sessioner/delat/gitconfig",
-    "--klon", "/Users/agare/.local/share/exempel-agent/regler",
-    "--hem", "/Users/agare/.local/share/exempel-agent/hem/exempel-101500-4711",
-    "--claude-token", "op://valv/claude/credential",
-)  # fmt: skip
+    "--worktree",
+    "/Users/agare/orca/exempel/gren",
+    "--gitdir",
+    "/Users/agare/repon/exempel/.git",
+    "--egen-gitdata",
+    "/Users/agare/repon/exempel/.git/worktrees/gren",
+    "--gitconfig",
+    "/Users/agare/.local/state/exempel-agent/sessioner/delat/gitconfig",
+    "--klon",
+    "/Users/agare/.local/share/exempel-agent/regler",
+    "--hem",
+    "/Users/agare/.local/share/exempel-agent/hem/exempel-101500-4711",
+    "--claude-token",
+    "op://valv/claude/credential",
+)
 
 
 @dataclass(frozen=True)

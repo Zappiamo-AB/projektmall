@@ -490,9 +490,16 @@ def _uppgifter_i_oppna_pr() -> set[str]:
 def _filer_pa_main(monster: re.Pattern[str]) -> list[str]:
     """Filerna under `specs/` på `origin/main` vars sökväg är hela `monster`."""
     utskrift = _kor(
-        "git", "-c", "core.quotePath=false",
-        "ls-tree", "-r", "--name-only", "origin/main", "--", "specs",
-    )  # fmt: skip
+        "git",
+        "-c",
+        "core.quotePath=false",
+        "ls-tree",
+        "-r",
+        "--name-only",
+        "origin/main",
+        "--",
+        "specs",
+    )
     return [fil for fil in utskrift.splitlines() if monster.fullmatch(fil)]
 
 
@@ -602,16 +609,32 @@ def _boarden() -> None:
     agare, nummer = boardens_adress(os.environ)
     svar = json.loads(
         _kor(
-            "gh", "api", "graphql", "-f", f"query={BOARDEN}",
-            "-f", f"agare={agare}", "-F", f"nummer={nummer}",
+            "gh",
+            "api",
+            "graphql",
+            "-f",
+            f"query={BOARDEN}",
+            "-f",
+            f"agare={agare}",
+            "-F",
+            f"nummer={nummer}",
         )
-    )  # fmt: skip
+    )
     projekt_id, falt_id, kort = kort_pa_boarden(svar)
     for kort_id, framdrift in andringar_pa_boarden(kort):
         _kor(
-            "gh", "project", "item-edit", "--project-id", projekt_id, "--id", kort_id,
-            "--field-id", falt_id, "--text", framdrift,
-        )  # fmt: skip
+            "gh",
+            "project",
+            "item-edit",
+            "--project-id",
+            projekt_id,
+            "--id",
+            kort_id,
+            "--field-id",
+            falt_id,
+            "--text",
+            framdrift,
+        )
         print(f"Kortet {kort_id}: Framdrift {framdrift}")
 
 
