@@ -1,0 +1,25 @@
+schema_version: "1.0"
+
+extension:
+  id: issuekrav
+  name: Issuekrav
+  version: 1.0.0
+  description: Hämtar kraven ur en issue innan /speckit-specify skriver en spec
+  author: Zappiamo
+  repository: https://github.com/Zappiamo-AB/projektmall
+  license: Proprietary
+
+requires:
+  speckit_version: ">=1.5.1"
+
+provides:
+  commands:
+    - name: speckit.issuekrav.hamta
+      file: commands/hamta.md
+      description: Hämtar kraven ur en issue och låter ägaren godkänna dem
+
+hooks:
+  before_specify:
+    command: speckit.issuekrav.hamta
+    optional: false
+    description: Hämta kraven ur issuen och vänta på ägarens ja

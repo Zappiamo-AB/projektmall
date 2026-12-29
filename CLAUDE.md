@@ -192,6 +192,24 @@ Gå uppifrån och ta första raden som stämmer (beslut R3 punkt 7):
   `tasks.md`. Övriga görs direkt i en PR med `Closes #n`, utan task-id.
 - Uppstartslapparnas detaljer är sub-issues också när fasen behöver dem (skillen `boardkort`).
 
+### Från issue till spec
+
+Spec Kits kommandon läser inte issuen (beslut R3 punkt 8). Ett krav som bara står där kan
+därför saknas i specen utan att något larmar.
+
+- Ny spec: kör `/speckit-specify #n`. Hooken `issuekrav` hämtar kraven och visar dem i en
+  tabell, och ingen spec skrivs förrän ägaren har sagt ja. Kör hooken också när
+  `/speckit-specify` startas utan nummer. Ägaren kan svara "utan issue".
+- Befintlig spec: kör inte `/speckit-specify`, som normalt skapar en ny spec. Kör
+  `/speckit-issuekrav-hamta #n`, ändra `spec.md`, peka `.specify/feature.json` på specens
+  katalog och kör sedan `/speckit-clarify`, som annars kan läsa en annan spec.
+- En autonom session kan hämta kraven och fråga, men `spec.md` skrivs i en interaktiv session.
+- `spec.md` får `Källa: #n`, och varje krav pekar på ett FR eller scenario eller är struket av
+  ägaren.
+- Ändras issuen efter ägarens ja: stäm av ändringen med ägaren och för in den i `spec.md`
+  före nästa steg. `clarify`, `plan`, `tasks` och `analyze` upptäcker den inte.
+- Hooken är en instruktion, inte en spärr. Körs den inte: stanna och kör den för hand.
+
 ## Lärdomar
 
 - Nya lärdomar förs in i Company Brain (`MASTER_LärdomarMjukvaruutveckling`) och i projektmallen.

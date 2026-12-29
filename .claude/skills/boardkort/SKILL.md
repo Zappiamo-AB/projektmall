@@ -26,7 +26,7 @@ user stories, scenarier eller uppgifter. Därför används inte Spec Kits
 
 Boarden ska från början visa vad som ska byggas, inte bara uppstart och teknisk skuld.
 
-1. Kör `/speckit-specify` på produktens behov när uppstartslapparna skapas, så att
+1. Kör `/speckit-specify #n` på produktens behov när uppstartslapparna skapas, så att
    `[002] US1: …` står på boarden bredvid uppstarten. Arbetssättet är spec 001.
 2. Gör ett fåtal uppstartslappar, en per område, i stället för en issue per detalj. Förval:
 
