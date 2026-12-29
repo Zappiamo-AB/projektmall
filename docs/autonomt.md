@@ -219,7 +219,7 @@ Hooken är ett skyddsräcke som ger ett tydligt besked. Gränserna är sandlåda
 | Utanför sessionen | `orca`, `op`, `aws`, `claude`, `nono`, `cdk` utom `synth`, `ls` och `doctor` | stanna och fråga ägaren |
 | Beroenden | `uv add`, `uv remove`, `npm install <paket>`, `npm uninstall` och npm:s alias för dem | stanna och fråga ägaren |
 | Skyddade filer | skrivning med filverktygen, `>`, `tee`, `sed -i`, `cp` och `ln` till filen, `mv`, `rm`, `git checkout` med flera till `specs/*/spec.md`, constitution, `.specify/extensions.yml`, `.specify/extensions/`, `.github/`, `.claude/`, `agent/`, `.mcp.json`, skyddsskripten (`scripts/agent*.py`, `scripts/subagentskydd.py`, `scripts/omradesskydd.py`), `Makefile` och projektets skyddade filer och kataloger i `agent/projekt.json` | stanna och fråga ägaren |
-| Kataloger ovanför skyddade filer | `mv`, `rm`, `git mv` och `git rm` på till exempel `.specify/`, `config/`, `scripts/` eller `specs/<spec>/` | flytta eller ta bort enskilda filer, eller stanna och fråga ägaren |
+| Kataloger ovanför skyddade filer | `mv`, `rm`, `git mv` och `git rm` på till exempel `.specify/`, `config/`, `scripts/` eller `specs/<spec>/`, och `mv`, `cp`, `ln` och `git mv` som lägger något med en sådan katalogs namn på dess plats | flytta eller ta bort enskilda filer, eller stanna och fråga ägaren |
 | Inställningen | allt, om `agent/projekt.json` inte går att läsa | rätta inställningen i en vanlig PR |
 | MCP | alla MCP-verktyg utom CodeScenes fem granskningsverktyg | – |
 | Efter 30 minuter | allt utom `git add`, `git commit`, `git push`, `git status`, `gh api` och kommandot `fraga` | lämna över: pusha och öppna ett utkast till PR som säger vad som återstår |
