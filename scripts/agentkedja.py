@@ -9,8 +9,8 @@ katalogen för kommandona efter. När kedjan slutar kan nästa kommando stå i k
 började också, eftersom `cd` kan ha misslyckats.
 
 Här finns också sessionen som hooken prövar ett anrop i, med katalogerna som en relativ
-sökväg räknas från, och det som känner igen skaltecknen: skiljetecken, omdirigeringar och
-citattecken.
+sökväg räknas från, och det som känner igen skaltecknen: skiljetecken, omdirigeringar,
+citattecken och klamrar.
 
 Skriptet använder bara standardbiblioteket och körs med Homebrews Python i versionen i
 `.python-version` (beslut R1).
@@ -21,15 +21,39 @@ from __future__ import annotations
 
 import dataclasses
 import os
-from collections.abc import Callable
+import re
+import shlex
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
 from agentflaggor import utan_flaggor
+from agentskyddat import gar_uppat_efter_jokertecken, kan_traffa
 
 SKILJETECKEN = "();<>|&"
+LASER_EN_FIL = frozenset({"<", "<&"})
 OCH = "&&"
 FORE_CD_SOM_FLYTTAR = frozenset({"", ";", "&", OCH})
+
+VARIABEL = re.compile(r"\w+=.*", re.DOTALL)
+SKALETS_ORD = frozenset({"{", "!", "if", "then", "else", "elif", "do", "while", "until"})
+FORE_EN_GRUPP = SKALETS_ORD | {"time"}
+SKAL = frozenset({"bash", "sh", "zsh", "dash"})
+C_FLAGGA = re.compile(r"-\w*c\w*")
+
+# Grupp 3 är resten av raden efter `<<EOF`, till exempel en omdirigering. Den behålls.
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1([^\n]*)\n(?:.*?\n)?\s*\2\b", re.DOTALL)
+
+# De innersta klamrarna i ett ord, till exempel `{b,c}` i `{a,{b,c}}`.
+KLAMRAR = re.compile(r"\{([^{}]*)\}")
+# Klamrar som skalet låter stå, som `{}`, byts mot de här tecknen medan resten prövas.
+VANLIGA_KLAMRAR = ("\ue000", "\ue001")
+FLEST_ALTERNATIV = 64
+FLEST_KLAMRAR = 1000
+# Mönstret för klamrar och parenteser som inte går att pröva. Det träffar varje sökväg. För
+# klamrar står det två gånger, eftersom de kan ge både källan och målet för `cp`.
+ALLA_SOKVAGAR = "/**"
+OPROVBARA_KLAMRAR = [ALLA_SOKVAGAR, ALLA_SOKVAGAR]
 
 
 @dataclass(frozen=True)
@@ -39,6 +63,7 @@ class Session:
     tiden_ar_slut: bool
     # Katalogerna som kommandot kan stå i efter `cd` tidigare i samma kommando.
     efter_cd: tuple[Path, ...] = ()
+    i_git: bool = False  # sökvägarna är mönster för git, där `*` går över `/`
 
 
 def kataloger(session: Session) -> list[Path]:
@@ -74,18 +99,57 @@ def hela_sokvagar(sokvag: str, session: Session) -> list[Path]:
     return [(katalog / Path(sokvag).expanduser()).resolve() for katalog in kataloger(session)]
 
 
+def egen_plats(hel: Path) -> Path:
+    """Platsen där sökvägen själv ligger: katalogen ovanför löses upp, men inte det sista ledet.
+    För en länk är det länkens plats, inte det den pekar på."""
+    return hel.resolve() if hel.name == ".." else hel.parent.resolve() / hel.name
+
+
+def egna_platser(sokvag: str, session: Session) -> list[Path]:
+    """Sökvägens egen plats, en gång per katalog som den kan räknas från."""
+    return [egen_plats(katalog / Path(sokvag).expanduser()) for katalog in kataloger(session)]
+
+
 def i_projektet(sokvag: str, session: Session) -> list[str | None]:
     """Sökvägen räknad från worktreen, en gång per katalog som den kan räknas från. None
     betyder utanför worktreen."""
     return [relativt_projektet(hel, session.projekt) for hel in hela_sokvagar(sokvag, session)]
 
 
+def monstret_kan_traffa(sokvag: str, session: Session, poster: Iterable[str]) -> bool:
+    """Sant om en sökväg med jokertecken kan träffa någon av posterna. En sökväg som börjar
+    utanför worktreen kan leda in i den, så den jämförs som hel sökväg. Går den
+    inte att räkna ut är svaret ja."""
+    if gar_uppat_efter_jokertecken(sokvag):
+        return True
+    for hel in hela_sokvagar(sokvag, session):
+        relativ = relativt_projektet(hel, session.projekt)
+        rot = str(session.projekt) if relativ is None else ""
+        monstret = str(hel) if relativ is None else relativ
+        if kan_traffa(monstret, poster, rot, session.i_git):
+            return True
+    return False
+
+
+def har_gits_skrivning(sokvag: str) -> bool:
+    """Sant om sökvägen är skriven på gits eget sätt: `:/x`, `:(top)x`, `:!x` eller med
+    bakstreck."""
+    return sokvag.startswith(":") or "\\" in sokvag
+
+
 def ar_omdirigering(ett: str) -> bool:
-    return ">" in ett and set(ett) <= set("<>&|")
+    """Sant för `>`, `2>&1` och `<`, men inte för `<<` och `<<<`."""
+    return ett in LASER_EN_FIL or (">" in ett and set(ett) <= set("<>&|"))
+
+
+def omdirigeringar(enkelt: list[str]) -> list[str]:
+    """Filerna som kommandot skriver till med `>` och `>>`."""
+    skriver = [ar_omdirigering(ett) and ett not in LASER_EN_FIL for ett in enkelt]
+    return [enkelt[plats + 1] for plats in range(len(enkelt) - 1) if skriver[plats]]
 
 
 def utan_omdirigeringar(enkelt: list[str]) -> list[str]:
-    """Kommandot utan `> fil` och `2>&1`, så att det sista argumentet är målet för `mv`."""
+    """Kommandot utan `> fil`, `< fil` och `2>&1`, så att det sista argumentet är målet för `mv`."""
     kvar: list[str] = []
     hoppa_over = False
     for ett in enkelt:
@@ -101,6 +165,96 @@ def utan_omdirigeringar(enkelt: list[str]) -> list[str]:
 def ar_skiljetecken(ett: str) -> bool:
     """Sant för `;`, `&&`, `|` och parenteser. Ett tomt ord (`''`) är ett vanligt argument."""
     return bool(ett) and set(ett) <= set(SKILJETECKEN) and not ar_omdirigering(ett)
+
+
+def ar_ett_monster(enkelt: list[str], skiljetecknet: str) -> bool:
+    """Sant om en parentes efter de här orden kan vara ett mönster, som `(a|b)` i zsh. Efter
+    `$`, ett av skalets ord eller en variabel är den något annat: `$(...)`, `if (...)` och
+    `x=(...)`."""
+    vanliga = [ett for ett in enkelt if ett not in FORE_EN_GRUPP and not VARIABEL.fullmatch(ett)]
+    return skiljetecknet.startswith("(") and bool(vanliga) and not enkelt[-1].endswith("$")
+
+
+def dela(alla_ord: list[str]) -> list[list[str]]:
+    """Delar orden i enkla kommandon vid `;`, `&&`, `||`, `|`, `&` och parenteser. Ett kommando
+    med ett mönster i en parentes får ordet som träffar varje sökväg."""
+    kommandon: list[list[str]] = [[]]
+    for ett in alla_ord:
+        if ar_skiljetecken(ett):
+            if ar_ett_monster(kommandon[-1], ett):
+                kommandon[-1].append(ALLA_SOKVAGAR)
+            kommandon.append([])
+        else:
+            kommandon[-1].append(ett)
+    return [enkelt for enkelt in kommandon if enkelt]
+
+
+def alternativen(innehallet: str) -> list[str]:
+    """Det som skalet sätter i stället för `{innehållet}`. Ett intervall räknas som `*`."""
+    if "," in innehallet:
+        return innehallet.split(",")
+    if ".." in innehallet:
+        return ["*"]
+    return [innehallet.join(VANLIGA_KLAMRAR)]
+
+
+def gar_inte_att_tolka(ordet: str) -> bool:
+    """Sant om klamrar är kvar i ett ord med komma, till exempel för att en av dem stod i
+    citattecken."""
+    return "," in ordet and bool({"{", "}"} & set(ordet))
+
+
+def ersatt_klamrarna(ordet: str) -> list[str]:
+    """Ordet en gång för varje alternativ i de första innersta klamrarna, i skalets ordning."""
+    traff = KLAMRAR.search(ordet)
+    if traff is None:
+        return [ordet]
+    fore, efter = ordet[: traff.start()], ordet[traff.end() :]
+    return [f"{fore}{ett}{efter}" for ett in alternativen(traff[1])]
+
+
+def utan_klamrar(ordet: str) -> list[str]:
+    """Orden som skalet gör av ett ord med klamrar, till exempel `a.py` och `b.py` av
+    `{a,b}.py`. Det sista ordet är det sista i skalet också. Fler alternativ än taket, eller
+    klamrar som inte går att tolka, ger mönstret som träffar allt."""
+    orden = [ordet]
+    for _ in range(FLEST_KLAMRAR):
+        nya = [nytt for ett in orden for nytt in ersatt_klamrarna(ett)]
+        if len(nya) > FLEST_ALTERNATIV:
+            return OPROVBARA_KLAMRAR
+        if nya == orden:
+            break
+        orden = nya
+    else:
+        return OPROVBARA_KLAMRAR
+    if any(map(gar_inte_att_tolka, orden)):
+        return OPROVBARA_KLAMRAR
+    vanster, hoger = VANLIGA_KLAMRAR
+    return [ett.replace(vanster, "{").replace(hoger, "}") for ett in orden]
+
+
+def expanderade(enkelt: list[str]) -> list[str]:
+    """Orden i kommandot efter att skalet har ersatt klamrarna."""
+    return [nytt for ett in enkelt for nytt in utan_klamrar(ett)]
+
+
+def program(enkelt: list[str]) -> str:
+    """Programmets namn utan katalog, så att `/usr/bin/git` räknas som `git`."""
+    return os.path.basename(enkelt[0]) if enkelt else ""
+
+
+def utan_variabler(enkelt: list[str]) -> list[str]:
+    """Kommandot utan variabler framför, som i `GIT_PAGER=cat git log`."""
+    plats = 0
+    while plats < len(enkelt) and VARIABEL.fullmatch(enkelt[plats]):
+        plats += 1
+    return enkelt[plats:]
+
+
+def som_i_skalet(enkelt: list[str]) -> list[str]:
+    """Orden när skalet har ersatt klamrarna. I variablerna framför programmet ersätts de inte."""
+    rest = utan_variabler(enkelt)
+    return [*enkelt[: len(enkelt) - len(rest)], *expanderade(rest)]
 
 
 def ar_citattecken(citat: str, tecken: str, forra: str) -> bool:
@@ -151,6 +305,36 @@ def dolj_for_tolken(kommando: str) -> str:
         resultat.append(for_tolken(kommando, plats, citat))
         forra = tecken
     return "".join(resultat)
+
+
+def forbered(kommando: str) -> str:
+    """Tar bort heredoc-texter och gör radbrytningar till `;`, så att varje rad blir ett
+    eget kommando. En rad som slutar med bakstreck fortsätter på nästa."""
+    utan_heredoc = HEREDOC.sub(r"\3 ", kommando)
+    return dolj_for_tolken(utan_heredoc.replace("\\\n", " ").replace("\n", " ; "))
+
+
+def ord_i(kommando: str) -> list[str] | None:
+    """Orden i kommandot med skaltecknen som egna ord, eller None om det inte går att tolka."""
+    tolk = shlex.shlex(forbered(kommando), posix=True, punctuation_chars=SKILJETECKEN)
+    tolk.whitespace_split = True
+    tolk.commenters = ""
+    try:
+        return list(tolk)
+    except ValueError:
+        return None
+
+
+def efter_c_flaggan(enkelt: list[str]) -> list[str]:
+    """Texten som ett skal kör med `-c`, också när flaggan står i en klunga som `-lc`."""
+    platser = [plats for plats, ett in enumerate(enkelt) if C_FLAGGA.fullmatch(ett)]
+    return enkelt[platser[0] + 1 : platser[0] + 2] if platser else []
+
+
+def texter_till_skal(enkelt: list[str]) -> list[str]:
+    """Texten efter `-c` för varje skal i kommandot, också bakom `find -exec` och `xargs`."""
+    platser = [plats for plats, ett in enumerate(enkelt) if os.path.basename(ett) in SKAL]
+    return [text for plats in platser for text in efter_c_flaggan(enkelt[plats:])]
 
 
 def _kan_folja_avslutningen(resten: list[str]) -> bool:
