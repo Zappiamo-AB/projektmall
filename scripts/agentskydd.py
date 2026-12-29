@@ -9,9 +9,10 @@ Reglerna:
   rulesets, hemligheter och merge, samt `orca`, `op`, `aws`, `cdk deploy`, `claude` och `nono`.
   `uv add` och `npm install <paket>` nekas, eftersom ett nytt beroende är ägarens beslut.
   Av `gh` tillåts bara `gh api`, eftersom de färdiga kommandona använder GraphQL, som är stängt.
-- **Skyddade filer** får inte skrivas: kärnan (specarna, constitution, `.github/`, `.claude/`,
-  `agent/`, skydden själva och `Makefile`) och projektets skyddade filer och kataloger i
-  `agent/projekt.json` (`scripts/agentskyddat.py`). Beskedet är att stanna och fråga ägaren.
+- **Skyddade filer** får inte skrivas: kärnan (specarna, constitution, Spec Kits tillägg,
+  `.github/`, `.claude/`, `agent/`, skydden själva och `Makefile`) och projektets skyddade
+  filer och kataloger i `agent/projekt.json` (`scripts/agentskyddat.py`). Beskedet är att
+  stanna och fråga ägaren.
   Går inställningen inte att läsa nekas alla anrop. En relativ sökväg prövas från varje katalog som
   kommandot kan stå i efter `cd` och `git -C`. `find` med `-delete` eller `-exec` får bara
   börja där inget skyddat finns, och kommandot efter `-exec` prövas som ett eget kommando.
