@@ -300,7 +300,6 @@ def test_det_skyddade_har_kvar_sitt_eget_skal(kommando: str, projekt: Path) -> N
         "find src -name x -exec mv {} config/ \\; 2>/dev/null",
         "find src -name x -exec mv {} config/ \\; -print",
         "find src -name x -exec mv {} config/ + 2>/dev/null",
-        "cp -r src/. .",
     ],
 )
 def test_hooken_tillater_arbete_i_en_overkatalog(kommando: str, projekt: Path) -> None:
@@ -491,3 +490,234 @@ def test_malet_nekas_nar_det_bara_finns_fran_den_ena_katalogen(
     assert (utan_config / finns).is_dir()
     assert not (utan_config / saknas).exists()
     _kontrollera_skalet_for_overkatalogen(_bash(kommando, utan_config))
+
+
+# --- Innehållet i en katalog -----------------------------------------------------------------
+#
+# En källa som slutar på `/`, `.` eller `..` är innehållet i katalogen. Regeln beror varken på
+# plattformen eller på vad källan innehåller.
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "cp -r src/. scripts",
+        "cp -r src/. specs/001-webbplats",
+        "cp -r src/. .",
+        "cp -r src/ scripts",
+        "cp -r . scripts",
+        "cp -r src/nytt/.. scripts",
+        "cp -r src/a.py src/. scripts",
+        "cd src; cp -r . ../scripts",
+        "cd src && cp -r . ../scripts",
+        "find src -type d -exec cp -r {}/. scripts \\;",
+    ],
+)
+def test_innehallet_i_en_katalog_far_inte_kopieras_till_en_overkatalog(
+    kommando: str, projekt: Path
+) -> None:
+    _kontrollera_skalet_for_overkatalogen(_bash(kommando, projekt))
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "cp -r src/. dist",
+        "cp -r src/. docs/nytt",
+        "cp -r config/. dist",
+        "cd src; cp -r . ../dist",
+        "mv src/nytt/ scripts/",
+    ],
+)
+def test_innehallet_i_en_katalog_far_kopieras_till_en_vanlig_katalog(
+    kommando: str, projekt: Path
+) -> None:
+    assert _bash(kommando, projekt) is None
+
+
+# --- Flaggor som gör målet till källans nya namn ---------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "mv -T src/nytt scripts",
+        "mv -fT src/nytt specs/001-webbplats",
+        "mv --no-target-directory src/nytt scripts",
+        "mv --no-t src/nytt scripts",
+        "mv -h src/nytt scripts",
+        "cp -RT src/nytt scripts",
+        "cp -r --no-target-directory src/nytt .",
+        "cp -r --no-t src/nytt scripts",
+        "ln -sfT ../src/nytt docs/matt",
+        "ln -s --no-target-directory ../src/nytt docs/matt",
+        "ln -sfh ../src/nytt docs/matt",
+        "ln -sfn ../src/nytt docs/matt",
+        "ln -sfn ../src/a.md docs/",
+        "ln -sF ../src/nytt docs/matt",
+        "ln -sf --no-dereference ../src/nytt docs/matt",
+        "ln -sf --no-d ../src/nytt docs/matt",
+        "cd src; mv -T nytt ../scripts",
+        "cd docs && ln -sfn ../src/nytt matt",
+        "find src -type d -exec mv -T {} scripts \\;",
+    ],
+)
+def test_en_overkatalog_som_finns_far_inte_vara_kallans_nya_namn(
+    kommando: str, projekt: Path
+) -> None:
+    _kontrollera_skalet_for_overkatalogen(_bash(kommando, projekt))
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "mv -T src/a.py scripts/b.py",
+        "ln -s ../src/a.md docs/",
+        "ln -sfn ../src/a.md docs/b.md",
+        "mv -n src/a.py scripts/",
+        "mv --no-clobber src/a.py scripts/",
+        "cp -n src/a.py scripts/",
+        "cp --no-dereference src/a.py scripts/",
+        "git mv -n src/a.py scripts/",
+    ],
+)
+def test_flaggorna_hindrar_inte_en_vanlig_fil_i_en_overkatalog(
+    kommando: str, projekt: Path
+) -> None:
+    assert _bash(kommando, projekt) is None
+
+
+@pytest.fixture
+def med_lankar(projekt: Path) -> Path:
+    """Två överkataloger som är länkar till en vanlig katalog, och en länk till `scripts`."""
+    (projekt / "src/vanlig").mkdir()
+    (projekt / "docs/matt").rmdir()
+    (projekt / "docs/matt").symlink_to("../src/vanlig")
+    (projekt / "specs/001-x").symlink_to("../src/vanlig")
+    (projekt / "src/skriptlank").symlink_to("../scripts")
+    return projekt
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "ln -sfn ../src/nytt docs/matt",
+        "mv -T src/nytt docs/matt",
+        "mv -h src/nytt specs/001-x",
+        "cp -RT src/nytt specs/001-x",
+        "cd docs; ln -sfn ../src/nytt matt",
+    ],
+)
+def test_en_lank_pa_overkatalogens_plats_far_inte_bytas_ut(kommando: str, med_lankar: Path) -> None:
+    _kontrollera_skalet_for_overkatalogen(_bash(kommando, med_lankar))
+
+
+def test_kallans_namn_i_malet_provas_ocksa_med_flaggorna(med_lankar: Path) -> None:
+    skal = _bash("ln -sfn ../src/agentskydd.py src/skriptlank", med_lankar)
+    assert skal is not None
+    assert "fråga ägaren" in skal
+
+
+# --- Jokertecken i källan --------------------------------------------------------------------
+
+
+@pytest.fixture
+def med_traffar(projekt: Path) -> Path:
+    """Kataloger i `src/` där ett av namnen är skyddat i ett visst mål, och en utan sådana."""
+    for fil in (
+        "Makefile",
+        "src/skript/a.py",
+        "src/skript/agentskydd.py",
+        "src/krav/plan.md",
+        "src/krav/spec.md",
+        "src/rot/config/a.toml",
+        "src/texter/a.md",
+        "src/texter/b.md",
+    ):
+        (projekt / fil).parent.mkdir(parents=True, exist_ok=True)
+        (projekt / fil).write_text("text\n", encoding="utf-8")
+    return projekt
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "cp -r src/skript/* scripts/",
+        "cp src/skript/agentskyd?.py scripts/",
+        "cp src/skript/agent[a-z]kydd.py scripts/",
+        "cp src/*/agent* scripts/",
+        "mv src/krav/* specs/001-webbplats/",
+        "cp -r src/rot/* .",
+        "ln -s src/skript/* scripts/",
+        "git mv src/skript/* scripts/",
+        "git -C src mv skript/* ../scripts/",
+        # Skalet slår upp mönstret där kommandot står, före `-C`.
+        "git -C docs mv src/skript/* ../scripts/",
+        "cp -r src/rot/* specs/",
+        "cd src && cp skript/* ../scripts/",
+        "cd src; cp skript/* ../scripts/",
+        "cd src; cp src/skript/* scripts/",
+        "find src -name x -exec cp src/skript/* scripts/ \\;",
+    ],
+)
+def test_varje_namn_som_monstret_traffar_provas_i_malet(kommando: str, med_traffar: Path) -> None:
+    skal = _bash(kommando, med_traffar)
+    assert skal is not None
+    assert "fråga ägaren" in skal
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "mv conf* dist/",
+        "mv Make* dist/",
+        "git mv conf* dist/",
+        "cd src; mv ../conf* ../dist/",
+    ],
+)
+def test_det_som_monstret_traffar_provas_som_kalla_nar_det_flyttas(
+    kommando: str, med_traffar: Path
+) -> None:
+    skal = _bash(kommando, med_traffar)
+    assert skal is not None
+    assert "fråga ägaren" in skal
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "cp src/texter/*.md docs/",
+        "mv src/texter/* docs/",
+        "git mv src/texter/*.md docs/",
+        "cp src/skript/* dist/",
+        "cp Make* dist/",
+        "cd src; cp texter/*.md ../docs/",
+        "cp src/*.saknas scripts/",
+        "cp src/texter/*.md specs/",
+        "cp -r src/.* dist",
+        "cp -r src/*/ dist",
+        "cp -r src/.[a-z]* scripts/",
+    ],
+)
+def test_ett_monster_utan_skyddade_namn_far_anvandas(kommando: str, med_traffar: Path) -> None:
+    assert _bash(kommando, med_traffar) is None
+
+
+def test_ett_monster_utan_traff_provas_som_en_okand_kalla(med_traffar: Path) -> None:
+    _kontrollera_skalet_for_overkatalogen(_bash("mv src/saknas* specs/", med_traffar))
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "cp -r src/.* scripts",
+        "cp -r src/.?* scripts",
+        "cp -r src/*/ scripts",
+        "cd src && cp -r .* ../scripts",
+    ],
+)
+def test_ett_monster_for_innehallet_i_en_katalog_provas_som_innehallet(
+    kommando: str, med_traffar: Path
+) -> None:
+    """Ett sista led som kan träffa `.` eller `..`, eller ett mönster som slutar på `/`."""
+    _kontrollera_skalet_for_overkatalogen(_bash(kommando, med_traffar))
