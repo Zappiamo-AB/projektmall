@@ -334,6 +334,8 @@ def med_filer_i_specs(projekt: Path) -> Path:
         "mv specs/anteckning.md docs/",
         "cp src/oversikt.md specs/",
         "mv src/oversikt.md specs/",
+        "cp src/oversikt.md specs/README.md",
+        "mv src/oversikt.md specs/README.md",
     ],
 )
 def test_en_vanlig_fil_direkt_i_specs_ar_ingen_overkatalog(
@@ -363,3 +365,80 @@ def test_en_katalog_eller_en_okand_sokvag_direkt_i_specs_nekas(
     skal = _bash(kommando, med_filer_i_specs)
     assert skal is not None
     assert "skyddade filer under sig" in skal
+
+
+# --- Målet är en överkatalog som inte finns på disk ------------------------------------------
+
+
+@pytest.fixture
+def utan_config(projekt: Path) -> Path:
+    """En worktree där överkatalogen `config` inte finns på disk, men `src/config` gör det."""
+    (projekt / "config").rmdir()
+    (projekt / "src/config").mkdir()
+    (projekt / "src/a.toml").write_text("a = 1\n", encoding="utf-8")
+    return projekt
+
+
+def _kontrollera_skalet_for_overkatalogen(skal: str | None) -> None:
+    assert skal is not None
+    assert "skyddade filer under sig" in skal
+    assert "fråga ägaren" in skal
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "mv src/002-ny specs/002-ny",
+        "cp -r src/002-ny specs/002-ny",
+        "git mv src/002-ny specs/002-ny",
+        "ln -s ../src/002-ny specs/002-ny",
+        "ln -s ../a specs/ny",
+        "ln -s ../src/oversikt.md specs/ny.md",
+        "cp -r src/. specs/002-ny",
+        "mv src/finns-inte specs/002-ny",
+        "mv src/lank specs/002-ny",
+        "cd specs && mv ../src/002-ny 002-ny",
+        "git -C specs mv ../src/002-ny 002-ny",
+        "mv src/002-ny specs/002-ny 2>/dev/null",
+        "ln -sf ../a specs/README.md",
+        "mv src/002-ny specs/README.md",
+    ],
+)
+def test_malet_far_inte_bli_en_ny_katalog_direkt_i_specs(
+    kommando: str, med_filer_i_specs: Path
+) -> None:
+    _kontrollera_skalet_for_overkatalogen(_bash(kommando, med_filer_i_specs))
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "mv src/config config",
+        "cp -r src/config config",
+        "ln -s src/config config",
+        "git mv src/config config",
+        "mv src/config ./config/",
+        "cp src/a.toml config",
+    ],
+)
+def test_malet_far_inte_bli_en_overkatalog_som_saknas_pa_disk(
+    kommando: str, utan_config: Path
+) -> None:
+    _kontrollera_skalet_for_overkatalogen(_bash(kommando, utan_config))
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "mv src/oversikt.md specs/ny.md",
+        "cp src/oversikt.md specs/ny.md",
+        "mv specs/anteckning.md specs/anteckning2.md",
+        "mv src/oversikt.md specs/001-webbplats",
+        "mv src/002-ny src/003-ny",
+        "cp -r src/002-ny docs/nytt",
+    ],
+)
+def test_malet_far_vara_en_ny_fil_i_specs_eller_en_vanlig_ny_katalog(
+    kommando: str, med_filer_i_specs: Path
+) -> None:
+    assert _bash(kommando, med_filer_i_specs) is None
