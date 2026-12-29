@@ -31,12 +31,13 @@ Del av [research för 001-arbetssatt](../research.md).
    skyddar något där.
    Hooken jämför en sökväg med jokertecken (`*`, `?`, `[…]`) eller klamrar (`{a,b}`) med det
    skyddade som mönster, utan att läsa disken. Kan mönstret träffa något skyddat, eller en
-   överkatalog som ska stå kvar, nekas kommandot. I git går jokertecknen också över `/`, och
-   ett argument med gits egen skrivning (`:` först, eller bakstreck) nekas. Det som inte går
-   att pröva nekas: `..` efter ett led med jokertecken, `cd` till ett jokertecken, ett ord
-   följt av en parentes (men inte `$(…)`), fler än 64 alternativ i ett ord och en prövning som
-   tar mer än fem sekunder. Hooken är ett skyddsräcke och inte en tolk för hela skalet.
-   Gränserna är sandlådan och GitHub.
+   överkatalog som ska stå kvar, nekas kommandot. I git går jokertecknen också över `/`,
+   och en sökväg med gits egen skrivning (`:` först, eller bakstreck) nekas i de
+   git-kommandon som skriver filer. Det som inte går att pröva nekas: `..` efter ett led
+   med jokertecken, `cd` till ett jokertecken, ett ord följt av en parentes (men inte
+   `$(…)`), fler än 64 alternativ i ett ord och en prövning som tar mer än fem sekunder.
+   Hooken är ett skyddsräcke och inte en tolk för hela skalet. Gränserna är sandlådan och
+   GitHub.
 4. En session får sluta bara när `make check` är grön, efter en fråga till ägaren
    (`python3 scripts/agentskydd.py fraga '…'`) eller när tiden är slut (Stop-hooken
    `scripts/agentstopp.py`). Efter 30 minuter tillåts bara överlämning, och efter 35 minuter

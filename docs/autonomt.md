@@ -235,24 +235,27 @@ nivån, utan parentes och variabler framför, som följs av `&&` flyttar katalog
 kedjan med `&&`, eftersom resten bara körs när `cd` lyckades. Katalogen efter `cd` räknas
 både som bash gör, där `l/..` tas bort som text, och genom länkarna, och sökvägen prövas från
 båda. Efter `;`, `||`, `|` eller en parentes kan resten stå i katalogen före `cd`, och då
-prövas sökvägen därifrån också. `cd -`, `popd` och `cd` till en variabel eller ett
-jokertecken nekas, eftersom hooken inte kan följa dem. `cp` och `ln` nekas bara när målet, eller källans namn i målet när
-det är en katalog, är skyddat eller har något skyddat under sig. För `mv` prövas också källan.
-En överkatalog som finns får vara målet, så `mv src/a.py scripts/` går. Med en flagga som gör
-målet till källans nya namn (`-T` och `--no-target-directory`, `-h` för `mv` och `ln`, `-n`,
-`-F` och `--no-dereference` för `ln`) får den inte vara det: skriv `ln -s ../src/a.md docs/`
-utan `-n`. En skyddad fil får vara källan för `cp` och `ln`. Med en flagga som tar ett värde
-(`-t`, `-S`) prövas alla argument, och värdet i flaggan (`--target-directory=dist`). Orden efter
-`< fil` hör till kommandot och prövas också.
+prövas sökvägen därifrån också. `cd -`, `popd` och `cd` till en variabel eller ett jokertecken
+nekas, eftersom hooken inte kan följa dem. `cp` och `ln` nekas bara när målet, eller källans
+namn i målet när det är en katalog, är skyddat eller har något skyddat under sig. För `mv`
+prövas också källan. En överkatalog som finns får vara målet, så `mv src/a.py scripts/` går. Med
+en flagga som gör målet till källans nya namn (`-T` och `--no-target-directory`, `-h` för `mv`
+och `ln`, `-n`, `-F` och `--no-dereference` för `ln`) får den inte vara det: skriv `ln -s
+../src/a.md docs/` utan `-n`. En skyddad fil får vara källan för `cp` och `ln`. Med en flagga
+som tar ett värde (`-t`, `-S`) prövas alla argument, och värdet i flaggan
+(`--target-directory=dist`). Orden efter `< fil` hör till kommandot och prövas också.
 
 En sökväg med jokertecken (`*`, `?`, `[…]`) eller klamrar (`{a,b}`) jämförs med det skyddade som
 mönster, oavsett vad som finns på disken. `*` träffar också namn som börjar med punkt, och ett
-intervall (`{a..z}`) räknas som `*`. `rm src/*.pyc` och `cp src/*.md docs/` går, men inte
-`rm -r docs/*` eller `mv src/texter/* docs/`. `cp -r src/. dist/` går, men inte till en katalog
-ovanför det skyddade. I git går jokertecknen också över `/`, och ett argument som börjar med `:`
-eller innehåller bakstreck nekas. Det som inte går att pröva nekas: `..` efter ett led med
-jokertecken, ett ord följt av en parentes, fler än 64 alternativ i ett ord och ett kommando som
-tar mer än fem sekunder att pröva. Skriv då filerna med namn.
+intervall (`{a..z}`) räknas som `*`. `rm src/*.pyc` och `cp src/*.md docs/` går, men inte `rm -r
+docs/*` eller `mv src/texter/* docs/`. `cp -r src/. dist/` går, men inte till en katalog ovanför
+det skyddade. I git går jokertecknen också över `/`. En sökväg till de git-kommandon som skriver
+filer (`checkout`, `restore`, `apply`, `rm`, `mv` och `reset` från en annan version) nekas om
+den börjar med `:` eller innehåller bakstreck. Skriv sökvägar från indexet efter `--`, till
+exempel `git reset -- src docs`, för utan `--` läses det första ordet som en version. Det som
+inte går att pröva nekas: `..` efter ett led med jokertecken, ett ord följt av en parentes, fler
+än 64 alternativ i ett ord och ett kommando som tar mer än fem sekunder att pröva. Skriv då
+filerna med namn.
 
 Ändra reglerna i `scripts/agentskydd.py` med testerna i `tests/unit/test_agentskydd.py`, i en
 vanlig PR. De gäller när ägaren har mergat. Katalogerna ovanför det skyddade har sina tester i
