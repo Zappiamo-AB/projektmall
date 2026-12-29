@@ -21,6 +21,11 @@ $ARGUMENTS
 Gör stegen i ordning. Skapa ingen spec-katalog och skriv ingen `spec.md` förrän steg 5 är
 klart. Hooken skapar ingen gren och lämnar varken `BRANCH_NAME` eller `FEATURE_NUM`.
 
+En autonom session får inte skriva `spec.md`, så steg 5 görs alltid i en interaktiv session. Där
+ett steg säger att du ska fråga ägaren kör den autonoma sessionen `agentskydd.py fraga` (hela
+kommandot står i `CLAUDE.md`, *Ägarens önskemål*), med tabellen i frågan om den finns, och slutar
+där. Svarar ägaren "utan issue" slutar den efter steg 3.
+
 ## 1. Hitta issuen
 
 - Ta numret ur texten efter `/speckit-specify` (`#41`, `41` eller en länk till projektets repo).
@@ -77,9 +82,6 @@ därför specens katalog där innan du kör den, och kontrollera att den läste 
   godkännande.
 - Högst tre krav får vara oklara när ägaren har sagt ja, eftersom `/speckit-specify` tillåter
   högst tre markeringar och gissar resten. Är de fler: be ägaren avgöra dem här.
-- En autonom session frågar med `agentskydd.py fraga` (hela kommandot står i `CLAUDE.md`, *Ägarens
-  önskemål*), med tabellen i frågan, och slutar där. Den får inte skriva `spec.md`, så steg 5
-  görs i en interaktiv session.
 
 ## 5. Lämna över till specify
 
