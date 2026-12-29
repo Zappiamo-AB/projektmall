@@ -13,7 +13,7 @@ I exemplen nedan är `<namn>` projektets namn i `agent/projekt.json`, till exemp
 | | |
 |---|---|
 | Skriva | sin worktree, sessionens egen katalog (ny för varje session) och gits data: `objects/`, `refs/`, `logs/` och den egna worktreens gitdata (inte andra worktrees) |
-| Läsa men inte skriva | kärnan (`.claude/`, `.github/`, `agent/`, `.mcp.json`, constitution, `Makefile` och skyddsskripten i `scripts/`), projektets skyddade filer och kataloger i `agent/projekt.json` och allt annat i huvudrepots `.git`: `config`, `hooks`, `commondir`, worktreens `.git` och pekarfilerna för alla worktrees |
+| Läsa men inte skriva | kärnan (`.claude/`, `.github/`, `agent/`, `.mcp.json`, constitution, Spec Kits tillägg (`.specify/extensions.yml` och `.specify/extensions/`), `Makefile` och skyddsskripten i `scripts/`), projektets skyddade filer och kataloger i `agent/projekt.json` och allt annat i huvudrepots `.git`: `config`, `hooks`, `commondir`, worktreens `.git` och pekarfilerna för alla worktrees |
 | Inte skapa | ett eget repo (`.git`) någonstans under worktreen |
 | Inte nå | `~/.aws`, `~/.ssh`, ägarens `~/.claude`, nyckelringen, 1Password, Orca, inställningsfilen och sessionens profil |
 | Nätverk | Anthropic, GitHub och projektets värdar i `agent/projekt.json`. Allt annat nekas |
@@ -217,7 +217,7 @@ Hooken är ett skyddsräcke som ger ett tydligt besked. Gränserna är sandlåda
 | GitHub | `gh pr merge`, alla färdiga `gh`-kommandon, `gh api` mot rulesets, hemligheter, merge och GraphQL | recepten med `gh api` nedan |
 | Utanför sessionen | `orca`, `op`, `aws`, `claude`, `nono`, `cdk` utom `synth`, `ls` och `doctor` | stanna och fråga ägaren |
 | Beroenden | `uv add`, `uv remove`, `npm install <paket>`, `npm uninstall` och npm:s alias för dem | stanna och fråga ägaren |
-| Skyddade filer | skrivning med filverktygen, `>`, `tee`, `sed -i`, `cp` och `ln` till filen, `mv`, `rm`, `git checkout` med flera till `specs/*/spec.md`, constitution, `.github/`, `.claude/`, `agent/`, `.mcp.json`, skyddsskripten (`scripts/agent*.py`, `scripts/subagentskydd.py`, `scripts/omradesskydd.py`), `Makefile` och projektets skyddade filer och kataloger i `agent/projekt.json` | stanna och fråga ägaren |
+| Skyddade filer | skrivning med filverktygen, `>`, `tee`, `sed -i`, `cp` och `ln` till filen, `mv`, `rm`, `git checkout` med flera till `specs/*/spec.md`, constitution, `.specify/extensions.yml`, `.specify/extensions/`, `.github/`, `.claude/`, `agent/`, `.mcp.json`, skyddsskripten (`scripts/agent*.py`, `scripts/subagentskydd.py`, `scripts/omradesskydd.py`), `Makefile` och projektets skyddade filer och kataloger i `agent/projekt.json` | stanna och fråga ägaren |
 | Inställningen | allt, om `agent/projekt.json` inte går att läsa | rätta inställningen i en vanlig PR |
 | MCP | alla MCP-verktyg utom CodeScenes fem granskningsverktyg | – |
 | Efter 30 minuter | allt utom `git add`, `git commit`, `git push`, `git status`, `gh api` och kommandot `fraga` | lämna över: pusha och öppna ett utkast till PR som säger vad som återstår |
