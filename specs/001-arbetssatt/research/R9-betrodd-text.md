@@ -54,6 +54,7 @@ Del av [research för 001-arbetssatt](../research.md).
    - Hooken prövar inte vad `--jq` väljer ut ur svaret på en skrivning, eller flaggor som
      står efter en `$(…)`.
    - Webbläsare, MCP-servrar och andra klienter prövas inte.
+   - Actions-sidorna på github.com, som visar körningarnas titlar, prövas inte.
    - Ett kommando som byggs ihop så att `gh` inte syns, eller som står i ett skript, prövas inte.
    - Den som har skrivrätt i repot kan redigera en betrodd avsändares text.
    - Agentgranskningen i CI läser PR:en med `gh pr view` tills #57 är klar. Konfliktkommentaren
