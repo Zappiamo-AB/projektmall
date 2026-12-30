@@ -26,7 +26,7 @@ Del av [research för 001-arbetssatt](../research.md).
    - `gh issue` och `gh pr` med `view`, `list` och `status`, utan `--json`, med ett textfält
      eller med `--comments`. Flaggor före underkommandot, som `gh pr -R <repo> view`, ändrar
      inte svaret.
-   - `gh search`, `gh project item-list` och `gh project item-view`.
+   - `gh status`, `gh search`, `gh project item-list` och `gh project item-view`.
    - `gh api` som läser en ändpunkt med issues, PR:er, kommentarer, granskningar, händelser,
      aviseringar, sökning eller GraphQL, och `gh api` som skriver dit utan `--silent` eller
      `--jq`, eftersom GitHub svarar med hela objektet. GraphQL nekas alltid, eftersom en
