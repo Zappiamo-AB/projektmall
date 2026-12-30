@@ -1,0 +1,23 @@
+# De betrodda avsändarna (beslut R9 punkt 1). scripts/betrodd_text.py utelämnar text från alla
+# andra. En avsändare är inloggningsnamnet hos GitHub.
+
+# Betrodda för all text. Projektet anpassar: byt till projektets ägare, och lägg till projektets
+# app som "<namn>[bot]", där <namn> är app.namn i agent/projekt.json. Mallen har ingen app.
+avsandare = ["hangvar"]
+
+# Betrodda bara för en kommentar, granskning eller radkommentar som börjar med en av markörerna.
+med_markor = ["github-actions[bot]"]
+
+# Markören i scripts/matt.py och rubriken i skillen granska-pr. Projektet lägger till markörerna
+# från egna arbetsflöden som kommenterar.
+markorer = [
+    "<!-- projektmall-matt: täckning och arkitektur -->",
+    "## Agentgranskning",
+]
+
+# Projektboarden för kommandona `kort` och `status`. Projektet anpassar: kontot eller
+# organisationen som äger boarden, och numret i boardens adress. Utan dem svarar kommandona
+# med ett fel.
+[boarden]
+agare = ""
+nummer = 0
