@@ -7,7 +7,7 @@ Proven kör `uppgifter.py bocka-av` med PR-texten i `PR_TEXT`, som `bocka-av.yml
 import os
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
@@ -26,6 +26,7 @@ class Avbockningen:
     svarskod: int
     tasks: str
     varningar: list[str]
+    utskriften: str = field(default="", compare=False)
 
 
 def _bocka_av(katalog: Path, pr_text: str) -> Avbockningen:
@@ -41,11 +42,12 @@ def _bocka_av(katalog: Path, pr_text: str) -> Avbockningen:
         text=True,
         check=False,
     )
-    raderna = (korningen.stdout + korningen.stderr).splitlines()
+    utskriften = korningen.stdout + korningen.stderr
     return Avbockningen(
         svarskod=korningen.returncode,
         tasks=tasks.read_text(encoding="utf-8"),
-        varningar=[rad for rad in raderna if rad.startswith(VARNINGEN)],
+        varningar=[rad for rad in utskriften.splitlines() if rad.startswith(VARNINGEN)],
+        utskriften=utskriften,
     )
 
 
@@ -65,8 +67,28 @@ def test_en_godtagen_form_bockas_av_utan_varning(tmp_path: Path, raden: str) -> 
 
 @pytest.mark.parametrize(
     "raden",
-    ["- Klara uppgifter: T001", "Klara uppgifter T001", "**Klara uppgifter** T001"],
-    ids=["i_en_lista", "utan_kolon", "fetstil_utan_kolon"],
+    [
+        "- Klara uppgifter: T001",
+        "1. Klara uppgifter: T001",
+        "> Klara uppgifter: T001",
+        "## Klara uppgifter: T001",
+        "__Klara uppgifter:__ T001",
+        "Klara uppgifter T001",
+        "**Klara uppgifter** T001",
+        "Klara uppgifter**: T001",
+        "<!-- x -->Klara uppgifter: T001",
+    ],
+    ids=[
+        "i_en_lista",
+        "i_en_numrerad_lista",
+        "i_ett_citat",
+        "som_rubrik",
+        "fetstil_med_understreck",
+        "utan_kolon",
+        "fetstil_utan_kolon",
+        "fetstil_som_inte_borjar",
+        "efter_en_kommentar",
+    ],
 )
 def test_en_annan_form_ger_en_varning_och_ingen_avbockning(tmp_path: Path, raden: str) -> None:
     """Jobbet förblir grönt: svarskoden är 0."""
@@ -80,6 +102,18 @@ def test_en_annan_form_ger_en_varning_ocksa_nar_en_godtagen_rad_finns(tmp_path: 
     assert (svar.svarskod, svar.tasks, len(svar.varningar)) == (0, T001_KLAR, 1), svar
 
 
+def test_varningen_skriver_inte_ut_nagot_ur_raden(tmp_path: Path) -> None:
+    """PR-texten kan innehålla egna arbetsflödeskommandon. Utskriften är därför densamma, vad som
+    än står på raden."""
+    ofarlig = _bocka_av(tmp_path / "ofarlig", _i_en_pr_text("- Klara uppgifter: T001"))
+    med_kommando = _bocka_av(
+        tmp_path / "med_kommando", _i_en_pr_text("- Klara uppgifter ::error::Påhittat fel T777")
+    )
+    assert len(med_kommando.varningar) == 1
+    assert med_kommando.utskriften == ofarlig.utskriften
+    assert "::error::" not in med_kommando.utskriften
+
+
 @pytest.mark.parametrize(
     "texten",
     [
@@ -88,8 +122,16 @@ def test_en_annan_form_ger_en_varning_ocksa_nar_en_godtagen_rad_finns(tmp_path: 
         "<!-- Klara uppgifter T001 -->",
         "<!--\nKlara uppgifter T001\n- Klara uppgifter: T002\n-->",
         "En mening. <!-- Kommentaren börjar här\nKlara uppgifter T001\noch slutar här. -->",
+        "<!-- Kommentaren stängs inte\nKlara uppgifter T001",
     ],
-    ids=["mitt_i_en_mening", "langre_ord", "kommentar", "flera_rader", "efter_text"],
+    ids=[
+        "mitt_i_en_mening",
+        "langre_ord",
+        "kommentar",
+        "flera_rader",
+        "efter_text",
+        "kommentar_som_inte_stangs",
+    ],
 )
 def test_text_som_inte_ar_raden_ger_ingen_varning(tmp_path: Path, texten: str) -> None:
     svar = _bocka_av(tmp_path, _i_en_pr_text(texten))
