@@ -29,9 +29,12 @@ som tar samma nummer ändrar samma rader i `spec.md`, så git ger en textkonflik
 
 `bocka-av` körs av `.github/workflows/bocka-av.yml` efter merge. Den läser raden
 `Klara uppgifter: T169, T170` i PR-texten (miljövariabeln `PR_TEXT`) och bockar av uppgifterna
-i `specs/*/tasks.md`. Raden får ha fetstil som i PR-mallen (`**Klara uppgifter:**`), och id
-i en HTML-kommentar (`<!-- … -->`) räknas inte. Bara arbetsflödet skriver avbockningar, så de
-kan inte ge konflikter:
+i `specs/*/tasks.md`. Raden får ha fetstil, med kolonet i den som i PR-mallen
+(`**Klara uppgifter:**`) eller efter den (`**Klara uppgifter**:`), och id i en HTML-kommentar
+(`<!-- … -->`), också över flera rader, räknas inte. En rad som börjar med orden i en annan
+form, till exempel i en lista eller utan kolon, bockar inte av något och ger en `::warning::` på
+stderr och en mening på stdout, som arbetsflödet skriver i sammanfattningen. Bara arbetsflödet
+skriver avbockningar, så de kan inte ge konflikter:
 
     PR_TEXT="Klara uppgifter: T169" python3 scripts/uppgifter.py bocka-av
 
@@ -73,10 +76,28 @@ DOPT_FRAN_I_DIFF = re.compile(r"^rename from (.+)$", re.MULTILINE)
 DIFFENS_FILER = re.compile(r"^diff --git ", re.MULTILINE)
 CITERAD_SOKVAG = re.compile(r'".*"')
 OPPEN_UPPGIFT = r"^- \[ \] {id}\b"
-# Raden står med fetstil i PR-mallen: `**Klara uppgifter:** T001`.
-KLARA_RAD = re.compile(r"^(?:\*\*)?Klara uppgifter:(?:\*\*)?(.*)$", re.MULTILINE | re.IGNORECASE)
-# En HTML-kommentar på raden räknas inte, så att id:t i PR-mallens kommentar inte bockas av.
-# En kommentar som inte stängs på raden räcker till radens slut (`utan_kommentarer`).
+# Raden står med fetstil i PR-mallen: `**Klara uppgifter:** T001`. Kolonet får också stå efter
+# fetstilen: `**Klara uppgifter**: T001`.
+KLARA_RAD = re.compile(
+    r"^(?:\*\*Klara uppgifter\*\*:|(?:\*\*)?Klara uppgifter:(?:\*\*)?)(.*)$",
+    re.MULTILINE | re.IGNORECASE,
+)
+# En rad som börjar med orden i vilken form som helst, också efter en ikryssad ruta (`- [x] `),
+# listnummer (`- 1. `) och tecken som `> ` och `__`, i valfri ordning. Längre ord som
+# "uppgifterna" räknas inte. Alternativen före orden får inte överlappa: då kan en lång rad
+# delas upp på många sätt, och sökningen hänger sig.
+RAD_MED_ORDEN = re.compile(
+    r"^(?:\[x\]|\d+[.)]|[^\w\n]|_)*Klara uppgifter(?![^\W_]).*$", re.MULTILINE | re.IGNORECASE
+)
+# Texterna är fasta: PR-texten kan innehålla egna arbetsflödeskommandon och skrivs därför inte ut.
+VARNING_ANNAN_FORM = (
+    "::warning::En rad i PR-texten börjar med orden Klara uppgifter i en form som inte känns "
+    "igen, så inget på raden bockas av. Skriv den så här, först på raden: "
+    "Klara uppgifter: T001, T002"
+)
+MENING_ANNAN_FORM = "En rad med Klara uppgifter i PR-texten har en annan form och bockades inte av."
+# Det som står i en HTML-kommentar räknas inte, så att id:t i PR-mallens kommentar inte bockas av.
+# En kommentar som inte stängs döljer olika mycket i `klara_uppgifter` och `rader_i_annan_form`.
 KOMMENTAR_START = "<!--"
 KOMMENTAR_SLUT = "-->"
 UPPGIFTS_ID = re.compile(r"\bT\d+\b")
@@ -310,28 +331,48 @@ def nasta_researchnummer(filer: Iterable[str]) -> str:
     return f"R{max(tal, default=0) + 1}"
 
 
-def utan_kommentarer(rad: str) -> str:
-    """Raden utan HTML-kommentarerna. En kommentar som inte stängs räcker till radens slut."""
+def utan_stangda_kommentarer(text: str) -> str:
+    """Texten med ett mellanslag i stället för varje stängd HTML-kommentar, också över flera rader.
+
+    Mellanslaget gör att en rad som börjar med en kommentar inte ser ut som en godtagen rad.
+    """
     delar: list[str] = []
     plats = 0
-    while (start := rad.find(KOMMENTAR_START, plats)) != -1:
-        delar.append(rad[plats:start])
-        slut = rad.find(KOMMENTAR_SLUT, start + len(KOMMENTAR_START))
+    while (start := text.find(KOMMENTAR_START, plats)) != -1:
+        slut = text.find(KOMMENTAR_SLUT, start + len(KOMMENTAR_START))
         if slut == -1:
-            return "".join(delar)
+            break
+        delar.append(text[plats:start])
         plats = slut + len(KOMMENTAR_SLUT)
-    delar.append(rad[plats:])
-    return "".join(delar)
+    delar.append(text[plats:])
+    return " ".join(delar)
+
+
+def fore_oppen_kommentar(text: str) -> str:
+    """Texten före den första `<!--`, eller hela texten när ingen finns."""
+    return text.partition(KOMMENTAR_START)[0]
 
 
 def klara_uppgifter(pr_text: str) -> list[str]:
     """Id:n på raderna `Klara uppgifter: ...` i PR-texten, i den ordning de står, utom de som
-    står i en HTML-kommentar (`<!-- … -->`)."""
+    står i en HTML-kommentar (`<!-- … -->`). En kommentar som inte stängs döljer bara resten av
+    sin egen rad, så att raderna efter den ändå bockas av."""
     id_lista: list[str] = []
-    for rad in KLARA_RAD.findall(pr_text):
-        id_pa_raden = UPPGIFTS_ID.findall(utan_kommentarer(rad))
+    for rad in KLARA_RAD.findall(utan_stangda_kommentarer(pr_text)):
+        id_pa_raden = UPPGIFTS_ID.findall(fore_oppen_kommentar(rad))
         id_lista += [id_ for id_ in id_pa_raden if id_ not in id_lista]
     return id_lista
+
+
+def rader_i_annan_form(pr_text: str) -> list[str]:
+    """Raderna som börjar med orden Klara uppgifter men som `klara_uppgifter` inte läser.
+
+    Rader i en HTML-kommentar räknas inte. En kommentar som inte stängs räcker här till textens
+    slut, så raderna efter den ger ingen varning.
+    """
+    synlig_text = fore_oppen_kommentar(utan_stangda_kommentarer(pr_text))
+    raderna = RAD_MED_ORDEN.findall(synlig_text)
+    return [rad for rad in raderna if not KLARA_RAD.match(rad)]
 
 
 def bocka_av(text: str, id_lista: list[str]) -> tuple[str, list[str]]:
@@ -579,7 +620,13 @@ def _kontrollera_research() -> None:
 
 
 def _bocka_av() -> None:
-    id_lista = klara_uppgifter(os.environ.get("PR_TEXT", ""))
+    pr_text = os.environ.get("PR_TEXT", "")
+    for _ in rader_i_annan_form(pr_text):
+        # Arbetsflödet skickar stdout till sammanfattningen, där ett kommando blir rå text.
+        # Varningen går därför till stderr, som bara hamnar i loggen, där GitHub läser kommandon.
+        print(VARNING_ANNAN_FORM, file=sys.stderr)
+        print(MENING_ANNAN_FORM)
+    id_lista = klara_uppgifter(pr_text)
     if not id_lista:
         print("PR-texten har ingen rad 'Klara uppgifter: ...'. Inget att bocka av.")
         return
