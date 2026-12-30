@@ -59,8 +59,11 @@ skapas samtidigt med `/speckit-specify` så att boarden visar vad som ska byggas
       första mergen, 1Password-valvet med tjänstekontot, och skydden prövade med en session
       som försöker skriva en skyddad fil och nå en värd utanför listan
 - [ ] `config/betrodda.toml` (R9): ägarens inloggningsnamn hos GitHub, appen som `<namn>[bot]`,
-      markörerna och boardens ägare och nummer. `python3 scripts/betrodd_text.py lista` visar
-      titlarna, och `gh issue list` nekas i en ny session
+      markörerna, verktygsbotarna som kommenterar PR:er (till exempel CodeScenes och CodeQL:s) och
+      boardens ägare och nummer. `python3 scripts/betrodd_text.py lista` visar titlarna, och
+      `gh issue list` nekas i en ny session
+- [ ] Är repot privat: `issues: read` under `permissions` i `agentgranskning.yml`, så att
+      granskaren kan läsa issuen (R9 punkt 7)
 - [ ] Automatisk borttagning av grenar efter merge
 - [ ] CodeScene kopplat, MCP installerad och sessionen omstartad. Kontrollera att CodeScene stöder projektets språk
 - [ ] `Makefile` med `install`, `check`, `test` och `e2e`, oavsett språk
@@ -85,7 +88,8 @@ skapas samtidigt med `/speckit-specify` så att boarden visar vad som ska byggas
 - [ ] Testmiljö planerad (senast när riktiga personuppgifter eller mejl kommer in)
 - [ ] Arkitekturkontroll i CI med ett test som visar att den fångar brott
 - [ ] Granskningsjobb för PR-bilder med `paths-ignore`
-- [ ] Första PR:n har fått en agentgranskning i CI, och `konflikter.yml` har kört utan fel
+- [ ] Första PR:n har fått en agentgranskning i CI, inte kommentaren *Agentgranskning hoppades
+      över* (R9 punkt 7), och `konflikter.yml` har kört utan fel
 - [ ] Första mergen med "Klara uppgifter" har bockats av i `tasks.md` och fått framdriften på
       boarden; squash som standard
 - [ ] `.claude/settings.json`: hooken för betrodd text (R9) är kvar, och projektet har lagt till

@@ -1,7 +1,8 @@
 """Listan med betrodda avsändare, `config/betrodda.toml` (beslut R9 punkt 1).
 
 Proven läser den riktiga listan i repot och jämför den med källorna: appen i
-`agent/projekt.json`, markören i `scripts/matt.py` och rubriken i skillen `granska-pr`.
+`agent/projekt.json`, markörerna i `scripts/matt.py` och `scripts/konflikter.py` och rubriken i
+skillen `granska-pr`.
 """
 
 import json
@@ -14,6 +15,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
+import konflikter
 import matt
 
 ROT = Path(__file__).resolve().parents[2]
@@ -74,6 +76,23 @@ def test_dependabot_ar_inte_betrodd(listan: dict[str, Any]) -> None:
 
 def test_mattens_markor_star_i_listan(listan: dict[str, Any]) -> None:
     assert matt.MARKOR in listan["markorer"]
+
+
+def test_konfliktkommentarens_markor_star_i_listan(listan: dict[str, Any]) -> None:
+    assert konflikter.MARKOR in listan["markorer"]
+
+
+def test_codescene_star_bland_verktygsbotarna(listan: dict[str, Any]) -> None:
+    assert any("codescene" in namn for namn in listan["verktygsbotar"]), listan
+
+
+def test_codeql_star_bland_verktygsbotarna(listan: dict[str, Any]) -> None:
+    """CodeQL kommenterar som GitHubs app för kodskanning."""
+    assert "github-advanced-security[bot]" in listan["verktygsbotar"]
+
+
+def test_verktygsbotarna_ar_inte_betrodda(listan: dict[str, Any]) -> None:
+    assert set(listan["verktygsbotar"]) & {*listan["avsandare"], *listan["med_markor"]} == set()
 
 
 def test_agentgranskningens_rubrik_star_i_listan_och_i_skillen(listan: dict[str, Any]) -> None:

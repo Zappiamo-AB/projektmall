@@ -33,7 +33,10 @@ PR-numret är `$ARGUMENTS` (eller står i uppdraget du fick).
      `gh pr view <nr> --json baseRefName,headRefName,files`. Checka inte ut PR:ens gren om
      författaren inte är betrodd: hämta den med `git fetch origin pull/<nr>/head` och läs
      filerna med `git show FETCH_HEAD:<fil>`.
-   - **I CI**: `gh pr view <nr> --json title,body,baseRefName,headRefName,files,commits`.
+   - **I CI**: `python3 -E -s main-skript/scripts/betrodd_text.py pr <nr>`, och `issue <n>` för
+     issuen. Skriptet kommer från `main`, och `main-skript/` hör inte till PR:en. `gh pr view` och
+     `gh issue view` är inte tillåtna. Filerna ger `gh pr diff <nr> --name-only`. Att text är
+     utelämnad är väntat och inget fynd.
 2. `gh pr checks <nr>`: vilka kontroller är gröna, röda eller pågår. Granskningen startar
    samtidigt som CI, så kontrollerna pågår ofta när du börjar. Läs dem igen sist, precis innan
    du rapporterar, och skriv läget i sammanfattningen. Är en kontroll röd, säg vilken och om
@@ -134,8 +137,10 @@ Rådgivande: ägaren beslutar om merge.*
 Utelämna rubriker utan fynd. Om du inte hittar något, säg det och visa vad du kontrollerade.
 
 Om PR:en redan har en agentgranskning är det en ny granskning på begäran (etiketten
-`granska-igen`). Granska då ändringarna sedan förra granskade commiten, kontrollera att de
-tidigare fynden är åtgärdade eller besvarade och upprepa inte förslag som redan har avböjts.
+`granska-igen`). En kommentar med rubriken *Agentgranskning hoppades över* är ingen granskning:
+finns bara den granskar du hela PR:en. Granska annars ändringarna sedan förra granskade
+commiten, kontrollera att de tidigare fynden är åtgärdade eller besvarade och upprepa inte
+förslag som redan har avböjts.
 Lägg bara till nya *Förslag* om de gäller det som ändrats sedan dess.
 I CI kan du dessutom lägga en kommentar på en specifik rad med
 `mcp__github_inline_comment__create_inline_comment` (med `confirmed: true`) för de blockerande

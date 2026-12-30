@@ -7,13 +7,15 @@ avsändaren:
     python3 scripts/betrodd_text.py issue 12    # med kommentarer, överordnat kort, sub-issues
     python3 scripts/betrodd_text.py pr 12       # med commits, kommentarer och granskningar
     python3 scripts/betrodd_text.py lista       # öppna issues och PR:er med nummer och titel
+    python3 scripts/betrodd_text.py granskas 12 # om agentgranskningen i CI ska köras för PR:en
     python3 scripts/betrodd_text.py kort 12     # id:t för issuens kort på projektboarden
     python3 scripts/betrodd_text.py status 12   # kortets id och status
     python3 scripts/betrodd_text.py hook        # PreToolUse-hooken, anropet på standard in
 
 Allt hämtas innan något skrivs ut, så ett fel från GitHub ger svarskoden 1 och ingen halv text.
-`hook` svarar 0 för att tillåta och 2 för att neka, med skälet på standard fel, och nekar när
-anropet inte går att pröva.
+`granskas` svarar 0 när granskningen ska köras och 3 när den ska hoppas över, med skälet på
+standard ut. `hook` svarar 0 för att tillåta och 2 för att neka, med skälet på standard fel, och
+nekar när anropet inte går att pröva.
 
 Skriptet använder bara standardbiblioteket.
 """
@@ -35,6 +37,7 @@ from betrodda_avsandare import Betrodda, namnet, utelamnad
 TILLAT = 0
 FEL = 1
 NEKA = 2
+HOPPAS_OVER = 3
 
 Svar = dict[str, Any]
 
@@ -49,6 +52,14 @@ def _avsandaren(svaret: Svar) -> str | None:
 
 def _texten(svaret: Svar) -> str:
     return svaret.get("body") or ""
+
+
+def _ar_utelamnat(inlagget: Svar, betrodda: Betrodda) -> bool:
+    return not betrodda.ar_inlagg(_avsandaren(inlagget), _texten(inlagget))
+
+
+def _har_text(inlagget: Svar) -> bool:
+    return _texten(inlagget).strip() != ""
 
 
 def _avsnittet(rubriken: str, raderna: list[str]) -> list[str]:
@@ -78,11 +89,11 @@ def _titelraderna(svaren: list[Svar], betrodda: Betrodda) -> list[str]:
 
 def _inlagget(svaret: Svar, betrodda: Betrodda, platsen: str = "") -> list[str]:
     """`platsen` skrivs bara för betrodd text, eftersom den har ett filnamn ur PR:en."""
-    avsandaren, texten = _avsandaren(svaret), _texten(svaret)
+    avsandaren = _avsandaren(svaret)
     rubriken = f"### Från {namnet(avsandaren)}"
-    if not betrodda.ar_inlagg(avsandaren, texten):
+    if _ar_utelamnat(svaret, betrodda):
         return [rubriken, "", utelamnad(avsandaren), ""]
-    return [f"{rubriken}{platsen}", "", texten, ""]
+    return [f"{rubriken}{platsen}", "", _texten(svaret), ""]
 
 
 def _kommentarerna(svaren: list[Svar], betrodda: Betrodda) -> list[str]:
@@ -91,7 +102,7 @@ def _kommentarerna(svaren: list[Svar], betrodda: Betrodda) -> list[str]:
 
 def _granskningarna(svaren: list[Svar], betrodda: Betrodda) -> list[str]:
     """GitHub skapar en granskning utan text runt radkommentarer. Den visas inte."""
-    med_text = [svaret for svaret in svaren if _texten(svaret).strip()]
+    med_text = [svaret for svaret in svaren if _har_text(svaret)]
     return [
         rad
         for svaret in med_text
@@ -119,6 +130,37 @@ def _commitsen(pren: betrodd_hamtning.Pren, betrodda: Betrodda) -> list[str]:
         for commiten in pren.commits
         for rad in (f"### {commiten['sha'][:7]}", "", commiten["commit"]["message"], "")
     ]
+
+
+# --- Om agentgranskningen i CI ska köras (beslut R9 punkt 7) ------------------------
+
+
+def _hindrar_granskningen(inlagget: Svar, betrodda: Betrodda) -> bool:
+    """Text som `pr` utelämnar hindrar granskningen, om den inte är från en känd bot."""
+    return (
+        _har_text(inlagget)
+        and _ar_utelamnat(inlagget, betrodda)
+        and not betrodda.ar_kand_bot(_avsandaren(inlagget))
+    )
+
+
+def _de_som_hindrar(pren: betrodd_hamtning.Pren, betrodda: Betrodda) -> list[str]:
+    """Namnen, ett per avsändare. För PR:ens författare gäller varken markören eller
+    `verktygsbotar`."""
+    inlaggen = [*pren.kommentarer, *pren.granskningar, *pren.radkommentarer]
+    hindren = [inlagget for inlagget in inlaggen if _hindrar_granskningen(inlagget, betrodda)]
+    if not betrodda.ar_forfattare(_avsandaren(pren.pr)):
+        hindren.insert(0, pren.pr)
+    return list(dict.fromkeys(namnet(_avsandaren(hindret)) for hindret in hindren))
+
+
+def granskas(nummer: int, betrodda: Betrodda) -> tuple[int, str]:
+    """Svarskoden och en rad som förklarar den. Raden namnger avsändarna men citerar aldrig
+    deras text."""
+    namnen = _de_som_hindrar(betrodd_hamtning.hamta_pr(nummer), betrodda)
+    if not namnen:
+        return 0, "Agentgranskningen ska köras."
+    return HOPPAS_OVER, f"PR:en har text från avsändare som inte är betrodda: {', '.join(namnen)}."
 
 
 # --- Kommandona ---------------------------------------------------------------------
@@ -163,13 +205,19 @@ MED_NUMMER: dict[str, Callable[[int, Betrodda], str]] = {
 }
 
 
+def _svaret(argumenten: argparse.Namespace) -> tuple[int, str]:
+    """Svarskoden och texten."""
+    betrodda = betrodda_avsandare.las()
+    if argumenten.kommando == "lista":
+        return 0, lista_text(betrodda)
+    if argumenten.kommando == "granskas":
+        return granskas(argumenten.nummer, betrodda)
+    return 0, MED_NUMMER[argumenten.kommando](argumenten.nummer, betrodda)
+
+
 def _las(argumenten: argparse.Namespace) -> int:
     try:
-        betrodda = betrodda_avsandare.las()
-        if argumenten.kommando == "lista":
-            texten = lista_text(betrodda)
-        else:
-            texten = MED_NUMMER[argumenten.kommando](argumenten.nummer, betrodda)
+        koden, texten = _svaret(argumenten)
     except (
         betrodda_avsandare.Listfel,
         betrodd_hamtning.Hamtningsfel,
@@ -178,7 +226,7 @@ def _las(argumenten: argparse.Namespace) -> int:
         print(f"betrodd_text: {fel}", file=sys.stderr)
         return FEL
     print(texten.rstrip())
-    return 0
+    return koden
 
 
 # --- Hooken -------------------------------------------------------------------------
@@ -209,7 +257,7 @@ def _hook() -> int:
 def main(argv: list[str]) -> int:
     tolken = argparse.ArgumentParser(description="Issues och PR:er med bara betrodd text.")
     kommandona = tolken.add_subparsers(dest="kommando", required=True)
-    for namn in MED_NUMMER:
+    for namn in (*MED_NUMMER, "granskas"):
         kommandona.add_parser(namn).add_argument("nummer", type=int)
     kommandona.add_parser("lista")
     kommandona.add_parser("hook")

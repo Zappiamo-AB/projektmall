@@ -8,6 +8,8 @@ med den här filen som `gh` först i PATH. Låtsas-`gh` svarar ur `svar.json` oc
   bara första sidan, eller sidan i `?page=`. En ändpunkt utan svar ger 404, som hos GitHub.
 - `gh project item-list <nummer> --owner <ägare> --format json`, med högst 30 kort utan
   `--limit`, som i det riktiga kommandot.
+- `gh pr comment <nummer>` med `--body` eller `--body-file`. Kommentaren sparas bredvid
+  `svar.json`, där `kommentarerna` läser den.
 
 Allt annat nekas, också GraphQL, som är stängt i en autonom session (docs/autonomt.md).
 """
@@ -32,17 +34,19 @@ AGAREN = "agaren"
 APPEN = "projektet-agent[bot]"
 CI = "github-actions[bot]"
 DEPENDABOT = "dependabot[bot]"
+VERKTYGSBOTEN = "prov-verktyg[bot]"
 ANNAN = "nagon-annan"
 
 MATTENS_MARKOR = "<!-- prov-matt -->"
 GRANSKNINGENS_MARKOR = "## Agentgranskning"
 
 BOARDEN = f'agare = "{BOARDENS_AGARE}"\nnummer = {BOARDENS_NUMMER}\n'
+VERKTYGSBOTARNA = f'verktygsbotar = ["{VERKTYGSBOTEN}"]\n'
 LISTAN = f"""\
 avsandare = ["{AGAREN}", "{APPEN}"]
 med_markor = ["{CI}"]
 markorer = ["{MATTENS_MARKOR}", "{GRANSKNINGENS_MARKOR}"]
-
+{VERKTYGSBOTARNA}
 [boarden]
 """
 
@@ -60,6 +64,17 @@ def sidor(*sidorna: list[dict[str, Any]]) -> dict[str, Any]:
 
 def fel(status: int) -> dict[str, Any]:
     return {"fel": status}
+
+
+KOMMENTARERNA = "kommentarer.jsonl"
+
+
+def kommentarerna(katalog: Path) -> list[dict[str, str]]:
+    """Kommentarerna som har skrivits med `gh pr comment`, med PR:ens nummer och texten."""
+    fil = katalog / KOMMENTARERNA
+    if not fil.exists():
+        return []
+    return [json.loads(rad) for rad in fil.read_text(encoding="utf-8").splitlines()]
 
 
 # --- Projektet där skriptet körs ------------------------------------------------------
@@ -197,12 +212,31 @@ def _boarden(argument: list[str], svaren: dict[str, Any]) -> int:
     return 0
 
 
+def _kommentarens_text(flaggorna: dict[str, str]) -> str:
+    filen = flaggorna.get("--body-file") or flaggorna.get("-F")
+    if filen is None:
+        return flaggorna.get("--body") or flaggorna["-b"]
+    return sys.stdin.read() if filen == "-" else Path(filen).read_text(encoding="utf-8")
+
+
+def _kommentera(argument: list[str]) -> int:
+    med_varde = {"--body", "-b", "--body-file", "-F", "--repo", "-R"}
+    orden, flaggorna = _dela(argument, med_varde)
+    raden = json.dumps({"pr": orden[0], "text": _kommentarens_text(flaggorna)})
+    filen = Path(os.environ["LASGH_SVAR"]).with_name(KOMMENTARERNA)
+    with filen.open("a", encoding="utf-8") as kommentarerna_i_filen:
+        kommentarerna_i_filen.write(f"{raden}\n")
+    return 0
+
+
 def main(argument: list[str]) -> int:
     svaren = json.loads(Path(os.environ["LASGH_SVAR"]).read_text(encoding="utf-8"))
     if argument[:1] == ["api"]:
         return _api(argument[1:], svaren)
     if argument[:2] == ["project", "item-list"]:
         return _boarden(argument[2:], svaren)
+    if argument[:2] == ["pr", "comment"]:
+        return _kommentera(argument[2:])
     return _avsluta(f"låtsas-gh kan inte: {argument}", 2)
 
 

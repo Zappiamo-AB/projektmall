@@ -57,6 +57,8 @@ from uppgifter import (
 
 BOCKRUTA = re.compile(r"^- \[[ Xx]\] ")
 ETIKETT = "konflikt"
+# Först i kommentaren, så att den räknas som betrodd (beslut R9, config/betrodda.toml).
+MARKOR = "<!-- projektmall-konflikt -->"
 FARG = "d93f0b"
 # GitHub tar högst 100 tecken i etikettens beskrivning.
 BESKRIVNING = (
@@ -217,14 +219,18 @@ def _om_krockarna(pr: Pr) -> str:
     return "\n".join([*avsnitt, KROCKARNAS_SLUT]) if avsnitt else ""
 
 
-def kommentar(pr: Pr) -> str:
-    """Den enda kommentaren som skrivs när etiketten sätts."""
+def _kommentarens_text(pr: Pr) -> str:
     om_krockarna = _om_krockarna(pr)
     if not om_krockarna:
         return KOMMENTAR
     if pr.mergeable == "CONFLICTING":
         return f"{KOMMENTAR}\n{om_krockarna}"
     return om_krockarna
+
+
+def kommentar(pr: Pr) -> str:
+    """Den enda kommentaren som skrivs när etiketten sätts, med markören först."""
+    return f"{MARKOR}\n{_kommentarens_text(pr)}"
 
 
 def las_pr(data: str) -> list[Pr]:

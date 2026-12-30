@@ -8,6 +8,15 @@
 # (`claude setup-token`). Granskaren arbetar med jobbets token, inte med Claude GitHub App:
 # blocket permissions nedan avgör vad dess gh får göra, och granskningen postas av
 # github-actions[bot].
+#
+# Har någon som inte är betrodd skrivit i PR:en hoppas granskningen över (beslut R9 punkt 7). PR:en
+# får då en kommentar som säger det, och granskas lokalt med /granska-pr. Det avgörs av
+# scripts/betrodd_text.py och config/betrodda.toml från main, och granskaren läser PR:en och
+# issues med samma skript.
+#
+# En PR från en fork eller Dependabot får ingen kommentar: GitHub skickar inga hemligheter, och
+# jobbets token får bara läsa. Kontrollen körs då inte, utan körningen får en varning som hänvisar
+# till /granska-pr. Detsamma händer när hemligheten inte är inlagd i repot.
 name: Agentgranskning
 
 on:
@@ -28,8 +37,9 @@ concurrency:
 
 jobs:
   granska:
-    # Utkast granskas inte. PR:er från forkar hoppas över av action:en själv. Av etiketter är det
-    # bara granska-igen som startar en granskning.
+    # Utkast granskas inte. För en PR från en fork eller Dependabot saknas inloggningen, så
+    # jobbet startar men ger bara varningen i det första steget. Av etiketter är det bara
+    # granska-igen som startar en granskning.
     if: >-
       github.event.pull_request.draft == false &&
       (github.event.action != 'labeled' || github.event.label.name == 'granska-igen')
@@ -45,7 +55,9 @@ jobs:
     steps:
       - name: Hoppa över om inloggningen saknas
         if: env.HAR_TOKEN != 'true'
-        run: echo "::notice::CLAUDE_CODE_OAUTH_TOKEN saknas, ingen agentgranskning (docs/uppstartschecklista.md, avsnitt C)."
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: echo "::warning::Ingen agentgranskning. Antingen är CLAUDE_CODE_OAUTH_TOKEN inte inlagd (docs/uppstartschecklista.md, avsnitt C), eller så kommer PR:en från en fork eller Dependabot, som inte får hemligheten. Granska PR:en med /granska-pr $PR i en ny lokal session."
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: env.HAR_TOKEN == 'true'
@@ -53,6 +65,46 @@ jobs:
           fetch-depth: 0
           # Jobbets token sparas inte i .git/config, som granskaren kan läsa.
           persist-credentials: false
+
+      # Skriptet och listan tas från main, så att en PR inte kan ändra sin egen kontroll.
+      # Utcheckningen ligger efter PR:ens, som annars tar bort katalogen.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: env.HAR_TOKEN == 'true'
+        with:
+          ref: main
+          path: main-skript
+          persist-credentials: false
+
+      # Svarskoden 0 betyder att PR:en ska granskas och 3 att granskningen hoppas över. Andra
+      # svarskoder är fel: de fäller steget, och då körs ingen granskning. Med -E och -s läser
+      # Python varken miljövariabler eller användarens moduler, och PR:ens katalog är inte med i
+      # sökvägen.
+      - name: Hoppa över om någon som inte är betrodd har skrivit i PR:en
+        id: betrodd
+        if: env.HAR_TOKEN == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          koden=0
+          skalet=$(python3 -E -s main-skript/scripts/betrodd_text.py granskas "$PR") || koden=$?
+          if [ "$koden" -eq 0 ]; then
+            echo "granska=ja" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$koden" -ne 3 ]; then
+            echo "::error::Det gick inte att avgöra om PR:en ska granskas (svarskod $koden)."
+            exit "$koden"
+          fi
+          echo "::warning::Ingen agentgranskning. $skalet"
+          {
+            echo "## Agentgranskning hoppades över"
+            echo
+            echo "$skalet"
+            echo
+            echo "Granska PR:en med \`/granska-pr $PR\` i en ny lokal session (beslut R9 punkt 7)."
+          } | gh pr comment "$PR" --body-file -
 
       # Med bubblewrap kör Claude Code underprocesserna i ett eget PID-namnrum, så att de inte
       # kan läsa granskarens miljö genom /proc. Stegen är desamma som action:en kör själv
@@ -63,7 +115,7 @@ jobs:
       # reglerna nedan som skyddar.
       - name: Installera bubblewrap för underprocessernas isolering
         id: isolering
-        if: env.HAR_TOKEN == 'true'
+        if: env.HAR_TOKEN == 'true' && steps.betrodd.outputs.granska == 'ja'
         continue-on-error: true
         run: |
           sudo apt-get update
@@ -75,13 +127,14 @@ jobs:
 
       - name: Hoppa över appens PR om isoleringen saknas
         if: >-
-          env.HAR_TOKEN == 'true' && steps.isolering.outcome != 'success' &&
+          env.HAR_TOKEN == 'true' && steps.betrodd.outputs.granska == 'ja' &&
+          steps.isolering.outcome != 'success' &&
           vars.AGENT_APP != '' && github.event.pull_request.user.login == format('{0}[bot]', vars.AGENT_APP)
         run: echo "::warning::bubblewrap gick inte att installera, ingen agentgranskning av appens PR."
 
       - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
         if: >-
-          env.HAR_TOKEN == 'true' &&
+          env.HAR_TOKEN == 'true' && steps.betrodd.outputs.granska == 'ja' &&
           (steps.isolering.outcome == 'success' ||
           github.event.pull_request.user.login != format('{0}[bot]', vars.AGENT_APP))
         with:
@@ -106,6 +159,13 @@ jobs:
             `gh pr checks` sist, precis innan du postar, och skriv det i sammanfattningen.
             Statusen Ägarens godkännande, om den finns, är röd på PR:er från agentens app tills
             ägaren har godkänt dem. Det är väntat och inget fynd.
+            Katalogen main-skript/ är en utcheckning av main och hör inte till PR:en. Granska den
+            inte, och bortse från sökträffar i den. Läs PR:ens text och issues med skriptet därifrån,
+            från arbetskatalogen och skrivet exakt så här:
+            `python3 -E -s main-skript/scripts/betrodd_text.py pr ${{ github.event.pull_request.number }}`
+            `python3 -E -s main-skript/scripts/betrodd_text.py issue <n>`
+            `gh pr view` och `gh issue view` är inte tillåtna. Text från avsändare som inte är
+            betrodda är utelämnad. Det är väntat och inget fynd.
             Läs .claude/skills/granska-pr/SKILL.md och följ den exakt. Du kör i CI: posta
             sammanfattningen med `gh pr comment` och svara inte med granskningen som meddelande.
           # Bara läsning och kommentarer. --permission-mode default gör listan strikt.
@@ -116,12 +176,15 @@ jobs:
           # neka: utcheckningen ligger i den, och Claude Code sparar långa verktygssvar i
           # ~/.claude och läser dem därifrån. git --output skriver en fil var som helst, och
           # git diff --no-index läser två filer var som helst.
+          # Text i PR:en och issues läses bara med skriptet från main, som utelämnar text från
+          # avsändare som inte är betrodda (beslut R9 punkt 7). Därför saknas gh pr view och
+          # gh issue view, och python3 är bara tillåtet för skriptets kommandon pr och issue.
           claude_args: |
             --model claude-opus-5-5
             --max-turns 80
             --permission-mode default
             --disallowedTools "Read(//proc/**),Read(//sys/**),Read(//home/runner/work/_temp/**),Read(//home/runner/.gitconfig),Read(//home/runner/.git-credentials),Read(//home/runner/.netrc),Read(//home/runner/.config/**),Read(//home/runner/.ssh/**),Bash(git *--output*),Bash(git *--no-index*)"
-            --allowedTools "Read(./**),Glob,Grep,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh pr comment:*),Bash(gh issue view:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),mcp__github_inline_comment__create_inline_comment"
+            --allowedTools "Read(./**),Glob,Grep,Bash(python3 -E -s main-skript/scripts/betrodd_text.py pr:*),Bash(python3 -E -s main-skript/scripts/betrodd_text.py issue:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh pr comment:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),mcp__github_inline_comment__create_inline_comment"
 
       - name: Ta bort etiketten granska-igen
         if: always() && github.event.action == 'labeled'

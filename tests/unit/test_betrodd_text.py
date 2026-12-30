@@ -19,6 +19,8 @@ from lasgh import (
     GRANSKNINGENS_MARKOR,
     MATTENS_MARKOR,
     REPOT,
+    VERKTYGSBOTARNA,
+    VERKTYGSBOTEN,
     Projektet,
     fel,
     objekt,
@@ -60,7 +62,7 @@ def _som_pr(issuen: dict[str, Any]) -> dict[str, Any]:
     return issuen | {"pull_request": {"url": "https://api.github.com/pulls"}}
 
 
-def _inlagg(login: str | None, text: str) -> dict[str, Any]:
+def _inlagg(login: str | None, text: str | None) -> dict[str, Any]:
     """En kommentar, granskning eller radkommentar. Fälten som inte hör till slaget är
     ofarliga att ha med."""
     return {
@@ -456,6 +458,194 @@ def test_ett_fel_fran_gh_ger_en_felkod_utan_halv_utskrift(
     projektet.svara(andpunkt, fel(status))
 
     _kontrollera_fel(projektet.kor(*kommandot))
+
+
+# --- Om agentgranskningen i CI ska köras (R9 punkt 7) -------------------------------------
+
+KORS = 0
+HOPPAS_OVER = 3
+MED_MARKOR = f"{GRANSKNINGENS_MARKOR}\n{INJEKTIONEN}"
+
+PRENS_INLAGG = pytest.mark.parametrize(
+    "andpunkt",
+    ["issues/21/comments", "pulls/21/reviews", "pulls/21/comments"],
+    ids=["kommentar", "granskning", "radkommentar"],
+)
+
+
+def _kontrollera_kors(korningen: Korningen) -> None:
+    assert korningen.returncode == KORS, korningen.stdout + korningen.stderr
+
+
+def _kontrollera_hoppas_over(korningen: Korningen, *avsandarna: str) -> None:
+    """Skälet på standard ut namnger avsändarna men citerar aldrig deras text."""
+    assert korningen.returncode == HOPPAS_OVER, korningen.stderr
+    assert korningen.stdout.strip() != ""
+    assert [namn for namn in avsandarna if namn not in korningen.stdout] == []
+    assert INJEKTIONEN not in korningen.stdout + korningen.stderr
+
+
+@pytest.mark.parametrize("avsandaren", [AGAREN, APPEN])
+def test_granskningen_kors_for_en_pr_fran_en_betrodd_forfattare(
+    projektet: Projektet, avsandaren: str
+) -> None:
+    projektet.svara("pulls/21", objekt(_issue(avsandaren, 21)))
+
+    _kontrollera_kors(projektet.kor("granskas", "21"))
+
+
+@pytest.mark.parametrize("texten", [MED_MARKOR, None], ids=["med text", "utan text"])
+@pytest.mark.parametrize("avsandaren", [CI, VERKTYGSBOTEN, ANNAN, DEPENDABOT])
+def test_granskningen_hoppas_over_for_en_pr_fran_en_annan_forfattare(
+    projektet: Projektet, avsandaren: str, texten: str | None
+) -> None:
+    """Markören och `verktygsbotar` gäller bara inlägg. Också titeln är författarens text."""
+    projektet.svara("pulls/21", objekt(_issue(avsandaren, 21, INJEKTIONEN, texten)))
+
+    _kontrollera_hoppas_over(projektet.kor("granskas", "21"), avsandaren)
+
+
+@PRENS_INLAGG
+@pytest.mark.parametrize(
+    ("avsandaren", "texten"),
+    [
+        (AGAREN, INJEKTIONEN),
+        (APPEN, INJEKTIONEN),
+        (CI, MED_MARKOR),
+        (CI, INJEKTIONEN),
+        (ANNAN, ""),
+        (ANNAN, None),
+        (ANNAN, " \n\t"),
+    ],
+    ids=[
+        "agaren",
+        "appen",
+        "ci med markor",
+        "ci utan markor",
+        "tom text",
+        "ingen text",
+        "bara blanksteg",
+    ],
+)
+def test_granskningen_kors_trots_inlagget(
+    projektet: Projektet, andpunkt: str, avsandaren: str, texten: str | None
+) -> None:
+    projektet.svara(andpunkt, sidor([_inlagg(avsandaren, texten)]))
+
+    _kontrollera_kors(projektet.kor("granskas", "21"))
+
+
+@PRENS_INLAGG
+def test_verktygsbotens_inlagg_utelamnas_men_granskningen_kors(
+    projektet: Projektet, andpunkt: str
+) -> None:
+    projektet.svara(andpunkt, sidor([_inlagg(VERKTYGSBOTEN, INJEKTIONEN)]))
+
+    _kontrollera_utelamnad(projektet.kor("pr", "21"), INJEKTIONEN, VERKTYGSBOTEN)
+    _kontrollera_kors(projektet.kor("granskas", "21"))
+
+
+@PRENS_INLAGG
+@pytest.mark.parametrize("avsandaren", [ANNAN, DEPENDABOT])
+def test_granskningen_hoppas_over_nar_nagon_annan_har_skrivit_ett_inlagg(
+    projektet: Projektet, andpunkt: str, avsandaren: str
+) -> None:
+    """Markören hjälper bara avsändarna i `med_markor`."""
+    projektet.svara(andpunkt, sidor([_inlagg(avsandaren, MED_MARKOR)]))
+
+    _kontrollera_hoppas_over(projektet.kor("granskas", "21"), avsandaren)
+
+
+def test_granskningen_hoppas_over_for_en_pr_fran_en_borttagen_anvandare(
+    projektet: Projektet,
+) -> None:
+    projektet.svara("pulls/21", objekt(_issue(None, 21, INJEKTIONEN)))
+
+    _kontrollera_hoppas_over(projektet.kor("granskas", "21"))
+
+
+@PRENS_INLAGG
+def test_granskningen_hoppas_over_for_ett_inlagg_fran_en_borttagen_anvandare(
+    projektet: Projektet, andpunkt: str
+) -> None:
+    projektet.svara(andpunkt, sidor([_inlagg(None, INJEKTIONEN)]))
+
+    _kontrollera_hoppas_over(projektet.kor("granskas", "21"))
+
+
+def test_skalet_namnger_alla_som_gor_att_granskningen_hoppas_over(projektet: Projektet) -> None:
+    projektet.svara("pulls/21", objekt(_issue(DEPENDABOT, 21, INJEKTIONEN)))
+    projektet.svara("issues/21/comments", sidor([_inlagg(ANNAN, INJEKTIONEN)]))
+    projektet.svara("pulls/21/comments", sidor([_inlagg("en-till", INJEKTIONEN)]))
+
+    _kontrollera_hoppas_over(projektet.kor("granskas", "21"), DEPENDABOT, ANNAN, "en-till")
+
+
+@PRENS_INLAGG
+def test_ett_inlagg_pa_den_sista_sidan_raknas(projektet: Projektet, andpunkt: str) -> None:
+    forsta = [_inlagg(AGAREN, "Först.")]
+    projektet.svara(andpunkt, sidor(forsta, forsta, [_inlagg(ANNAN, INJEKTIONEN)]))
+
+    _kontrollera_hoppas_over(projektet.kor("granskas", "21"), ANNAN)
+
+
+def test_commitens_forfattare_avgor_inte_om_granskningen_kors(projektet: Projektet) -> None:
+    """Commit-meddelanden räknas som PR-författarens (R9 punkt 2)."""
+    projektet.svara("pulls/21/commits", sidor([_commit(ANNAN, INJEKTIONEN)]))
+
+    _kontrollera_kors(projektet.kor("granskas", "21"))
+
+
+@pytest.mark.parametrize(
+    ("andpunkt", "status"),
+    [
+        ("pulls/21", 404),
+        ("pulls/21", 500),
+        ("issues/21/comments", 500),
+        ("pulls/21/reviews", 500),
+        ("pulls/21/comments", 500),
+    ],
+)
+def test_ett_fel_fran_github_ar_varken_kors_eller_hoppas_over(
+    projektet: Projektet, andpunkt: str, status: int
+) -> None:
+    projektet.svara(andpunkt, fel(status))
+
+    korningen = projektet.kor("granskas", "21")
+
+    _kontrollera_fel(korningen)
+    assert korningen.returncode != HOPPAS_OVER
+    assert f"HTTP {status}" in korningen.stderr
+
+
+def _byt_verktygsbotarna(projektet: Projektet, raden: str) -> None:
+    listan = projektet.katalog / "config" / "betrodda.toml"
+    texten = listan.read_text(encoding="utf-8")
+    assert VERKTYGSBOTARNA in texten
+    listan.write_text(texten.replace(VERKTYGSBOTARNA, raden), encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "vardet", [f'"{VERKTYGSBOTEN}"', '[""]'], ids=["text i stallet for lista", "tom text i listan"]
+)
+def test_ett_felaktigt_falt_for_verktygsbotar_ger_ett_fel(
+    projektet: Projektet, vardet: str
+) -> None:
+    """Fältet får saknas men inte vara fel."""
+    _byt_verktygsbotarna(projektet, f"verktygsbotar = {vardet}\n")
+
+    korningen = projektet.kor("granskas", "21")
+
+    _kontrollera_fel(korningen)
+    assert korningen.returncode == 1, korningen.stderr
+    assert "verktygsbotar" in korningen.stderr
+
+
+def test_utan_faltet_verktygsbotar_finns_inga(projektet: Projektet) -> None:
+    _byt_verktygsbotarna(projektet, "")
+    projektet.svara("issues/21/comments", sidor([_inlagg(VERKTYGSBOTEN, INJEKTIONEN)]))
+
+    _kontrollera_hoppas_over(projektet.kor("granskas", "21"), VERKTYGSBOTEN)
 
 
 # --- Kortet på boarden ------------------------------------------------------------------
