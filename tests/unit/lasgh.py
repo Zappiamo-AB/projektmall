@@ -1,0 +1,210 @@
+"""Ett låtsas-`gh` för proven av skriptet för betrodd text (beslut R9).
+
+`Projektet` bygger ett litet projekt i en tillfällig katalog: repots `scripts/`, en egen
+`config/betrodda.toml` och ett eget `agent/projekt.json`. Skriptet körs där från kommandoraden,
+med den här filen som `gh` först i PATH. Låtsas-`gh` svarar ur `svar.json` och kan:
+
+- `gh api <ändpunkt>` för läsning, med `--paginate`, `--slurp` och `-H`. Utan `--paginate` ges
+  bara första sidan, eller sidan i `?page=`. En ändpunkt utan svar ger 404, som hos GitHub.
+- `gh project item-list <nummer> --owner <ägare> --format json`, med högst 30 kort utan
+  `--limit`, som i det riktiga kommandot.
+
+Allt annat nekas, också GraphQL, som är stängt i en autonom session (docs/autonomt.md).
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs
+
+ROT = Path(__file__).resolve().parents[2]
+SKRIPTET = "scripts/betrodd_text.py"
+REPOT = "Exempel/projektet"
+BOARDENS_AGARE = "Exempel"
+BOARDENS_NUMMER = 7
+
+AGAREN = "agaren"
+APPEN = "projektet-agent[bot]"
+CI = "github-actions[bot]"
+DEPENDABOT = "dependabot[bot]"
+ANNAN = "nagon-annan"
+
+MATTENS_MARKOR = "<!-- prov-matt -->"
+GRANSKNINGENS_MARKOR = "## Agentgranskning"
+
+BOARDEN = f'agare = "{BOARDENS_AGARE}"\nnummer = {BOARDENS_NUMMER}\n'
+LISTAN = f"""\
+avsandare = ["{AGAREN}", "{APPEN}"]
+med_markor = ["{CI}"]
+markorer = ["{MATTENS_MARKOR}", "{GRANSKNINGENS_MARKOR}"]
+
+[boarden]
+"""
+
+
+# --- Svaren ------------------------------------------------------------------------
+
+
+def objekt(varde: dict[str, Any]) -> dict[str, Any]:
+    return {"objekt": varde}
+
+
+def sidor(*sidorna: list[dict[str, Any]]) -> dict[str, Any]:
+    return {"sidor": list(sidorna)}
+
+
+def fel(status: int) -> dict[str, Any]:
+    return {"fel": status}
+
+
+# --- Projektet där skriptet körs ------------------------------------------------------
+
+
+def skriv_gh(katalog: Path) -> Path:
+    """Skriver låtsas-`gh` i katalogen. Proven delar en, eftersom macOS prövar varje ny körbar
+    fil första gången den körs, vilket tar längre tid än själva provet."""
+    gh = katalog / "gh"
+    kallan = Path(__file__).read_text(encoding="utf-8")
+    gh.write_text(f"#!{sys.executable} -IS\n{kallan}", encoding="utf-8")
+    gh.chmod(0o755)
+    return katalog
+
+
+class Projektet:
+    def __init__(self, katalog: Path, gh_katalogen: Path, boarden: str = BOARDEN) -> None:
+        self.katalog = katalog
+        self.gh_katalogen = gh_katalogen
+        self.svaren: dict[str, Any] = {"api": {}, "kort": []}
+        shutil.copytree(
+            ROT / "scripts", katalog / "scripts", ignore=shutil.ignore_patterns("__pycache__")
+        )
+        self._skriv("config/betrodda.toml", LISTAN + boarden)
+        self._skriv("agent/projekt.json", json.dumps({"namn": "projektet", "repo": REPOT}))
+
+    def _skriv(self, namn: str, text: str) -> None:
+        fil = self.katalog / namn
+        fil.parent.mkdir(exist_ok=True)
+        fil.write_text(text, encoding="utf-8")
+
+    def svara(self, andpunkt: str, svaret: dict[str, Any]) -> None:
+        """Svaret för en ändpunkt under `repos/<ägare>/<repo>/`."""
+        self.svaren["api"][andpunkt] = svaret
+
+    def kor(self, *argument: str) -> subprocess.CompletedProcess[str]:
+        # Utan kontrollen ser ett skript som saknas ut som ett väntat fel från skriptet.
+        assert (self.katalog / SKRIPTET).exists(), f"{SKRIPTET} finns inte"
+        self._skriv("svar.json", json.dumps(self.svaren))
+        miljon = {
+            **os.environ,
+            "PATH": f"{self.gh_katalogen}{os.pathsep}{os.environ['PATH']}",
+            "LASGH_SVAR": str(self.katalog / "svar.json"),
+        }
+        return subprocess.run(
+            (sys.executable, SKRIPTET, *argument),
+            cwd=self.katalog,
+            env=miljon,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+
+# --- Kommandot `gh` -------------------------------------------------------------------
+
+
+def _avsluta(meddelandet: str, kod: int = 1) -> int:
+    print(f"gh: {meddelandet}", file=sys.stderr)
+    return kod
+
+
+def _dela(argument: list[str], med_varde: set[str]) -> tuple[list[str], dict[str, str]]:
+    """Orden utan flagga, och flaggorna med sina värden (tomt för en flagga utan värde)."""
+    orden: list[str] = []
+    flaggorna: dict[str, str] = {}
+    resten = iter(argument)
+    for ordet in resten:
+        namnet, _, vardet = ordet.partition("=")
+        if not ordet.startswith("-"):
+            orden.append(ordet)
+        elif namnet in med_varde:
+            flaggorna[namnet] = vardet or next(resten)
+        else:
+            flaggorna[ordet] = ""
+    return orden, flaggorna
+
+
+def _pa_status(poster: list[dict[str, Any]], fragan: dict[str, list[str]]) -> list[dict[str, Any]]:
+    """Listan med issues och PR:er har bara de öppna, om inte `state` säger något annat."""
+    status = fragan.get("state", ["open"])[0]
+    return [post for post in poster if status in ("all", post["state"])]
+
+
+def _sidorna(andpunkt: str, fragan: dict[str, list[str]], svaret: dict[str, Any]) -> list[Any]:
+    if andpunkt not in ("issues", "pulls"):
+        return svaret["sidor"]
+    return [_pa_status(sidan, fragan) for sidan in svaret["sidor"]]
+
+
+def _det_som_skrivs(
+    sidorna: list[Any], flaggorna: dict[str, str], fragan: dict[str, list[str]]
+) -> Any:
+    if "--slurp" in flaggorna:
+        return sidorna
+    if "--paginate" in flaggorna:
+        return [post for sidan in sidorna for post in sidan]
+    plats = int(fragan.get("page", ["1"])[0]) - 1
+    return sidorna[plats] if plats < len(sidorna) else []
+
+
+def _svara_med_fel(status: int) -> int:
+    print(json.dumps({"message": "Not Found" if status == 404 else "Fel", "status": str(status)}))
+    return _avsluta(f"Fel från GitHub (HTTP {status})")
+
+
+def _api(argument: list[str], svaren: dict[str, Any]) -> int:
+    orden, flaggorna = _dela(argument, {"-H", "--header", "-X", "--method"})
+    okanda = set(flaggorna) - {"--paginate", "--slurp", "-H", "--header"}
+    adressen = re.fullmatch(r"/?repos/[^/]+/[^/?]+/?([^?]*)\??(.*)", orden[0])
+    if okanda or adressen is None:
+        return _avsluta(f"låtsas-gh kan inte: api {argument}", 2)
+    if "--slurp" in flaggorna and "--paginate" not in flaggorna:
+        return _avsluta("`--paginate` krävs med `--slurp`")
+    andpunkt, fragan = adressen[1], parse_qs(adressen[2])
+    svaret = svaren["api"].get(andpunkt, fel(404))
+    if "fel" in svaret:
+        return _svara_med_fel(svaret["fel"])
+    if "objekt" in svaret:
+        print(json.dumps(svaret["objekt"]))
+        return 0
+    print(json.dumps(_det_som_skrivs(_sidorna(andpunkt, fragan, svaret), flaggorna, fragan)))
+    return 0
+
+
+def _boarden(argument: list[str], svaren: dict[str, Any]) -> int:
+    orden, flaggorna = _dela(argument, {"--owner", "--limit", "-L", "--format"})
+    if orden != [str(BOARDENS_NUMMER)] or flaggorna.get("--owner") != BOARDENS_AGARE:
+        return _avsluta(f"boarden finns inte: {argument}")
+    if flaggorna.get("--format") != "json":
+        return _avsluta("låtsas-gh kan bara --format json", 2)
+    gransen = int(flaggorna.get("--limit") or flaggorna.get("-L") or 30)
+    korten = svaren["kort"]
+    print(json.dumps({"items": korten[:gransen], "totalCount": len(korten)}))
+    return 0
+
+
+def main(argument: list[str]) -> int:
+    svaren = json.loads(Path(os.environ["LASGH_SVAR"]).read_text(encoding="utf-8"))
+    if argument[:1] == ["api"]:
+        return _api(argument[1:], svaren)
+    if argument[:2] == ["project", "item-list"]:
+        return _boarden(argument[2:], svaren)
+    return _avsluta(f"låtsas-gh kan inte: {argument}", 2)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
