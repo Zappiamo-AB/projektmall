@@ -16,7 +16,7 @@ Del av [research för 001-arbetssatt](../research.md).
 
    Verktygsbotar, till exempel CodeScenes, står i fältet `verktygsbotar`. De är inte betrodda,
    så deras text utelämnas, men de gör inte att agentgranskningen i CI hoppas över (punkt 7).
-   Fältet är valfritt, och utan det finns inga verktygsbotar.
+   Fältet får saknas, och då finns inga verktygsbotar. Ett felaktigt fält är ett fel.
 2. **Skriptet.** Agenterna läser issues och PR:er med `scripts/betrodd_text.py`. Text från en
    avsändare som inte är betrodd ersätts med en rad som namnger avsändaren. Det gäller också
    titlar. Commit-meddelanden räknas som PR-författarens.
@@ -82,8 +82,8 @@ Del av [research för 001-arbetssatt](../research.md).
    | I `med_markor` eller `verktygsbotar`, som PR:ens författare | utelämnas | hoppas över |
    | Alla andra, som PR:ens författare eller med ett inlägg | utelämnas | hoppas över |
 
-   Ett inlägg är en kommentar, en granskning eller en radkommentar. Ett inlägg utan text räknas
-   inte. Text i en issue som PR:en hänvisar till utelämnas men påverkar inte om granskningen körs.
+   Ett inlägg är en kommentar, en granskning eller en radkommentar. Ett inlägg utan text, eller
+   med bara blanksteg, räknas inte. Text i en issue som PR:en hänvisar till utelämnas men påverkar inte om granskningen körs.
 
    När granskningen hoppas över får körningen en varning, och PR:en en kommentar som börjar med
    `## Agentgranskning hoppades över`, namnger avsändarna och hänvisar till `/granska-pr <n>` i en
