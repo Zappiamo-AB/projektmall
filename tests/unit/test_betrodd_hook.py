@@ -106,6 +106,15 @@ LASNINGAR_MED_GH = [
     # Översikten över egna issues, PR:er och omnämnanden.
     "gh status",
     "gh status --org o",
+    # Körningarnas titlar är PR:ens titel eller commit-meddelandet.
+    "gh run list",
+    "gh run list --limit 5",
+    "gh run list --json displayTitle",
+    "gh run list --json databaseId,displayTitle",
+    "gh run view 123 --json displayTitle",
+    # Diskussionerna.
+    "gh discussion list",
+    "gh discussion view 5",
 ]
 
 LASNINGAR_I_ANDRA_SKRIVSATT = [
@@ -145,8 +154,10 @@ VANLIGA_KOMMANDON = [
     "gh issue create --title Fel --body-file f.md",
     "gh issue comment 5 --body-file f.md",
     "gh issue edit 5 --add-label bug",
-    "gh run list --limit 5",
-    "gh run view 123456",
+    "gh run list --json databaseId,status,conclusion,workflowName",
+    "gh run view 123",
+    "gh run view 123 --log-failed",
+    "gh run watch 123",
     "gh label list",
     "gh label create konflikt",
     "gh project item-edit --id PVTI_x --project-id PVT_x --field-id F --text Review",
@@ -218,6 +229,16 @@ ANDPUNKTER_MED_TEXT = [
     f"{REPOT}/notifications",
     '"search/issues?q=repo:o/r"',
     "/search/issues",
+    # Korten på boarden, körningarnas titlar och diskussionerna.
+    "orgs/o/projectsV2/1/items",
+    "orgs/o/projectsV2/1/items/34",
+    "users/o/projectsV2/1/items",
+    "users/o/projectsV2/1/items/34",
+    f"{API}/orgs/o/projectsV2/1/items",
+    f"{REPOT}/actions/runs",
+    f"{REPOT}/actions/runs/1",
+    f"{REPOT}/actions/workflows/ci.yml/runs",
+    f"{REPOT}/discussions",
 ]
 
 LASNINGAR_MED_GH_API = [
@@ -251,6 +272,9 @@ GH_API_UTAN_TEXT = [
     "gh api users/octocat",
     "gh api user",
     f"gh api -X DELETE {REPOT}/rulesets/1",
+    "gh api orgs/o/projectsV2/1/fields",
+    f"gh api {REPOT}/actions/runs/1/jobs",
+    f"gh api -X POST {REPOT}/actions/runs/1/rerun",
 ]
 
 
@@ -318,6 +342,17 @@ def test_tyst_svar_raknas_bara_som_flagga_i_samma_kommando(kommando: str) -> Non
     assert nekas_som_skrivning(kommando)
 
 
+def test_skalet_sager_var_flaggan_ska_sta_nar_texten_kommer_ur_en_substitution() -> None:
+    """Hooken läser inte orden efter `$(…)`, så skälet säger hur kommandot skrivs i stället."""
+    kommando = f"gh api {REPOT}/issues/5/comments -F body=$(cat x) --silent"
+
+    skalet = skal_att_neka(bash(kommando)) or ""
+
+    assert nekas_som_skrivning(kommando)
+    assert "före" in skalet and "$(…)" in skalet
+    assert "-F body=@<fil>" in skalet
+
+
 # --- Punkt 3: WebFetch, curl och wget -------------------------------------------------------
 
 ADRESSER_MED_TEXT = [
@@ -333,6 +368,8 @@ ADRESSER_MED_TEXT = [
     "https://github.com/notifications",
     "https://github.com/search?q=konflikt&type=issues",
     "https://github.com/orgs/o/projects/1",
+    "https://github.com/orgs/o/discussions/5",
+    f"{SIDAN}/discussions/5",
     f"{API}/{REPOT}/issues/5",
     f"{API}/{REPOT}/pulls/5/reviews",
     f"{API}/{REPOT}/issues/5/comments",
@@ -436,6 +473,8 @@ KONSTRUKTIONER = [
 LASNINGAR_SOM_GOMS = [
     "gh issue view 5",
     "gh status",
+    "gh run list",
+    "gh run list --json displayTitle",
     "gh pr view 5 --json number,title",
     f"gh api {REPOT}/issues/5",
 ]
@@ -443,6 +482,7 @@ LASNINGAR_SOM_GOMS = [
 TILLATNA_SOM_GOMS = [
     "gh pr checks 5",
     "gh pr view 5 --json number",
+    "gh run list --json databaseId,status",
     f"gh api {REPOT}/commits/abc123/check-runs",
     f"gh api -X POST {REPOT}/issues -f title=x --jq .number",
 ]
@@ -709,6 +749,10 @@ KANDA_RESTER = [
     pytest.param(
         {"tool_name": "mcp__browser__navigate", "tool_input": {"url": f"{SIDAN}/issues/5"}},
         id="webblasare",
+    ),
+    pytest.param(
+        bash("gh pr view --json number $(cat n) --json title"),
+        id="flaggor-efter-en-substitution",
     ),
     pytest.param(bash("G=g; ${G}h issue view 5"), id="gh-som-byggs-ihop"),
     pytest.param(bash("bash las_issue.sh 5"), id="kommando-i-ett-skript"),
