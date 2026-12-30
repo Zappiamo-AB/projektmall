@@ -14,9 +14,9 @@ Del av [research för 001-arbetssatt](../research.md).
    `agent/projekt.json` saknas i listan. Konfliktkommentaren (`scripts/konflikter.py`) börjar
    med markören `<!-- projektmall-konflikt -->`.
 
-   Verktygsbotar, till exempel CodeScenes och CodeQL:s, står i fältet `verktygsbotar`. De är inte betrodda,
-   så deras text utelämnas, men de gör inte att agentgranskningen i CI hoppas över (punkt 7).
-   Fältet får saknas, och då finns inga verktygsbotar. Ett felaktigt fält är ett fel.
+   Verktygsbotar, till exempel CodeScenes och CodeQL:s, står i fältet `verktygsbotar`. De är inte
+   betrodda, så deras text utelämnas, men de gör inte att agentgranskningen i CI hoppas över
+   (punkt 7). Fältet får saknas, och då finns inga verktygsbotar. Ett felaktigt fält är ett fel.
 2. **Skriptet.** Agenterna läser issues och PR:er med `scripts/betrodd_text.py`. Text från en
    avsändare som inte är betrodd ersätts med en rad som namnger avsändaren. Det gäller också
    titlar. Commit-meddelanden räknas som PR-författarens.
@@ -95,6 +95,10 @@ Del av [research för 001-arbetssatt](../research.md).
    hemligheter, och jobbets token får bara läsa. Kontrollen körs därför inte, utan körningen får
    en varning som nämner båda orsakerna, att inloggningen saknas eller att PR:en kommer från en
    fork eller Dependabot, och som hänvisar till `/granska-pr <n>`.
+
+   Skyddet gäller skriptet och listan, inte arbetsflödet. `agentgranskning.yml` tas från PR:en, så
+   den som har skrivrätt i repot kan ändra kontrollen i en gren. En PR som ändrar arbetsflödet
+   granskas därför manuellt (`CLAUDE.md`, *Verktyg*). En PR från en fork får inga hemligheter.
 
    Priset är att en främling kan stoppa granskningen i CI med en kommentar. Den lokala
    granskningen går att köra ändå.
