@@ -14,7 +14,7 @@ Del av [research för 001-arbetssatt](../research.md).
    `agent/projekt.json` saknas i listan. Konfliktkommentaren (`scripts/konflikter.py`) börjar
    med markören `<!-- projektmall-konflikt -->`.
 
-   Verktygsbotar, till exempel CodeScenes, står i fältet `verktygsbotar`. De är inte betrodda,
+   Verktygsbotar, till exempel CodeScenes och CodeQL:s, står i fältet `verktygsbotar`. De är inte betrodda,
    så deras text utelämnas, men de gör inte att agentgranskningen i CI hoppas över (punkt 7).
    Fältet får saknas, och då finns inga verktygsbotar. Ett felaktigt fält är ett fel.
 2. **Skriptet.** Agenterna läser issues och PR:er med `scripts/betrodd_text.py`. Text från en
@@ -83,12 +83,18 @@ Del av [research för 001-arbetssatt](../research.md).
    | Alla andra, som PR:ens författare eller med ett inlägg | utelämnas | hoppas över |
 
    Ett inlägg är en kommentar, en granskning eller en radkommentar. Ett inlägg utan text, eller
-   med bara blanksteg, räknas inte. Text i en issue som PR:en hänvisar till utelämnas men påverkar inte om granskningen körs.
+   med bara blanksteg, räknas inte. I en issue som PR:en hänvisar till utelämnas text från den
+   som inte är betrodd, men den påverkar inte om granskningen körs.
 
    När granskningen hoppas över får körningen en varning, och PR:en en kommentar som börjar med
    `## Agentgranskning hoppades över`, namnger avsändarna och hänvisar till `/granska-pr <n>` i en
    lokal session. Utan kommentaren syns bara en grön bock. Ett fel i kontrollen fäller steget, och
    då körs ingen granskning.
+
+   En PR från en fork eller från Dependabot får ingen kommentar. GitHub skickar då inga
+   hemligheter, och jobbets token får bara läsa. Kontrollen körs därför inte, utan körningen får
+   en varning som nämner båda orsakerna, att inloggningen saknas eller att PR:en kommer från en
+   fork eller Dependabot, och som hänvisar till `/granska-pr <n>`.
 
    Priset är att en främling kan stoppa granskningen i CI med en kommentar. Den lokala
    granskningen går att köra ändå.
