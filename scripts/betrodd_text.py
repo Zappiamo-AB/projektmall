@@ -11,13 +11,14 @@ avsändaren:
     python3 scripts/betrodd_text.py status 12   # kortets id och status
     python3 scripts/betrodd_text.py hook        # PreToolUse-hooken, anropet på standard in
 
-Kommandona som läser kräver Python 3.11. Allt hämtas innan något skrivs ut, så ett fel från
-GitHub ger svarskoden 1 och ingen halv text. `hook` svarar 0 för att tillåta och 2 för att neka,
-med skälet på standard fel, och nekar när anropet inte går att pröva.
+Allt hämtas innan något skrivs ut, så ett fel från GitHub ger svarskoden 1 och ingen halv text.
+`hook` svarar 0 för att tillåta och 2 för att neka, med skälet på standard fel, och nekar när
+anropet inte går att pröva.
 
 Skriptet använder bara standardbiblioteket.
 """
 
+# Skripten och hookarna kräver lägst Pythonversionen i .python-version (beslut R1).
 from __future__ import annotations
 
 import argparse

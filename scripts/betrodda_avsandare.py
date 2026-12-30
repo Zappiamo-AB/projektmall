@@ -2,13 +2,12 @@
 
 En avsändare är inloggningsnamnet hos GitHub, eller `None` för en borttagen användare, som
 aldrig är betrodd. Listan läses bredvid skriptet, alltså från samma utcheckning.
-
-`scripts/betrodd_text.py` importerar modulen också när det körs som hook, med datorns `python3`.
-Därför hämtas `tomllib`, som kom i Python 3.11, först när listan läses. Hooken läser den inte.
 """
 
+# Skripten och hookarna kräver lägst Pythonversionen i .python-version (beslut R1).
 from __future__ import annotations
 
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -67,10 +66,8 @@ def _texterna(listan: dict[str, Any], falt: str) -> tuple[str, ...]:
 
 def _las_toml(fil: Path) -> dict[str, Any]:
     try:
-        import tomllib
-
         return tomllib.loads(fil.read_text(encoding="utf-8"))
-    except (ImportError, OSError, ValueError) as fel:
+    except (OSError, ValueError) as fel:
         raise Listfel(f"{fil} går inte att läsa: {fel}") from fel
 
 
