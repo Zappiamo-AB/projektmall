@@ -2,7 +2,7 @@
 
 Del av [research för 001-arbetssatt](../research.md).
 
-**Beslut** (ägarens beslut 2026-12-30, #56):
+**Beslut** (ägarens beslut 2026-12-30, #56 och #57):
 
 1. **De betrodda avsändarna.** Ägaren och projektets app är betrodda för all text.
    `github-actions[bot]` är betrodd bara för en kommentar som börjar med en känd markör. Det
@@ -11,13 +11,21 @@ Del av [research för 001-arbetssatt](../research.md).
    repons ändringsloggar. En avsändare räknas på sitt inloggningsnamn hos GitHub, inte på
    commitens författare, som går att förfalska. Listan och markörerna står i
    `config/betrodda.toml`, som projektet anpassar. Ett prov fäller om appen i
-   `agent/projekt.json` saknas i listan.
+   `agent/projekt.json` saknas i listan. Konfliktkommentaren (`scripts/konflikter.py`) börjar
+   med markören `<!-- projektmall-konflikt -->`.
+
+   Verktygsbotar, till exempel CodeScenes, står i fältet `verktygsbotar`. De är inte betrodda,
+   så deras text utelämnas, men de gör inte att agentgranskningen i CI hoppas över (punkt 7).
+   Fältet är valfritt, och utan det finns inga verktygsbotar.
 2. **Skriptet.** Agenterna läser issues och PR:er med `scripts/betrodd_text.py`. Text från en
    avsändare som inte är betrodd ersätts med en rad som namnger avsändaren. Det gäller också
    titlar. Commit-meddelanden räknas som PR-författarens.
    - `issue <n>`: issuen med kommentarerna, det överordnade kortet och sub-issues.
    - `pr <n>`: PR:en med commits, kommentarer, granskningar och radkommentarer.
    - `lista`: öppna issues och PR:er med nummer och titel.
+   - `granskas <n>`: om agentgranskningen i CI ska köras för PR:en (punkt 7). Svarskoden är 0
+     när den ska köras och 3 när den ska hoppas över, med skälet på standard ut. Skälet namnger
+     avsändarna men citerar aldrig deras text. Andra svarskoder är fel.
    - `kort <n>` och `status <n>`: bara id:t och statusen för issuens kort på projektboarden,
      så att efterarbetaren kan flytta ett kort och läsa tillbaka statusen. Boardens ägare och
      nummer står i `config/betrodda.toml`, och utan dem svarar kommandona med ett fel.
@@ -48,7 +56,7 @@ Del av [research för 001-arbetssatt](../research.md).
    subagenterna. Kraschar den nekas anropet. I en autonom session gör `scripts/agentskydd.py`
    samma kontroll från klonen av `main`, så att en gren inte kan ändra den, och listan, skriptet
    och hooken hör till den skyddade kärnan (R6). Hooken körs inte i CI, där arbetskatalogen är
-   PR:ens utcheckning och hooken skulle köra PR:ens kod.
+   PR:ens utcheckning och hooken skulle köra PR:ens kod. Där gäller punkt 7.
 6. **Hooken är ett skyddsräcke mot misstag, inte en gräns.** Kända rester:
    - Kod, filer och diffar i en PR, och loggar från CI, läses ofiltrerade. Det gör också
      commit-meddelanden som läses med `git log` eller `gh api …/commits/<sha>`.
@@ -60,8 +68,30 @@ Del av [research för 001-arbetssatt](../research.md).
      Detsamma gäller text som ett annat program än ett skal kör, till exempel `python3 -c`,
      `node -e`, `perl -e`, `env -S` och `ssh`.
    - Den som har skrivrätt i repot kan redigera en betrodd avsändares text.
-   - Agentgranskningen i CI läser PR:en med `gh pr view` tills #57 är klar. Konfliktkommentaren
-     saknar också markör till dess och utelämnas.
+7. **Agentgranskningen i CI.** Arbetsflödet checkar ut `main` i `main-skript/`, och skriptet och
+   listan körs därifrån, så att en PR inte kan ändra sin egen kontroll. Granskaren läser PR:en
+   och issues med det skriptet. `gh pr view` och `gh issue view` är inte tillåtna för den.
+   Granskningen körs eller hoppas över efter vem som har skrivit i PR:en:
+
+   | Avsändare | Texten | Granskningen i CI |
+   |---|---|---|
+   | I `avsandare` | visas | körs |
+   | I `med_markor`, inlägg med markör | visas | körs |
+   | I `med_markor`, inlägg utan markör | utelämnas | körs |
+   | I `verktygsbotar`, inlägg | utelämnas | körs |
+   | I `med_markor` eller `verktygsbotar`, som PR:ens författare | utelämnas | hoppas över |
+   | Alla andra, som PR:ens författare eller med ett inlägg | utelämnas | hoppas över |
+
+   Ett inlägg är en kommentar, en granskning eller en radkommentar. Ett inlägg utan text räknas
+   inte. Text i en issue som PR:en hänvisar till utelämnas men påverkar inte om granskningen körs.
+
+   När granskningen hoppas över får körningen en varning, och PR:en en kommentar som börjar med
+   `## Agentgranskning hoppades över`, namnger avsändarna och hänvisar till `/granska-pr <n>` i en
+   lokal session. Utan kommentaren syns bara en grön bock. Ett fel i kontrollen fäller steget, och
+   då körs ingen granskning.
+
+   Priset är att en främling kan stoppa granskningen i CI med en kommentar. Den lokala
+   granskningen går att köra ändå.
 
 **Motivering**: Repona är publika (R7), så vem som helst kan skriva en issue eller kommentar som
 en agent läser. Regeln att sådan text är data (R7 punkt 6) är bara en instruktion, och den prövas
@@ -77,7 +107,8 @@ läste fel. Här nekas i stället det som inte är enkelt.
 
 - *Bara en regel i `CLAUDE.md`*: inget tekniskt stöd.
 - *Neka hela läsningen när en obetrodd avsändare finns*: en enda kommentar från en främling
-  stoppar arbetet.
+  stoppar arbetet. Agentgranskningen i CI hoppas ändå över (punkt 7), eftersom den har en lokal
+  ersättare.
 - *Läsa kommandot exakt som skalet, som i DJ Piggvar*: mycket kod i ett skyddsräcke, och ändå
   hål.
 - *Radkommentarer från `github-actions[bot]` utan markör, som i DJ Piggvar*: ett undantag till
