@@ -42,7 +42,7 @@
 
 ## Granskningsflödet
 
-- [ ] Ändrar PR:en granskningsarbetsflödet? Då körs ingen granskning i CI, och en manuell granskning behövs.
+- [ ] Ändrar PR:en granskningsarbetsflödet? Då räknas granskningen i CI inte, och en manuell granskning behövs.
 
 ## Kontroller
 

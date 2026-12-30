@@ -94,11 +94,45 @@ Del av [research för 001-arbetssatt](../research.md).
    En PR från en fork eller från Dependabot får ingen kommentar. GitHub skickar då inga
    hemligheter, och jobbets token får bara läsa. Kontrollen körs därför inte, utan körningen får
    en varning som nämner båda orsakerna, att inloggningen saknas eller att PR:en kommer från en
-   fork eller Dependabot, och som hänvisar till `/granska-pr <n>`.
+   fork eller Dependabot, och som hänvisar till `/granska-pr <n>`. Etiketten `granska-igen` tas
+   bara bort när PR:ens gren finns i samma repo. På en PR från en fork ligger den kvar, eftersom
+   token inte får ta bort den, och jobbet blir grönt (#67).
+
+   Körningens logg visar vilka kommandon granskaren använde och vilka som nekades (#70).
+   `scripts/granskarens_kommandon.py <fil>`, också det från `main-skript/`, läser filen som
+   action:en lämnar som `execution_file` och skriver en rad per anrop:
+   `använt: <verktyg> <uppgift>` eller `nekat: <verktyg> <uppgift>`, i den ordning anropen gjordes.
+   Sist står antalen: `Använda: <antal>. Nekade: <antal>.` Nekade är anropen i slutmeddelandets
+   `permission_denials`, och ett nekat anrop räknas inte som använt. Saknas slutmeddelandet, för
+   att körningen avbröts, står det `Nekade: okänt, slutmeddelandet saknas.` i stället för antalet.
+
+   | Verktyg | Uppgiften |
+   |---|---|
+   | `Bash` | kommandots första rad |
+   | `Read` | `file_path` |
+   | `Grep`, `Glob` | `pattern` och `path`, om den finns |
+   | Övriga | ingen, bara verktygets namn |
+
+   - Verktygens svar, granskarens text och prompten skrivs aldrig ut.
+   - Nycklar i formaten från GitHub (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`),
+     Anthropic (`sk-ant-`), AWS (`AKIA`, `ASIA`) och Slack (`xoxb-` med flera) och JWT ersätts med
+     `[MASKERAD]`. Det görs före avkortningen, eftersom GitHubs egen maskning inte känner igen en
+     avkortad nyckel.
+   - Uppgiften kortas till 200 tecken och slutar då med `…`. Radbrytningar och andra styrtecken
+     i den blir blanksteg.
+   - Raderna står mellan `::stop-commands::<slumpad markör>` och `::<markör>::`, så att ett
+     kommando inte kan styra runnern. Markören är ny för varje körning.
+   - En fil som saknas eller inte går att tolka ger svarskod 1 och ett felmeddelande utan filens
+     innehåll. Steget fäller inte jobbet. Det körs också när granskaren har misslyckats, men inte
+     när det saknas en fil att läsa.
+
+   Action:ens egna val `show_full_output` och `display_report` används inte, eftersom de också
+   visar verktygens svar (`action.yml` i den låsta versionen varnar för båda).
 
    Skyddet gäller skriptet och listan, inte arbetsflödet. `agentgranskning.yml` tas från PR:en, så
    den som har skrivrätt i repot kan ändra kontrollen i en gren. En PR som ändrar arbetsflödet
-   granskas därför manuellt (`CLAUDE.md`, *Verktyg*). En PR från en fork får inga hemligheter.
+   granskas därför manuellt (`CLAUDE.md`, *Verktyg*), också när granskaren har körts i CI. En PR från en
+   fork får inga hemligheter.
 
    Priset är att en främling kan stoppa granskningen i CI med en kommentar. Den lokala
    granskningen går att köra ändå.
