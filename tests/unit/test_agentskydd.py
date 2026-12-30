@@ -22,6 +22,7 @@ from agentprojekt import Projekt
 from exempelprojekt import EXEMPEL, byt_skyddet
 from pythonversionen import fasta_tolken
 
+ROT = Path(__file__).resolve().parents[2]
 START = 1_000_000.0
 MINUT = 60.0
 
@@ -93,8 +94,9 @@ def _skriv(sokvag: str, projekt: Path, verktyg: str = "Edit", katalog: str = "")
         "cat specs/001-webbplats/spec.md",
         "grep -n pris config/prisregler.toml",
         "uv run ruff check infra/",
-        "gh api repos/Zappiamo-AB/exempel/pulls/61",
-        'gh api -X POST repos/Zappiamo-AB/exempel/pulls -f title="x" -f head=gren -f base=main',
+        "python3 scripts/betrodd_text.py pr 61",
+        'gh api -X POST repos/Zappiamo-AB/exempel/pulls -f title="x" -f head=gren -f base=main'
+        " --jq .number",
         "gh api repos/Zappiamo-AB/exempel/commits/abc123/check-runs --jq '.check_runs[].name'",
         "npx cdk synth",
         "echo klart > dist/logg.txt",
@@ -808,8 +810,8 @@ def test_listan_over_codescenes_verktyg_ar_samma_som_i_profilen() -> None:
         "git push origin HEAD",
         "git status",
         "git add -A && git commit -m wip && git push origin HEAD",
-        "gh api -X POST repos/Zappiamo-AB/exempel/pulls -f title=x -F draft=true",
-        "gh api -X POST repos/Zappiamo-AB/exempel/issues/61/comments -f body=x",
+        "gh api -X POST repos/Zappiamo-AB/exempel/pulls -f title=x -F draft=true --jq .number",
+        "gh api -X POST repos/Zappiamo-AB/exempel/issues/61/comments -f body=x --silent",
         "python3 scripts/agentskydd.py fraga 'Ska priset ändras?'",
     ],
 )
@@ -1162,6 +1164,13 @@ KARNANS_HANDLISTA = (
     "scripts/agentprofil.py",
     "scripts/subagentskydd.py",
     "scripts/omradesskydd.py",
+    "config/betrodda.toml",
+    "scripts/betrodd_text.py",
+    "scripts/betrodda_avsandare.py",
+    "scripts/betrodd_hamtning.py",
+    "scripts/betrodd_boarden.py",
+    "scripts/betrodd_hook.py",
+    "scripts/betrodd_kommando.py",
     "Makefile",
     ".mcp.json",
     "config/grindar.json",
@@ -1197,6 +1206,18 @@ KARNANS_POSTER = (
 def test_karnans_skydd_galler_i_alla_projekt(fil: str) -> None:
     skyddat, _ = skript.skyddade_monster(Projekt(namn="tomt", repo="Zappiamo-AB/tomt"))
     assert skyddat.fullmatch(fil.casefold())
+
+
+def _skripten_for_betrodd_text() -> set[str]:
+    """Alla `scripts/betrodd*.py` i repot, så att en ny modul inte glöms."""
+    return {f"scripts/{fil.name}" for fil in (ROT / "scripts").glob("betrodd*.py")}
+
+
+def test_varje_skript_for_betrodd_text_star_i_karnan() -> None:
+    skripten = _skripten_for_betrodd_text()
+    assert skripten, "skripten för betrodd text saknas i scripts/"
+    saknas = sorted(skripten - set(agentskyddat.KARNANS_FILER))
+    assert not saknas, f"för in i KARNANS_FILER: {saknas}"
 
 
 def test_varje_fil_i_karnan_star_i_handlistan() -> None:

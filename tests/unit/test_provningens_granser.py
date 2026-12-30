@@ -78,7 +78,7 @@ def test_klamrar_som_inte_gar_att_prova_nekas(ordet: str, projekt: Path) -> None
     [
         pytest.param(f"rm src/{SEXTIOFYRA}.py", id="64 alternativ"),
         pytest.param(f"git commit -m 'docs: {FOR_MANGA}'", id="git commit"),
-        pytest.param(f"gh api repos/x/y/pulls -f body='{FOR_MANGA}'", id="gh api"),
+        pytest.param(f"gh api repos/x/y/pulls -f body='{FOR_MANGA}' --silent", id="gh api"),
         pytest.param("sed -i '' 's/{/x/' src/a.py", id="sed"),
     ],
 )
