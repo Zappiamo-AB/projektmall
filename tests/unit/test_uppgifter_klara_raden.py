@@ -26,7 +26,8 @@ class Avbockningen:
     svarskod: int
     tasks: str
     varningar: list[str]
-    utskriften: str = field(default="", compare=False)
+    stdout: str = field(default="", compare=False)
+    stderr: str = field(default="", compare=False)
 
 
 def _bocka_av(katalog: Path, pr_text: str) -> Avbockningen:
@@ -42,12 +43,13 @@ def _bocka_av(katalog: Path, pr_text: str) -> Avbockningen:
         text=True,
         check=False,
     )
-    utskriften = korningen.stdout + korningen.stderr
+    raderna = (korningen.stdout + korningen.stderr).splitlines()
     return Avbockningen(
         svarskod=korningen.returncode,
         tasks=tasks.read_text(encoding="utf-8"),
-        varningar=[rad for rad in utskriften.splitlines() if rad.startswith(VARNINGEN)],
-        utskriften=utskriften,
+        varningar=[rad for rad in raderna if rad.startswith(VARNINGEN)],
+        stdout=korningen.stdout,
+        stderr=korningen.stderr,
     )
 
 
@@ -111,15 +113,33 @@ def test_en_annan_form_ger_en_varning_ocksa_nar_en_godtagen_rad_finns(tmp_path: 
 
 
 def test_varningen_skriver_inte_ut_nagot_ur_raden(tmp_path: Path) -> None:
-    """PR-texten kan innehålla egna arbetsflödeskommandon. Utskriften är därför densamma, vad som
-    än står på raden."""
+    """PR-texten kan innehålla egna arbetsflödeskommandon. Båda strömmarna är därför desamma,
+    vad som än står på raden."""
     ofarlig = _bocka_av(tmp_path / "ofarlig", _i_en_pr_text("- Klara uppgifter: T001"))
     med_kommando = _bocka_av(
         tmp_path / "med_kommando", _i_en_pr_text("- Klara uppgifter ::error::Påhittat fel T777")
     )
     assert len(med_kommando.varningar) == 1
-    assert med_kommando.utskriften == ofarlig.utskriften
-    assert "::error::" not in med_kommando.utskriften
+    assert (med_kommando.stdout, med_kommando.stderr) == (ofarlig.stdout, ofarlig.stderr)
+    assert "::error::" not in med_kommando.stdout + med_kommando.stderr
+
+
+@pytest.mark.parametrize(
+    "ovriga_rader",
+    ["", "Klara uppgifter: T001\n"],
+    ids=["ingen_godtagen_rad", "en_godtagen_rad"],
+)
+def test_varningen_star_pa_stderr_och_en_mening_pa_stdout(
+    tmp_path: Path, ovriga_rader: str
+) -> None:
+    """`bocka-av.yml` skickar stdout till sammanfattningen, där ett kommando blir rå text. Meningen
+    är det som tillkommer på stdout jämfört med samma PR-text utan den avvikande raden."""
+    utan = _bocka_av(tmp_path / "utan", _i_en_pr_text(ovriga_rader))
+    med = _bocka_av(tmp_path / "med", _i_en_pr_text(f"{ovriga_rader}- Klara uppgifter: T002"))
+    assert "::" not in med.stdout
+    assert [rad.startswith(VARNINGEN) for rad in med.stderr.splitlines()] == [True]
+    [meningen] = set(med.stdout.splitlines()) - set(utan.stdout.splitlines())
+    assert "Klara uppgifter" in meningen
 
 
 @pytest.mark.parametrize(
