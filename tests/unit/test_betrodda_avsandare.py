@@ -86,6 +86,11 @@ def test_codescene_star_bland_verktygsbotarna(listan: dict[str, Any]) -> None:
     assert any("codescene" in namn for namn in listan["verktygsbotar"]), listan
 
 
+def test_codeql_star_bland_verktygsbotarna(listan: dict[str, Any]) -> None:
+    """CodeQL kommenterar som GitHubs app för kodskanning."""
+    assert "github-advanced-security[bot]" in listan["verktygsbotar"]
+
+
 def test_verktygsbotarna_ar_inte_betrodda(listan: dict[str, Any]) -> None:
     assert set(listan["verktygsbotar"]) & {*listan["avsandare"], *listan["med_markor"]} == set()
 

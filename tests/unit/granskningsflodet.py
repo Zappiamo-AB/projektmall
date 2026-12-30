@@ -30,6 +30,8 @@ MAIN_SKRIPT = "main-skript"
 ACTIONEN = "anthropics/claude-code-action@"
 UTCHECKNINGEN = "actions/checkout@"
 
+INLOGGNINGEN = "secrets.CLAUDE_CODE_OAUTH_TOKEN"
+
 # Händelsen: PR 21 blir klar för granskning, och inloggningen till Claude finns.
 HANDELSEN = {
     "github.token": "prov-token",
@@ -38,7 +40,7 @@ HANDELSEN = {
     "github.event.number": "21",
     "github.event.pull_request.number": "21",
     "github.event.pull_request.user.login": AGAREN,
-    "secrets.CLAUDE_CODE_OAUTH_TOKEN": "prov-inloggning",
+    INLOGGNINGEN: "prov-inloggning",
     "secrets.GITHUB_TOKEN": "prov-token",
 }
 
@@ -202,10 +204,16 @@ def _kor_steget(jobbet: Jobbet, steget: dict[str, Any]) -> None:
         jobbet.misslyckat = True
 
 
-def kor_jobbet(katalog: Path, gh: Path, svaren: dict[str, Any]) -> Jobbet:
-    """Kör jobbet för PR 21. `katalog/pr` är PR:ens utcheckning, och `katalog/main` är `main`."""
+def kor_jobbet(
+    katalog: Path, gh: Path, svaren: dict[str, Any], har_inloggning: bool = True
+) -> Jobbet:
+    """Kör jobbet för PR 21. `katalog/pr` är PR:ens utcheckning, och `katalog/main` är `main`.
+
+    Utan `har_inloggning` saknas hemligheten, som för en PR från en fork eller Dependabot."""
     (katalog / "svar.json").write_text(json.dumps(svaren), encoding="utf-8")
     jobbet = Jobbet(pr=katalog / "pr", main=katalog / "main", gh=gh)
+    if not har_inloggning:
+        del jobbet.namnen[INLOGGNINGEN]
     jobbet.pr.mkdir(exist_ok=True)
     jobbet.satt_miljon(_jobbet().get("env", {}))
     for steget in _jobbet()["steps"]:

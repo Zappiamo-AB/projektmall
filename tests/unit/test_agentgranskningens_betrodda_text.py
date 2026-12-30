@@ -44,10 +44,14 @@ def _skriv(fil: Path, texten: str) -> None:
 # --- Kontrollens svar avgör om granskaren körs --------------------------------------------
 
 
-def _kor_med_svaret(katalog: Path, gh: Path, koden: int) -> Jobbet:
-    """Jobbet när skriptet på `main` svarar med koden."""
+def _skriv_latsasskriptet(katalog: Path, koden: int) -> None:
     latsasskriptet = LATSASSKRIPTET.format(skalet=f"Text från {ANNAN}.", koden=koden)
     _skriv(katalog / "main" / SKRIPTET, latsasskriptet)
+
+
+def _kor_med_svaret(katalog: Path, gh: Path, koden: int) -> Jobbet:
+    """Jobbet när skriptet på `main` svarar med koden."""
+    _skriv_latsasskriptet(katalog, koden)
     jobbet = kor_jobbet(katalog, gh, {"api": {}})
     fragan = katalog / "fragan.txt"
     assert fragan.exists(), f"skriptet i {MAIN_SKRIPT}/ kördes inte: {jobbet.loggen}"
@@ -91,6 +95,26 @@ def test_ett_fel_i_kontrollen_faller_jobbet_utan_granskning(
     assert jobbet.misslyckat, jobbet.loggen
     assert not jobbet.granskad, jobbet.loggen
     assert jobbet.kommentarerna == []
+
+
+# --- En PR från en fork eller Dependabot, utan inloggningen till Claude -------------------
+
+
+def test_utan_inloggningen_ger_jobbet_bara_en_varning(tmp_path: Path, gh_katalogen: Path) -> None:
+    """GitHub skickar inga hemligheter, och jobbets token får bara läsa, så PR:en kan inte få
+    någon kommentar. Varningen nämner båda orsakerna och den lokala granskningen."""
+    _skriv_latsasskriptet(tmp_path, 3)
+
+    jobbet = kor_jobbet(tmp_path, gh_katalogen, {"api": {}}, har_inloggning=False)
+
+    assert not jobbet.granskad, jobbet.loggen
+    assert not jobbet.misslyckat, jobbet.loggen
+    assert jobbet.kommentarerna == []
+    assert not (tmp_path / "fragan.txt").exists(), "kontrollen ska inte köras"
+    varningarna = [rad for rad in jobbet.loggen.splitlines() if rad.startswith("::warning")]
+    assert len(varningarna) == 1, jobbet.loggen
+    delarna = ("CLAUDE_CODE_OAUTH_TOKEN", "fork", "Dependabot", "/granska-pr 21")
+    assert [delen for delen in delarna if delen not in varningarna[0]] == []
 
 
 # --- En PR kan inte ändra sin egen kontroll -----------------------------------------------
