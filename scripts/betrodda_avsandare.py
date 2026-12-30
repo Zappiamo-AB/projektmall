@@ -24,11 +24,13 @@ class Listfel(Exception):
 @dataclass(frozen=True)
 class Betrodda:
     """`avsandare` är betrodda för all text, och `med_markor` bara för ett inlägg som börjar
-    med en av `markorer`."""
+    med en av `markorer`. `verktygsbotar` är inte betrodda, men deras inlägg hindrar inte
+    agentgranskningen i CI."""
 
     avsandare: tuple[str, ...]
     med_markor: tuple[str, ...]
     markorer: tuple[str, ...]
+    verktygsbotar: tuple[str, ...] = ()
     boardens_agare: str = ""
     boardens_nummer: int = 0
 
@@ -41,6 +43,10 @@ class Betrodda:
         if self.ar_forfattare(avsandaren):
             return True
         return avsandaren in self.med_markor and texten.startswith(self.markorer)
+
+    def ar_kand_bot(self, avsandaren: str | None) -> bool:
+        """En bot vars inlägg kan utelämnas utan att agentgranskningen i CI hoppas över."""
+        return avsandaren in self.med_markor or avsandaren in self.verktygsbotar
 
 
 def namnet(avsandaren: str | None) -> str:
@@ -64,6 +70,11 @@ def _texterna(listan: dict[str, Any], falt: str) -> tuple[str, ...]:
     return tuple(varde)
 
 
+def _verktygsbotarna(listan: dict[str, Any]) -> tuple[str, ...]:
+    """Fältet får saknas, och då finns inga verktygsbotar."""
+    return _texterna(listan, "verktygsbotar") if "verktygsbotar" in listan else ()
+
+
 def _las_toml(fil: Path) -> dict[str, Any]:
     try:
         return tomllib.loads(fil.read_text(encoding="utf-8"))
@@ -80,6 +91,7 @@ def las(fil: Path = LISTAN) -> Betrodda:
         avsandare=_texterna(listan, "avsandare"),
         med_markor=_texterna(listan, "med_markor"),
         markorer=_texterna(listan, "markorer"),
+        verktygsbotar=_verktygsbotarna(listan),
         boardens_agare=boarden.get("agare", ""),
         boardens_nummer=boarden.get("nummer", 0),
     )

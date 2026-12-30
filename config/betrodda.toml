@@ -8,12 +8,18 @@ avsandare = ["hangvar"]
 # Betrodda bara för en kommentar, granskning eller radkommentar som börjar med en av markörerna.
 med_markor = ["github-actions[bot]"]
 
-# Markören i scripts/matt.py och rubriken i skillen granska-pr. Projektet lägger till markörerna
-# från egna arbetsflöden som kommenterar.
+# Markörerna i scripts/matt.py och scripts/konflikter.py, och rubriken i skillen granska-pr.
+# Projektet lägger till markörerna från egna arbetsflöden som kommenterar.
 markorer = [
     "<!-- projektmall-matt: täckning och arkitektur -->",
+    "<!-- projektmall-konflikt -->",
     "## Agentgranskning",
 ]
+
+# Verktyg som kommenterar PR:er. De är inte betrodda, så deras text utelämnas, men deras inlägg
+# gör inte att agentgranskningen i CI hoppas över (beslut R9 punkt 7). Projektet anpassar. Fältet
+# får saknas.
+verktygsbotar = ["codescene-access[bot]"]
 
 # Projektboarden för kommandona `kort` och `status`. Projektet anpassar: kontot eller
 # organisationen som äger boarden, och numret i boardens adress. Utan dem svarar kommandona
