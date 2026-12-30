@@ -13,6 +13,10 @@
 # får då en kommentar som säger det, och granskas lokalt med /granska-pr. Det avgörs av
 # scripts/betrodd_text.py och config/betrodda.toml från main, och granskaren läser PR:en och
 # issues med samma skript.
+#
+# En PR från en fork eller Dependabot får ingen kommentar: GitHub skickar inga hemligheter, och
+# jobbets token får bara läsa. Kontrollen körs då inte, utan körningen får en varning som hänvisar
+# till /granska-pr. Detsamma händer när hemligheten inte är inlagd i repot.
 name: Agentgranskning
 
 on:
@@ -33,8 +37,9 @@ concurrency:
 
 jobs:
   granska:
-    # Utkast granskas inte. PR:er från forkar hoppas över av action:en själv. Av etiketter är det
-    # bara granska-igen som startar en granskning.
+    # Utkast granskas inte. För en PR från en fork eller Dependabot saknas inloggningen, så
+    # jobbet startar men ger bara varningen i det första steget. Av etiketter är det bara
+    # granska-igen som startar en granskning.
     if: >-
       github.event.pull_request.draft == false &&
       (github.event.action != 'labeled' || github.event.label.name == 'granska-igen')
@@ -50,7 +55,9 @@ jobs:
     steps:
       - name: Hoppa över om inloggningen saknas
         if: env.HAR_TOKEN != 'true'
-        run: echo "::notice::CLAUDE_CODE_OAUTH_TOKEN saknas, ingen agentgranskning (docs/uppstartschecklista.md, avsnitt C)."
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: echo "::warning::Ingen agentgranskning. Antingen är CLAUDE_CODE_OAUTH_TOKEN inte inlagd (docs/uppstartschecklista.md, avsnitt C), eller så kommer PR:en från en fork eller Dependabot, som inte får hemligheten. Granska PR:en med /granska-pr $PR i en ny lokal session."
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: env.HAR_TOKEN == 'true'
