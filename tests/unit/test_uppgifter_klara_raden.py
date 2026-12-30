@@ -70,6 +70,10 @@ def test_en_godtagen_form_bockas_av_utan_varning(tmp_path: Path, raden: str) -> 
     [
         "- Klara uppgifter: T001",
         "1. Klara uppgifter: T001",
+        "- 1. Klara uppgifter: T001",
+        "- [ ] Klara uppgifter: T001",
+        "- [x] Klara uppgifter: T001",
+        "- [X] **Klara uppgifter:** T001",
         "> Klara uppgifter: T001",
         "## Klara uppgifter: T001",
         "__Klara uppgifter:__ T001",
@@ -81,6 +85,10 @@ def test_en_godtagen_form_bockas_av_utan_varning(tmp_path: Path, raden: str) -> 
     ids=[
         "i_en_lista",
         "i_en_numrerad_lista",
+        "listnummer_efter_ett_streck",
+        "tom_ruta",
+        "ikryssad_ruta",
+        "ikryssad_ruta_med_fetstil",
         "i_ett_citat",
         "som_rubrik",
         "fetstil_med_understreck",
@@ -118,6 +126,8 @@ def test_varningen_skriver_inte_ut_nagot_ur_raden(tmp_path: Path) -> None:
     "texten",
     [
         "PR:en saknade raden Klara uppgifter T001 i texten.",
+        "x Klara uppgifter T001",
+        "Alla Klara uppgifter T001 är med.",
         "Klara uppgifterna T001 och T002 beskrivs i planen.",
         "<!-- Klara uppgifter T001 -->",
         "<!--\nKlara uppgifter T001\n- Klara uppgifter: T002\n-->",
@@ -126,6 +136,8 @@ def test_varningen_skriver_inte_ut_nagot_ur_raden(tmp_path: Path) -> None:
     ],
     ids=[
         "mitt_i_en_mening",
+        "efter_en_bokstav",
+        "efter_ett_ord",
         "langre_ord",
         "kommentar",
         "flera_rader",
