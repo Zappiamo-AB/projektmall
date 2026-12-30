@@ -12,6 +12,9 @@ import konflikter as skript
 ETIKETT = skript.ETIKETT
 
 
+KONFLIKTENS_MARKOR = "<!-- projektmall-konflikt -->"
+
+
 def _pr(nummer: int, mergeable: str, etiketter: tuple[str, ...] = ()) -> skript.Pr:
     return skript.Pr(nummer=nummer, mergeable=mergeable, etiketter=frozenset(etiketter))
 
@@ -205,7 +208,9 @@ def test_kommentaren_vid_id_krock_namnger_id_na() -> None:
 
 
 def test_kommentaren_vid_bara_textkonflikt_ar_den_vanliga() -> None:
-    assert skript.kommentar(_pr(1, "CONFLICTING")) == skript.KOMMENTAR
+    kommentar = skript.kommentar(_pr(1, "CONFLICTING"))
+    assert kommentar.endswith(skript.KOMMENTAR)
+    assert skript.KROCKARNAS_SLUT not in kommentar
 
 
 def test_textkonflikt_och_id_krock_ger_en_enda_kommentar() -> None:
@@ -347,6 +352,34 @@ def test_kommentaren_vid_researchkrock_namnger_numret_och_kommandot() -> None:
 
     assert "R7" in text, text
     assert "scripts/uppgifter.py nasta-research" in text, text
+
+
+@pytest.mark.parametrize(
+    ("mergeable", "id_krockar", "research_krockar"),
+    [
+        ("CONFLICTING", (), ()),
+        ("MERGEABLE", ("T223",), ()),
+        ("MERGEABLE", (), ("R7",)),
+        ("MERGEABLE", ("T223",), ("R7",)),
+        ("CONFLICTING", ("T223",), ()),
+        ("CONFLICTING", (), ("R7",)),
+        ("CONFLICTING", ("T223",), ("R7",)),
+    ],
+)
+def test_kommentaren_borjar_med_markoren_exakt_en_gang(
+    mergeable: str, id_krockar: tuple[str, ...], research_krockar: tuple[str, ...]
+) -> None:
+    """Markören gör kommentaren från `github-actions[bot]` betrodd (beslut R9 punkt 1)."""
+    pr = skript.Pr(1, mergeable, frozenset(), id_krockar, research_krockar)
+
+    kommentar = skript.kommentar(pr)
+
+    assert kommentar.startswith(KONFLIKTENS_MARKOR), kommentar
+    assert kommentar.count(KONFLIKTENS_MARKOR) == 1, kommentar
+
+
+def test_konstanten_har_beslutets_markor() -> None:
+    assert skript.MARKOR == KONFLIKTENS_MARKOR
 
 
 def test_etikettens_beskrivning_ryms_hos_github() -> None:
