@@ -10,9 +10,9 @@ Reglerna:
   `uv add` och `npm install <paket>` nekas, eftersom ett nytt beroende är ägarens beslut.
   Av `gh` tillåts bara `gh api`, eftersom de färdiga kommandona använder GraphQL, som är stängt.
 - **Skyddade filer** får inte skrivas: kärnan (specarna, constitution, Spec Kits tillägg,
-  `.github/`, `.claude/`, `agent/`, skydden själva och `Makefile`) och projektets skyddade
-  filer och kataloger i `agent/projekt.json` (`scripts/agentskyddat.py`). Beskedet är att
-  stanna och fråga ägaren.
+  `.github/`, `.claude/`, `agent/`, skydden själva, skripten för betrodd text och `Makefile`)
+  och projektets skyddade filer och kataloger i `agent/projekt.json`
+  (`scripts/agentskyddat.py`). Beskedet är att stanna och fråga ägaren.
   En **överkatalog** har något skyddat under sig, till exempel `config/`, `specs/<spec>/` och
   worktreens rot. Den får inte flyttas eller tas bort med `mv`, `rm`, `git mv` och `git rm`, och
   `mv`, `cp`, `ln`, `install` och `git mv` får inte lägga något med dess namn på dess plats.
@@ -28,6 +28,10 @@ Reglerna:
   klamrar (`{a,b}`) ersätts som i skalet först. Fler alternativ än `FLEST_ALTERNATIV` nekas, och
   ett anrop som tar längre tid att pröva än `PROVNING_TIDSGRANS`.
 - **MCP**: bara CodeScenes granskningsverktyg.
+- **Andras text** på GitHub läses bara med `scripts/betrodd_text.py` (beslut R9). Ett anrop som
+  de andra reglerna tillåter prövas också av `scripts/betrodd_hook.py`, som ligger bredvid det
+  här skriptet i klonen, så att en gren inte kan ändra prövningen. Saknas den eller kraschar den
+  nekas anropet.
 - **Efter 30 minuter** tillåts bara det som lämnar över: `git add`, `git commit`, `git push`,
   `git status`, `gh api` och kommandot `fraga`.
 
@@ -69,6 +73,7 @@ from pathlib import Path
 from typing import Any
 
 import agentprojekt
+import betrodd_hook
 from agentbetrodda import skriver_betrodda
 from agentflaggor import (
     GIT_REGLER,
@@ -770,8 +775,21 @@ def skal_att_neka_verktyg(verktyg: str, indata: Mapping[str, Any], session: Sess
     return skal_for_skyddade([str(indata[f]) for f in SOKVAGSFALT if f in indata], session)
 
 
+def skal_for_andras_text(anrop: Mapping[str, Any]) -> str | None:
+    """Skälet att neka en annan väg till andras text än skriptet (beslut R9). Punkten sist tas
+    bort, eftersom hooken sätter en efter skälet."""
+    skal = betrodd_hook.skal_att_neka(anrop)
+    return skal.removesuffix(".") if skal else None
+
+
 def skal_att_neka_anrop(anrop: Mapping[str, Any], session: Session) -> str | None:
-    """Skälet att neka verktygsanropet, eller None om det får köras."""
+    """Skälet att neka verktygsanropet, eller None om det får köras. Sessionens egna regler
+    svarar först, så att till exempel `gh pr view` hänvisar till docs/autonomt.md."""
+    return skal_enligt_reglerna(anrop, session) or skal_for_andras_text(anrop)
+
+
+def skal_enligt_reglerna(anrop: Mapping[str, Any], session: Session) -> str | None:
+    """Skälet att neka anropet enligt sessionens egna regler."""
     if PROJEKTFEL:
         return f"projektets inställning går inte att läsa ({PROJEKTFEL})"
     if TOLKFEL:
