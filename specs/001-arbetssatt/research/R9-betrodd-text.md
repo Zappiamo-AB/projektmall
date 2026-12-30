@@ -105,21 +105,23 @@ Del av [research för 001-arbetssatt](../research.md).
    Sist står antalen: `Använda: <antal>. Nekade: <antal>.` Nekade är anropen i slutmeddelandets
    `permission_denials`, och ett nekat anrop räknas inte som använt. Saknas slutmeddelandet, för
    att körningen avbröts, står det `Nekade: okänt, slutmeddelandet saknas.` i stället för antalet.
+   Ett nekat anrop som bara finns i `permission_denials` skrivs efter de andra och räknas som
+   nekat.
 
    | Verktyg | Uppgiften |
    |---|---|
    | `Bash` | kommandots första rad |
    | `Read` | `file_path` |
-   | `Grep`, `Glob` | `pattern` och `path`, om den finns |
+   | `Grep`, `Glob` | `pattern`, och efter ett blanksteg `path`, om den finns |
    | Övriga | ingen, bara verktygets namn |
 
    - Verktygens svar, granskarens text och prompten skrivs aldrig ut.
    - Nycklar i formaten från GitHub (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`),
      Anthropic (`sk-ant-`), AWS (`AKIA`, `ASIA`) och Slack (`xoxb-` med flera) och JWT ersätts med
-     `[MASKERAD]`. Det görs före avkortningen, eftersom GitHubs egen maskning inte känner igen en
-     avkortad nyckel.
-   - Uppgiften kortas till 200 tecken och slutar då med `…`. Radbrytningar och andra styrtecken
-     i den blir blanksteg.
+     `[MASKERAD]`, också hela nyckeln när GitHubs `ghs_` slutar med en JWT. Det görs före
+     avkortningen, eftersom GitHubs egen maskning inte känner igen en avkortad nyckel.
+   - Uppgiften kortas till högst 200 tecken, inklusive `…` som den då slutar med. Radbrytningar
+     och andra styrtecken i den blir blanksteg.
    - Raderna står mellan `::stop-commands::<slumpad markör>` och `::<markör>::`, så att ett
      kommando inte kan styra runnern. Markören är ny för varje körning.
    - En fil som saknas eller inte går att tolka ger svarskod 1 och ett felmeddelande utan filens
