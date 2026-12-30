@@ -10,6 +10,10 @@ med den här filen som `gh` först i PATH. Låtsas-`gh` svarar ur `svar.json` oc
   `--limit`, som i det riktiga kommandot.
 - `gh pr comment <nummer>` med `--body` eller `--body-file`. Kommentaren sparas bredvid
   `svar.json`, där `kommentarerna` läser den.
+- `gh pr edit <nummer> --remove-label <etikett>`. `borttagna_etiketter` läser vad som togs bort.
+
+Med `BARA_LASNING` i svaren får token bara läsa, som för en PR från en fork. Då misslyckas de två
+kommandona som skriver.
 
 Allt annat nekas, också GraphQL, som är stängt i en autonom session (docs/autonomt.md).
 """
@@ -67,11 +71,21 @@ def fel(status: int) -> dict[str, Any]:
 
 
 KOMMENTARERNA = "kommentarer.jsonl"
+ETIKETTERNA = "etiketter.jsonl"
+BARA_LASNING = {"bara_lasning": True}
 
 
 def kommentarerna(katalog: Path) -> list[dict[str, str]]:
     """Kommentarerna som har skrivits med `gh pr comment`, med PR:ens nummer och texten."""
-    fil = katalog / KOMMENTARERNA
+    return _sparade(katalog / KOMMENTARERNA)
+
+
+def borttagna_etiketter(katalog: Path) -> list[dict[str, str]]:
+    """Etiketterna som har tagits bort med `gh pr edit`, med PR:ens nummer."""
+    return _sparade(katalog / ETIKETTERNA)
+
+
+def _sparade(fil: Path) -> list[dict[str, str]]:
     if not fil.exists():
         return []
     return [json.loads(rad) for rad in fil.read_text(encoding="utf-8").splitlines()]
@@ -219,14 +233,33 @@ def _kommentarens_text(flaggorna: dict[str, str]) -> str:
     return sys.stdin.read() if filen == "-" else Path(filen).read_text(encoding="utf-8")
 
 
+def _spara(namnet: str, posten: dict[str, str]) -> int:
+    """Lägger till det som skrevs i en fil bredvid `svar.json`."""
+    with Path(os.environ["LASGH_SVAR"]).with_name(namnet).open("a", encoding="utf-8") as filen:
+        filen.write(f"{json.dumps(posten)}\n")
+    return 0
+
+
 def _kommentera(argument: list[str]) -> int:
     med_varde = {"--body", "-b", "--body-file", "-F", "--repo", "-R"}
     orden, flaggorna = _dela(argument, med_varde)
-    raden = json.dumps({"pr": orden[0], "text": _kommentarens_text(flaggorna)})
-    filen = Path(os.environ["LASGH_SVAR"]).with_name(KOMMENTARERNA)
-    with filen.open("a", encoding="utf-8") as kommentarerna_i_filen:
-        kommentarerna_i_filen.write(f"{raden}\n")
-    return 0
+    return _spara(KOMMENTARERNA, {"pr": orden[0], "text": _kommentarens_text(flaggorna)})
+
+
+def _ta_bort_etiketten(argument: list[str]) -> int:
+    orden, flaggorna = _dela(argument, {"--remove-label", "--repo", "-R"})
+    if set(flaggorna) - {"--repo", "-R"} != {"--remove-label"}:
+        return _avsluta(f"låtsas-gh kan inte: pr edit {argument}", 2)
+    return _spara(ETIKETTERNA, {"pr": orden[0], "etiketten": flaggorna["--remove-label"]})
+
+
+SKRIVNINGARNA = {"comment": _kommentera, "edit": _ta_bort_etiketten}
+
+
+def _skriv_i_pren(argument: list[str], svaren: dict[str, Any]) -> int:
+    if svaren.get("bara_lasning"):
+        return _avsluta("Resource not accessible by integration (HTTP 403)")
+    return SKRIVNINGARNA[argument[0]](argument[1:])
 
 
 def main(argument: list[str]) -> int:
@@ -235,8 +268,8 @@ def main(argument: list[str]) -> int:
         return _api(argument[1:], svaren)
     if argument[:2] == ["project", "item-list"]:
         return _boarden(argument[2:], svaren)
-    if argument[:2] == ["pr", "comment"]:
-        return _kommentera(argument[2:])
+    if argument[:2] in (["pr", "comment"], ["pr", "edit"]):
+        return _skriv_i_pren(argument[1:], svaren)
     return _avsluta(f"låtsas-gh kan inte: {argument}", 2)
 
 
