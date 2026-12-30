@@ -1,5 +1,5 @@
 """Raden `Klara uppgifter: …` i PR-texten: formerna som bockas av och de som ger en varning
-(issue #52).
+(issue #52), och raden i en HTML-kommentar över flera rader (issue #69).
 
 Proven kör `uppgifter.py bocka-av` med PR-texten i `PR_TEXT`, som `bocka-av.yml` gör efter merge.
 """
@@ -176,3 +176,41 @@ def test_pr_mallen_som_inte_ar_ifylld_ger_ingen_varning(tmp_path: Path, radslute
     pr_text = PR_MALLEN.read_text(encoding="utf-8").replace("\n", radslutet)
     svar = _bocka_av(tmp_path, pr_text)
     assert svar == Avbockningen(svarskod=0, tasks=OPPNA, varningar=[])
+
+
+@pytest.mark.parametrize(
+    "texten",
+    [
+        "<!--\nKlara uppgifter: T001\n-->",
+        "<!--\n**Klara uppgifter:** T001\n-->",
+        "<!--\n**Klara uppgifter**: T001\n-->",
+        "<!--\r\nKlara uppgifter: T001\r\n-->",
+    ],
+    ids=["utan_fetstil", "kolon_i_fetstilen", "kolon_utanfor_fetstilen", "crlf"],
+)
+def test_en_godtagen_rad_i_en_kommentar_bockas_inte_av(tmp_path: Path, texten: str) -> None:
+    svar = _bocka_av(tmp_path, _i_en_pr_text(texten))
+    assert svar == Avbockningen(svarskod=0, tasks=OPPNA, varningar=[])
+
+
+@pytest.mark.parametrize(
+    "texten",
+    [
+        "<!--\nEn mening.\n-->\nKlara uppgifter: T001",
+        "<!--\nKlara uppgifter: T002\n-->\nKlara uppgifter: T001",
+        "Klara uppgifter: T001 <!-- T002\nblir klar senare. -->",
+        "Klara uppgifter: T001 <!-- Nästa PR:\nKlara uppgifter: T002\n-->",
+        "En mening. <!-- Kommentaren stängs inte\nKlara uppgifter: T001",
+    ],
+    ids=[
+        "efter_en_kommentar",
+        "efter_en_kommentar_med_en_godtagen_rad",
+        "fore_en_kommentar_med_id",
+        "fore_en_kommentar_med_en_godtagen_rad",
+        "efter_en_kommentar_som_inte_stangs",
+    ],
+)
+def test_bara_id_utanfor_kommentaren_bockas_av(tmp_path: Path, texten: str) -> None:
+    """En kommentar som inte stängs döljer bara resten av sin egen rad vid avbockningen."""
+    svar = _bocka_av(tmp_path, _i_en_pr_text(texten))
+    assert svar == Avbockningen(svarskod=0, tasks=T001_KLAR, varningar=[])
