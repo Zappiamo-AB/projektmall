@@ -9,7 +9,9 @@ Det här nekas:
 
 - `gh issue` och `gh pr` med `view`, `list` och `status`, om inte `--json` väljer bara fält i
   `FALT_UTAN_TEXT`. Ett fält som inte står där räknas som text.
-- `gh status`, `gh search`, `gh project item-list` och `gh project item-view`.
+- `gh run list` på samma sätt, eftersom en körnings titel är PR:ens. `gh run view` nekas bara när
+  `--json` väljer ett annat fält.
+- `gh status`, `gh search`, `gh discussion`, `gh project item-list` och `gh project item-view`.
 - `gh api` mot en ändpunkt med andras text. En skrivning dit tillåts med `--silent` eller
   `--jq`, eftersom GitHub annars svarar med hela objektet. GraphQL nekas alltid.
 - `WebFetch`, `curl` och `wget` mot samma sidor och ändpunkter.
@@ -42,12 +44,14 @@ FALSK_TRAFF = (
 LASNING = (
     "Det här kan visa text från andra än de betrodda avsändarna (beslut R9). Läs i stället med "
     "python3 scripts/betrodd_text.py issue <n>, pr <n> eller lista, och boardens kort med "
-    f"kort <n> eller status <n>. {FALSK_TRAFF}"
+    "kort <n> eller status <n>. Körningar läses med gh run list --json "
+    f"databaseId,status,conclusion. {FALSK_TRAFF}"
 )
 SKRIVNING = (
     "GitHub svarar på skrivningen med hela objektet, också text från andra än de betrodda "
     "avsändarna (beslut R9). Lägg till --silent, eller --jq med bara fältet du behöver, till "
-    f"exempel --jq .number. {FALSK_TRAFF}"
+    "exempel --jq .number. Flaggan ska stå före en $(…), eftersom hooken inte läser orden efter "
+    f"den. Text läses in ur en fil med -F body=@<fil>. {FALSK_TRAFF}"
 )
 OLASLIGT = (
     "Hooken för betrodd text kan inte läsa kommandot (beslut R9). Stäng alla citattecken, skriv "
@@ -64,10 +68,16 @@ PROGRAMNAMN = frozenset({"gh", "curl", "wget"})
 # Tecken som skalet byter ut mot något annat. `{owner}` i en ändpunkt byter gh själv ut.
 BYTS_UT = re.compile(r"[$`*\[]|\{[^{}]*,")
 
-GRUPPER_MED_TEXT = frozenset({"issue", "pr"})
 # Kommandon som alltid visar andras text, vad som än står efter dem.
-GRUPPER_MED_BARA_TEXT = frozenset({"search", "status"})
-LASANDE_UNDERKOMMANDON = frozenset({"view", "list", "ls", "status"})
+GRUPPER_MED_BARA_TEXT = frozenset({"discussion", "search", "status"})
+# Underkommandona där `--json` avgör om svaret har andras text.
+LASANDE_UNDERKOMMANDON = {
+    "issue": frozenset({"view", "list", "ls", "status"}),
+    "pr": frozenset({"view", "list", "ls", "status"}),
+    "run": frozenset({"view", "list", "ls"}),
+}
+# Tillåts också utan `--json`, för att agenterna ska kunna läsa varför CI fallerar.
+EN_KORNING = ("run", "view")
 KORT_PA_BOARDEN = frozenset({"item-list", "item-view"})
 # Det som får stå efter `gh` i ett kommando som inte är enkelt, utöver `api` och läsningar utan
 # text. None betyder att alla underkommandon tillåts.
@@ -85,7 +95,8 @@ KANDA_FORMER: dict[str, frozenset[str] | None] = {
     "run": None,
     "workflow": None,
 }
-# Fälten i `--json` som inte är fritext från avsändaren.
+# Fälten i `--json` som inte är fritext från avsändaren: först för issues och PR:er, sedan för
+# körningar.
 FALT_UTAN_TEXT = frozenset(
     """
     additions assignees author baseRefName baseRefOid changedFiles closed closedAt createdAt
@@ -93,6 +104,9 @@ FALT_UTAN_TEXT = frozenset(
     isCrossRepository isDraft isPinned labels maintainerCanModify mergeCommit mergeStateStatus
     mergeable mergedAt mergedBy milestone number reviewDecision reviewRequests state stateReason
     statusCheckRollup updatedAt url
+
+    attempt conclusion databaseId event headBranch headSha jobs startedAt status
+    workflowDatabaseId workflowName
     """.split()
 )
 
@@ -116,10 +130,17 @@ API_FLAGGOR_SOM_TYSTAR = frozenset({"--silent", "--jq"})
 GITHUB = re.compile(r"(?<![\w.-])(www\.|api\.)?github\.com(?::\d+)?(/[^\s'\"]*)?", re.IGNORECASE)
 API_DELAR_MED_TEXT = frozenset(
     {"issues", "pulls", "comments", "reviews", "events", "timeline"}
-    | {"notifications", "search", "graphql"}
+    | {"discussions", "notifications", "search", "graphql"}
+)
+# Korten på en projektboard, men inte boardens fält.
+BOARDENS_KORT = frozenset({"projectsv2", "items"})
+# Själva körningarna, som har PR:ens titel. Jobben under en körning och en omkörning har den inte.
+KORNINGAR = re.compile(
+    r"actions/(?:runs(?:/[^/]+(?:/attempts/[^/]+)?)?|workflows/[^/]+/runs)", re.IGNORECASE
 )
 SIDOR_MED_TEXT = frozenset({"issues", "pulls", "notifications", "search"})
-REPOSIDOR_MED_TEXT = frozenset({"issues", "pull", "pulls", "projects"})
+# Delen efter `/<ägare>/<repo>/`, och efter `/orgs/<organisation>/`.
+REPOSIDOR_MED_TEXT = frozenset({"discussions", "issues", "pull", "pulls", "projects"})
 # En adress där värden, eller hela adressen, är en variabel.
 VARIABEL_SOM_ADRESS = re.compile(r"\$|https?://[^/]*\$")
 
@@ -142,6 +163,8 @@ def andpunkten_har_text(andpunkt: str) -> bool:
     delarna = adressens_delar(andpunkt)
     if delarna[:1] == ["repos"]:
         delarna = delarna[3:]
+    if BOARDENS_KORT.issubset(delarna) or KORNINGAR.fullmatch("/".join(delarna)):
+        return True
     return not API_DELAR_MED_TEXT.isdisjoint(delarna)
 
 
@@ -254,14 +277,18 @@ def valda_falt(ord_: list[str]) -> list[str]:
     return [faltet for vardet in varden for faltet in vardet.split(",")]
 
 
-def skal_for_lasning(ord_: list[str]) -> str | None:
+def visar_kommentarer(gruppen: str, ord_: list[str]) -> bool:
+    """Sant om `--comments` eller `-c` står i kommandot. I `gh run list` är `-c` en commit."""
+    return gruppen != "run" and any(ordet.startswith(("--comments", "-c")) for ordet in ord_)
+
+
+def skal_for_lasning(formen: tuple[str, str], ord_: list[str]) -> str | None:
     """`view`, `list` och `status` tillåts bara med fält utan text, och utan `--comments`."""
     falten = valda_falt(ord_)
     if any(ar_olasligt(faltet) for faltet in falten):
         return OLASLIGT
-    visar_kommentarer = any(ordet.startswith(("--comments", "-c")) for ordet in ord_)
-    bara_utan_text = bool(falten) and FALT_UTAN_TEXT.issuperset(falten)
-    return LASNING if visar_kommentarer or not bara_utan_text else None
+    utan_text = FALT_UTAN_TEXT.issuperset(falten) if falten else formen == EN_KORNING
+    return None if utan_text and not visar_kommentarer(formen[0], ord_) else LASNING
 
 
 def ar_kand_form(gruppen: str, underkommandot: str) -> bool:
@@ -278,7 +305,7 @@ def visar_alltid_text(gruppen: str, underkommandot: str) -> bool:
 
 
 def ar_lasning(gruppen: str, underkommandot: str) -> bool:
-    return gruppen in GRUPPER_MED_TEXT and underkommandot in LASANDE_UNDERKOMMANDON
+    return underkommandot in LASANDE_UNDERKOMMANDON.get(gruppen, ())
 
 
 def skal_for_gh(ord_: list[str], strikt: bool) -> str | None:
@@ -292,7 +319,7 @@ def skal_for_gh(ord_: list[str], strikt: bool) -> str | None:
     if visar_alltid_text(*formen):
         return LASNING
     if ar_lasning(*formen):
-        return skal_for_lasning(ord_)
+        return skal_for_lasning(formen, ord_)
     return OLASLIGT if strikt and not ar_kand_form(*formen) else None
 
 
