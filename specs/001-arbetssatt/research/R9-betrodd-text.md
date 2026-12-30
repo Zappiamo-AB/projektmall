@@ -50,12 +50,15 @@ Del av [research för 001-arbetssatt](../research.md).
    och hooken hör till den skyddade kärnan (R6). Hooken körs inte i CI, där arbetskatalogen är
    PR:ens utcheckning och hooken skulle köra PR:ens kod.
 6. **Hooken är ett skyddsräcke mot misstag, inte en gräns.** Kända rester:
-   - Kod, filer och diffar i en PR, och loggar från CI, läses ofiltrerade.
+   - Kod, filer och diffar i en PR, och loggar från CI, läses ofiltrerade. Det gör också
+     commit-meddelanden som läses med `git log` eller `gh api …/commits/<sha>`.
    - Hooken prövar inte vad `--jq` väljer ut ur svaret på en skrivning, eller flaggor som
      står efter en `$(…)`.
    - Webbläsare, MCP-servrar och andra klienter prövas inte.
    - Actions-sidorna på github.com, som visar körningarnas titlar, prövas inte.
    - Ett kommando som byggs ihop så att `gh` inte syns, eller som står i ett skript, prövas inte.
+     Detsamma gäller text som ett annat program än ett skal kör, till exempel `python3 -c`,
+     `node -e`, `perl -e`, `env -S` och `ssh`.
    - Den som har skrivrätt i repot kan redigera en betrodd avsändares text.
    - Agentgranskningen i CI läser PR:en med `gh pr view` tills #57 är klar. Konfliktkommentaren
      saknar också markör till dess och utelämnas.
