@@ -6,8 +6,9 @@ Agentgranskningen i CI kör skriptet med filen som claude-code-action lämnar so
     python3 -E -s main-skript/scripts/granskarens_kommandon.py <fil>
 
 Skriptet skriver en rad per anrop, `använt: …` eller `nekat: …`, och sist antalen. Verktygens
-svar, granskarens text och prompten skrivs aldrig ut, och nycklar maskeras. Loggen är publik, så
-ett fel ger svarskoden 1 och ett meddelande utan filens innehåll.
+svar, granskarens meddelanden och prompten skrivs aldrig ut, och nycklar maskeras. Text som
+granskaren skriver på kommandots första rad, till exempel efter `--body`, syns som en del av
+kommandot. Loggen är publik, så ett fel ger svarskoden 1 och ett meddelande utan filens innehåll.
 
 Skriptet använder bara standardbiblioteket.
 """

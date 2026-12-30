@@ -75,7 +75,7 @@ def _kor_med_filen(filen: Path) -> subprocess.CompletedProcess[str]:
     )
 
 
-def _utskriften(katalog: Path, *meddelandena: dict[str, Any]) -> str:
+def _utskriften(katalog: Path, *meddelandena: Any) -> str:
     filen = katalog / "utskrift.json"
     filen.write_text(json.dumps(meddelandena), encoding="utf-8")
     korningen = _kor_med_filen(filen)
@@ -178,6 +178,13 @@ def test_utan_slutmeddelandet_ar_de_nekade_okanda(tmp_path: Path) -> None:
 )
 def test_uppgiften_per_verktyg(tmp_path: Path, anropet: dict[str, Any], raden: str) -> None:
     assert _enda_raden(tmp_path, anropet) == f"använt: {raden}"
+
+
+@pytest.mark.parametrize("borjan", ["\n", "\n\n"], ids=["en tom rad", "tva tomma rader"])
+def test_tomma_rader_forst_i_kommandot_hoppas_over(tmp_path: Path, borjan: str) -> None:
+    raden = _enda_raden(tmp_path, _anrop("a", "Bash", command=f"{borjan}git log\ngit diff"))
+
+    assert raden == "använt: Bash git log"
 
 
 @pytest.mark.parametrize("verktyget", ["Grep", "Glob"])
@@ -341,3 +348,51 @@ def test_en_fil_som_inte_gar_att_tolka_ger_ett_fel_utan_innehallet(
     filen.write_bytes(innehallet)
 
     _kontrollera_felet(filen)
+
+
+# --- Oväntade delar i en giltig lista -------------------------------------------------
+
+
+def _fran_granskaren(innehallet: object) -> dict[str, Any]:
+    return {"type": "assistant", "message": {"role": "assistant", "content": innehallet}}
+
+
+def _bash(indata: object) -> dict[str, Any]:
+    return _fran_granskaren([{"type": "tool_use", "id": "b", "name": "Bash", "input": indata}])
+
+
+@pytest.mark.parametrize(
+    ("det_ovantade", "raderna"),
+    [
+        (HEMLIGT, []),
+        (None, []),
+        ({"type": "assistant", "message": HEMLIGT}, []),
+        (_fran_granskaren(HEMLIGT), []),
+        (_fran_granskaren(None), []),
+        (_fran_granskaren([HEMLIGT]), []),
+        (_bash(HEMLIGT), ["använt: Bash"]),
+        (_bash({"command": [HEMLIGT]}), ["använt: Bash"]),
+    ],
+    ids=[
+        "meddelandet ar text",
+        "meddelandet ar null",
+        "message ar text",
+        "content ar text",
+        "content ar null",
+        "delen ar text",
+        "input ar text",
+        "command ar en lista",
+    ],
+)
+def test_ovantade_delar_hoppas_over_och_resten_visas(
+    tmp_path: Path, det_ovantade: object, raderna: list[str]
+) -> None:
+    """Ett anrop med en oväntad uppgift visas med bara verktygets namn."""
+    fore = _anrop("a", "Bash", command="git log")
+    efter = _anrop("c", "Read", file_path="README.md")
+
+    utskriften = _utskriften(tmp_path, fore, det_ovantade, efter, _slut(efter))
+
+    assert _raderna(utskriften) == ["använt: Bash git log", *raderna, "nekat: Read README.md"]
+    assert f"Använda: {1 + len(raderna)}. Nekade: 1." in utskriften.splitlines()
+    assert HEMLIGT not in utskriften

@@ -110,12 +110,13 @@ Del av [research för 001-arbetssatt](../research.md).
 
    | Verktyg | Uppgiften |
    |---|---|
-   | `Bash` | kommandots första rad |
+   | `Bash` | kommandots första rad som inte är tom |
    | `Read` | `file_path` |
    | `Grep`, `Glob` | `pattern`, och efter ett blanksteg `path`, om den finns |
    | Övriga | ingen, bara verktygets namn |
 
-   - Verktygens svar, granskarens text och prompten skrivs aldrig ut.
+   - Verktygens svar, granskarens meddelanden och prompten skrivs aldrig ut. Text som granskaren
+     skriver på kommandots första rad, till exempel efter `--body`, syns som en del av kommandot.
    - Nycklar i formaten från GitHub (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`),
      Anthropic (`sk-ant-`), AWS (`AKIA`, `ASIA`) och Slack (`xoxb-` med flera) och JWT ersätts med
      `[MASKERAD]`, också hela nyckeln när GitHubs `ghs_` slutar med en JWT. Det görs före
@@ -127,6 +128,9 @@ Del av [research för 001-arbetssatt](../research.md).
    - En fil som saknas eller inte går att tolka ger svarskod 1 och ett felmeddelande utan filens
      innehåll. Steget fäller inte jobbet. Det körs också när granskaren har misslyckats, men inte
      när det saknas en fil att läsa.
+   - Oväntade delar i en giltig lista hoppas över, och resten visas. Ett anrop med oväntad uppgift
+     visas utan den. Ett nekat anrop räknas alltid, och utan läsbart namn visas det som
+     `okänt verktyg`.
 
    Action:ens egna val `show_full_output` och `display_report` används inte, eftersom de också
    visar verktygens svar (`action.yml` i den låsta versionen varnar för båda).
