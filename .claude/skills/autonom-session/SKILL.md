@@ -41,7 +41,7 @@ Den här skillen säger i vilken ordning du gör saker. Den upprepar inte regler
   frågor med `grep '"beslut": "nekat"'` och `grep '"fraga"'`, inte hela filen.
 - Sessionen slutar på ett av tre sätt (`docs/autonomt.md`, *Så slutar en session*): grön,
   med en fråga eller när tiden är slut. Läs sista svaret i utskriften och PR:en
-  (`gh pr view <n>`) när bakgrundskommandot är klart.
+  (`python3 scripts/betrodd_text.py pr <n>`) när bakgrundskommandot är klart.
 - Kör det sessionen inte kan köra: `gh pr checks`, end-to-end i webbläsaren och
   `code_health_review` på de ändrade filerna. Felen skickas ordagrant i nästa uppdrag.
 

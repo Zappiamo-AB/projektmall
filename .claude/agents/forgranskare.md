@@ -74,8 +74,10 @@ dig.
 
 - Du läser men ändrar inget. `Bash` får köra läsande kommandon fritt, med pipes och kedjor:
   `grep`, `rg`, `git log`, `git diff`, `git show`, `git grep`, `cat`, `sed -n`, `head`, `jq`,
-  `gh pr view`, `diff` och `checks`, `gh run view` och liknande. Kör inga skript eller tester
-  från PR:en (skillen `granska-pr`, *Gränser*). CI kör dem.
+  `gh pr diff` och `checks`, `gh run view` och liknande. PR:ens och issuens text läser du med
+  `python3 scripts/betrodd_text.py pr|issue <n>`, och en hook nekar `gh pr view` med textfält
+  (beslut R9). Kör inga andra skript och inga tester från PR:en (skillen `granska-pr`,
+  *Gränser*). CI kör dem.
   `scripts/subagentskydd.py` nekar en spärrlista med vanliga kommandon som ändrar repot,
   GitHub eller filer: skrivande `git`, `gh` med andra än läsande underkommandon, `rm`, `mv`,
   `cp`, `tee`, `sed -i`, `find -exec` och omdirigering till fil. Skälet namnger kommandot.

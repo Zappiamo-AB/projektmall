@@ -72,7 +72,9 @@ Boarden ska från början visa vad som ska byggas, inte bara uppstart och teknis
 
 ## Uppdraget till efterarbetaren
 
-1. Kontrollera att korten inte redan finns: `gh issue list --state all --search '<titel>'`.
+1. Kontrollera att korten inte redan finns:
+   `gh issue list --state all --search '<titel>' --json number,state`. Läs träffarna med
+   `python3 scripts/betrodd_text.py issue <n>` (beslut R9).
 2. Skicka `Fas-kort för <spec>` med, för varje kort:
    - titel och text, eller nummer på en befintlig issue och dess nya titel och text,
    - Status, Spec och Prioritet,
