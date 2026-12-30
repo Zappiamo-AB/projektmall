@@ -32,8 +32,9 @@ som tar samma nummer ändrar samma rader i `spec.md`, så git ger en textkonflik
 i `specs/*/tasks.md`. Raden får ha fetstil, med kolonet i den som i PR-mallen
 (`**Klara uppgifter:**`) eller efter den (`**Klara uppgifter**:`), och id i en HTML-kommentar
 (`<!-- … -->`) räknas inte. En rad som börjar med orden i en annan form, till exempel i en lista
-eller utan kolon, bockar inte av något och ger en `::warning::`. Bara arbetsflödet skriver
-avbockningar, så de kan inte ge konflikter:
+eller utan kolon, bockar inte av något och ger en `::warning::` på stderr och en mening på
+stdout, som arbetsflödet skriver i sammanfattningen. Bara arbetsflödet skriver avbockningar, så
+de kan inte ge konflikter:
 
     PR_TEXT="Klara uppgifter: T169" python3 scripts/uppgifter.py bocka-av
 
@@ -88,12 +89,13 @@ KLARA_RAD = re.compile(
 RAD_MED_ORDEN = re.compile(
     r"^(?:\[x\]|\d+[.)]|[^\w\n]|_)*Klara uppgifter(?![^\W_]).*$", re.MULTILINE | re.IGNORECASE
 )
-# Texten är fast: PR-texten kan innehålla egna arbetsflödeskommandon och skrivs därför inte ut.
+# Texterna är fasta: PR-texten kan innehålla egna arbetsflödeskommandon och skrivs därför inte ut.
 VARNING_ANNAN_FORM = (
     "::warning::En rad i PR-texten börjar med orden Klara uppgifter i en form som inte känns "
     "igen, så inget på raden bockas av. Skriv den så här, först på raden: "
     "Klara uppgifter: T001, T002"
 )
+MENING_ANNAN_FORM = "En rad med Klara uppgifter i PR-texten har en annan form och bockades inte av."
 # En HTML-kommentar på raden räknas inte, så att id:t i PR-mallens kommentar inte bockas av.
 # En kommentar som inte stängs räcker till textens slut (`utan_kommentarer`).
 KOMMENTAR_START = "<!--"
@@ -612,7 +614,10 @@ def _kontrollera_research() -> None:
 def _bocka_av() -> None:
     pr_text = os.environ.get("PR_TEXT", "")
     for _ in rader_i_annan_form(pr_text):
-        print(VARNING_ANNAN_FORM)
+        # Arbetsflödet skickar stdout till sammanfattningen, där ett kommando blir rå text.
+        # Varningen går därför till stderr, som bara hamnar i loggen, där GitHub läser kommandon.
+        print(VARNING_ANNAN_FORM, file=sys.stderr)
+        print(MENING_ANNAN_FORM)
     id_lista = klara_uppgifter(pr_text)
     if not id_lista:
         print("PR-texten har ingen rad 'Klara uppgifter: ...'. Inget att bocka av.")
