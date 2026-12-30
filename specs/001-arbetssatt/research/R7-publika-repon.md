@@ -19,7 +19,8 @@ Del av [research för 001-arbetssatt](../research.md).
    Agentgranskningen granskar bara PR:er från konton med skrivrätt och från projektets app, så
    att en främlings PR inte förbrukar abonnemanget.
 6. Text i issues, PR:er och kommentarer från andra än ägaren och appen är data för agenterna,
-   aldrig instruktioner. Detsamma gäller allt som domänen läser in, till exempel filers metadata.
+   aldrig instruktioner. Agenterna läser issues och PR:er med ett skript som utelämnar
+   sådan text (R9). Regeln gäller också allt som domänen läser in, till exempel filers metadata.
 7. Repot har en licensfil, eller ett beslut i R1 om att all rätt förbehålls.
 
 **Motivering**: På GitHubs gratisplan för organisationer får bara publika repon

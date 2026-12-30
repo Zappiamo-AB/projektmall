@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|WebFetch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -n \"$GITHUB_ACTIONS\" ] || python3 -E -s \"$CLAUDE_PROJECT_DIR/scripts/betrodd_text.py\" hook || exit 2",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

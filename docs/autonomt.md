@@ -216,9 +216,10 @@ Hooken är ett skyddsräcke som ger ett tydligt besked. Gränserna är sandlåda
 | Förstörande git | `git reset --hard`, `git clean`, `git push --force` (också `-f`, `--force-with-lease` och `+gren`), `git push --delete` och `:gren`, `git branch -D`, `git stash` utom `list` och `show` | en ny commit, `git revert`, `git branch -d` |
 | Radering | `rm -r` med ett mål utanför worktreen, worktreen själv eller en variabel i sökvägen. `find` med `-delete` eller `-exec` som börjar i worktreens rot, utanför worktreen eller i en katalog med skyddade filer, `find -execdir` med till exempel `rm`, och `find` med mer än ett `-exec` | sökvägar inne i worktreen, och `find src …` eller `find tests …` |
 | GitHub | `gh pr merge`, alla färdiga `gh`-kommandon, `gh api` mot rulesets, hemligheter, merge och GraphQL | recepten med `gh api` nedan |
+| Betrodd text (R9) | `gh api`, `curl`, `wget` och `WebFetch` som läser issues, PR:er, kommentarer eller granskningar, `gh api` som skriver dit utan `--silent` eller `--jq`, och kommandon med `gh` som inte går att tolka, till exempel en variabel i ändpunkten | `python3 scripts/betrodd_text.py issue\|pr <nr>`, och recepten nedan |
 | Utanför sessionen | `orca`, `op`, `aws`, `claude`, `nono`, `cdk` utom `synth`, `ls` och `doctor` | stanna och fråga ägaren |
 | Beroenden | `uv add`, `uv remove`, `npm install <paket>`, `npm uninstall` och npm:s alias för dem | stanna och fråga ägaren |
-| Skyddade filer | skrivning med filverktygen, `>`, `tee`, `sed -i`, `cp` och `ln` till filen, `mv`, `rm`, `git checkout` med flera till `specs/*/spec.md`, constitution, `.specify/extensions.yml`, `.specify/extensions/`, `.github/`, `.claude/`, `agent/`, `.mcp.json`, skyddsskripten (`scripts/agent*.py`, `scripts/subagentskydd.py`, `scripts/omradesskydd.py`), `Makefile` och projektets skyddade filer och kataloger i `agent/projekt.json` | stanna och fråga ägaren |
+| Skyddade filer | skrivning med filverktygen, `>`, `tee`, `sed -i`, `cp` och `ln` till filen, `mv`, `rm`, `git checkout` med flera till `specs/*/spec.md`, constitution, `.specify/extensions.yml`, `.specify/extensions/`, `.github/`, `.claude/`, `agent/`, `.mcp.json`, skyddsskripten (`scripts/agent*.py`, `scripts/subagentskydd.py`, `scripts/omradesskydd.py`), listan och skripten för betrodd text (`config/betrodda.toml`, `scripts/betrodd*.py`), `Makefile` och projektets skyddade filer och kataloger i `agent/projekt.json` | stanna och fråga ägaren |
 | Kataloger ovanför skyddade filer | `mv`, `rm`, `git mv` och `git rm` på till exempel `.specify/`, `config/`, `scripts/` eller `specs/<spec>/`, och `mv`, `cp`, `ln`, `install` och `git mv` som lägger något med en sådan katalogs namn på dess plats. `cp` av innehållet i en katalog (`src/.`, `src/`) till en sådan katalog. `git checkout`, `git restore` och `git reset` som hämtar den från en annan version än `HEAD`, till exempel `git checkout main -- config` | flytta eller ta bort enskilda filer, eller stanna och fråga ägaren |
 | Inställningen | allt, om `agent/projekt.json` inte går att läsa | rätta inställningen i en vanlig PR |
 | MCP | alla MCP-verktyg utom CodeScenes fem granskningsverktyg | – |
@@ -340,17 +341,28 @@ sedan markeras PR:en som klar utanför sandlådan.
 
 `gh pr create`, `gh pr view`, `gh pr checks` och de andra färdiga kommandona fungerar inte.
 De använder GraphQL, som är stängt, eftersom en merge inte går att skilja från en läsning där.
-Använd `gh api` (`<org>/<repo>` står i `agent/projekt.json`):
+Använd `gh api`, och skriv ut `<org>/<repo>` (`agent/projekt.json`) i varje kommando. Hooken nekar
+en variabel i ändpunkten. Skriv texten inom enkla citattecken. Den får ha flera rader, men inte
+ett enkelt citattecken:
 
 ```sh
-R=repos/<org>/<repo>
 git push origin HEAD                                            # grenen (git push utan argument fungerar inte)
-gh api -X POST $R/pulls -f title="…" -f head=<gren> -f base=main -F draft=true -f body="…"   # öppna PR som utkast
-gh api -X PATCH $R/pulls/<nr> -f body="…"                       # ändra beskrivningen
-gh api -X POST $R/issues/<nr>/comments -f body="…"              # kommentera
-gh api $R/commits/<sha>/check-runs --jq '.check_runs[] | "\(.name): \(.conclusion)"'   # CI
-gh api $R/issues/<nr>/comments --jq '.[].body'                  # läsa granskningen
+# öppna PR som utkast, svaret är PR:ens nummer
+gh api -X POST repos/<org>/<repo>/pulls -f title='…' -f head=<gren> -f base=main -F draft=true -f body='…' --jq .number
+# ändra beskrivningen
+gh api -X PATCH repos/<org>/<repo>/pulls/<nr> -f body='…' --silent
+# kommentera
+gh api -X POST repos/<org>/<repo>/issues/<nr>/comments -f body='…' --silent
+# CI
+gh api repos/<org>/<repo>/commits/<sha>/check-runs --jq '.check_runs[] | "\(.name): \(.conclusion)"'
+# läsa issuen, och PR:en med kommentarerna och granskningen
+python3 scripts/betrodd_text.py issue <nr>
+python3 scripts/betrodd_text.py pr <nr>
 ```
+
+Skrivningarna har `--silent` eller `--jq`, eftersom GitHub annars svarar med hela objektet, där
+text från andra kan stå (beslut R9). `betrodd_text.py kort` och `status` använder GraphQL och
+fungerar inte här. Korten flyttas utanför sandlådan.
 
 Ett anrop som inte är tillåtet får svaret 401 *Bad credentials*. Det betyder att proxyn inte
 lade på någon token, inte att inloggningen är trasig. Försök inte gå runt det.

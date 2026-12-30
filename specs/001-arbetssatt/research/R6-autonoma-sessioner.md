@@ -14,8 +14,8 @@ Del av [research för 001-arbetssatt](../research.md).
    (`scripts/agentprojekt.py`). Kärnans skydd står i koden (`scripts/agentskyddat.py`) och
    gäller i alla projekt: specarna, constitution, Spec Kits tillägg
    (`.specify/extensions.yml` och `.specify/extensions/`), `.claude/`, `.github/`, `agent/`,
-   `.mcp.json`, skyddsskripten och `Makefile`. Går inställningen inte att läsa nekar hooken
-   alla anrop.
+   `.mcp.json`, skyddsskripten, listan och skripten för betrodd text (R9) och
+   `Makefile`. Går inställningen inte att läsa nekar hooken alla anrop.
 3. Sandlådan skrivskyddar kärnan och projektets skyddade filer, och en `PreToolUse`-hook
    (`scripts/agentskydd.py`) nekar förstörande kommandon, skrivning till skyddade filer, nya
    beroenden och kommandon som når ut ur sessionen, med ett skäl som agenten kan agera på.

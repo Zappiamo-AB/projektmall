@@ -58,6 +58,9 @@ skapas samtidigt med `/speckit-specify` så att boarden visar vad som ska byggas
       `AGENT_APP` med appens namn, kontrollen *Ägarens godkännande* krävd i rulesetet efter
       första mergen, 1Password-valvet med tjänstekontot, och skydden prövade med en session
       som försöker skriva en skyddad fil och nå en värd utanför listan
+- [ ] `config/betrodda.toml` (R9): ägarens inloggningsnamn hos GitHub, appen som `<namn>[bot]`,
+      markörerna och boardens ägare och nummer. `python3 scripts/betrodd_text.py lista` visar
+      titlarna, och `gh issue list` nekas i en ny session
 - [ ] Automatisk borttagning av grenar efter merge
 - [ ] CodeScene kopplat, MCP installerad och sessionen omstartad. Kontrollera att CodeScene stöder projektets språk
 - [ ] `Makefile` med `install`, `check`, `test` och `e2e`, oavsett språk
@@ -85,7 +88,8 @@ skapas samtidigt med `/speckit-specify` så att boarden visar vad som ska byggas
 - [ ] Första PR:n har fått en agentgranskning i CI, och `konflikter.yml` har kört utan fel
 - [ ] Första mergen med "Klara uppgifter" har bockats av i `tasks.md` och fått framdriften på
       boarden; squash som standard
-- [ ] `.claude/settings.json` med läsande kommandon och projektets verktyg tillåtna (inte python3/node)
+- [ ] `.claude/settings.json`: hooken för betrodd text (R9) är kvar, och projektet har lagt till
+      läsande kommandon och sina verktyg som tillåtna (inte python3/node)
 - [ ] Låsta beroenden; `make check` går att köra i en ny worktree
 - [ ] E2E-tester i mobil viewport
 - [ ] CI-tider mätta och cache för tunga steg

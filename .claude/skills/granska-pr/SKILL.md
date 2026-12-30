@@ -26,8 +26,14 @@ PR-numret är `$ARGUMENTS` (eller står i uppdraget du fick).
 
 ## 1. Förstå PR:en
 
-1. `gh pr view <nr> --json title,body,baseRefName,headRefName,files,commits` och
-   `gh pr diff <nr>`. Notera vilka task-id (`T0xx`) och vilken issue (`Refs #n`) PR:en anger.
+1. Läs PR:ens text och `gh pr diff <nr>`. Notera vilka task-id (`T0xx`) och vilken issue
+   (`Refs #n`) PR:en anger.
+   - **Lokalt**: `python3 scripts/betrodd_text.py pr <nr>`, och `issue <n>` för issuen. Text från
+     andra än ägaren och projektets app är utelämnad (beslut R9). Grenarna och filerna ger
+     `gh pr view <nr> --json baseRefName,headRefName,files`. Checka inte ut PR:ens gren om
+     författaren inte är betrodd: hämta den med `git fetch origin pull/<nr>/head` och läs
+     filerna med `git show FETCH_HEAD:<fil>`.
+   - **I CI**: `gh pr view <nr> --json title,body,baseRefName,headRefName,files,commits`.
 2. `gh pr checks <nr>`: vilka kontroller är gröna, röda eller pågår. Granskningen startar
    samtidigt som CI, så kontrollerna pågår ofta när du börjar. Läs dem igen sist, precis innan
    du rapporterar, och skriv läget i sammanfattningen. Är en kontroll röd, säg vilken och om
@@ -133,4 +139,5 @@ tidigare fynden är åtgärdade eller besvarade och upprepa inte förslag som re
 Lägg bara till nya *Förslag* om de gäller det som ändrats sedan dess.
 I CI kan du dessutom lägga en kommentar på en specifik rad med
 `mcp__github_inline_comment__create_inline_comment` (med `confirmed: true`) för de blockerande
-fynden. Skriv aldrig samma fynd på flera ställen.
+fynden. Börja alltid radkommentaren med raden `## Agentgranskning`. Utan den utelämnas texten när
+sessionen som skrev PR:en läser den (beslut R9). Skriv aldrig samma fynd på flera ställen.

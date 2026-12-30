@@ -1,10 +1,11 @@
 """Det som en autonom session inte får skriva: kärnan och projektets egna tillägg.
 
 Kärnan är skyddad i alla projekt: specarna, constitution, Spec Kits tillägg, `.claude/`,
-`.github/`, `agent/`, skripten som skyddar sessionen, `Makefile` och grindarna med
-baslinjerna och adaptrarna. Projektets egna skyddade filer och kataloger
-står i `agent/projekt.json` (scripts/agentprojekt.py). Hooken (scripts/agentskydd.py) nekar
-skrivningar i allt detta, och profilen (scripts/agentprofil.py) skrivskyddar det i sandlådan.
+`.github/`, `agent/`, skripten som skyddar sessionen, skripten för betrodd text med listan
+över avsändare, `Makefile` och grindarna med baslinjerna och adaptrarna. Projektets egna
+skyddade filer och kataloger står i `agent/projekt.json` (scripts/agentprojekt.py). Hooken
+(scripts/agentskydd.py) nekar skrivningar i allt detta, och profilen (scripts/agentprofil.py)
+skrivskyddar det i sandlådan.
 
 Katalogerna ovanför det skyddade (`overkataloger`) ska stå kvar där de är. Det oskyddade i dem
 går att skriva. Hooken och profilen använder samma lista.
@@ -55,6 +56,15 @@ KARNANS_FILER = (
     "scripts/agentprofil.py",
     "scripts/subagentskydd.py",
     "scripts/omradesskydd.py",
+    # Listan över betrodda avsändare, skriptet som läser deras text och hooken (beslut R9). En
+    # session får inte lägga till en avsändare eller öppna en annan väg till texten.
+    "config/betrodda.toml",
+    "scripts/betrodd_boarden.py",
+    "scripts/betrodd_hamtning.py",
+    "scripts/betrodd_hook.py",
+    "scripts/betrodd_kommando.py",
+    "scripts/betrodd_text.py",
+    "scripts/betrodda_avsandare.py",
     # `make check` är projektets gemensamma gränssnitt för alla kontroller.
     "Makefile",
     # Grindarna, deras inställning och baslinjerna (beslut R8). En session får inte sänka
