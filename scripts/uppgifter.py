@@ -81,10 +81,12 @@ KLARA_RAD = re.compile(
     r"^(?:\*\*Klara uppgifter\*\*:|(?:\*\*)?Klara uppgifter:(?:\*\*)?)(.*)$",
     re.MULTILINE | re.IGNORECASE,
 )
-# En rad som börjar med orden i vilken form som helst, också efter tecken som `- `, `> ` och `__`
-# eller ett listnummer. Längre ord som "uppgifterna" räknas inte.
+# En rad som börjar med orden i vilken form som helst, också efter en ikryssad ruta (`- [x] `),
+# listnummer (`- 1. `) och tecken som `> ` och `__`, i valfri ordning. Längre ord som
+# "uppgifterna" räknas inte. Alternativen före orden får inte överlappa: då kan en lång rad
+# delas upp på många sätt, och sökningen hänger sig.
 RAD_MED_ORDEN = re.compile(
-    r"^(?:\d+[.)])?(?:[^\w\n]|_)*Klara uppgifter(?![^\W_]).*$", re.MULTILINE | re.IGNORECASE
+    r"^(?:\[x\]|\d+[.)]|[^\w\n]|_)*Klara uppgifter(?![^\W_]).*$", re.MULTILINE | re.IGNORECASE
 )
 # Texten är fast: PR-texten kan innehålla egna arbetsflödeskommandon och skrivs därför inte ut.
 VARNING_ANNAN_FORM = (
