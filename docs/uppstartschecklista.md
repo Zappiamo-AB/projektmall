@@ -88,7 +88,8 @@ skapas samtidigt med `/speckit-specify` så att boarden visar vad som ska byggas
 - [ ] Första PR:n har fått en agentgranskning i CI, och `konflikter.yml` har kört utan fel
 - [ ] Första mergen med "Klara uppgifter" har bockats av i `tasks.md` och fått framdriften på
       boarden; squash som standard
-- [ ] `.claude/settings.json` med läsande kommandon och projektets verktyg tillåtna (inte python3/node)
+- [ ] `.claude/settings.json`: hooken för betrodd text (R9) är kvar, och projektet har lagt till
+      läsande kommandon och sina verktyg som tillåtna (inte python3/node)
 - [ ] Låsta beroenden; `make check` går att köra i en ny worktree
 - [ ] E2E-tester i mobil viewport
 - [ ] CI-tider mätta och cache för tunga steg

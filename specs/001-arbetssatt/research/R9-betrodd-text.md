@@ -26,12 +26,15 @@ Del av [research för 001-arbetssatt](../research.md).
    - `gh issue` och `gh pr` med `view`, `list` och `status`, utan `--json`, med ett textfält
      eller med `--comments`. Flaggor före underkommandot, som `gh pr -R <repo> view`, ändrar
      inte svaret.
-   - `gh status`, `gh search`, `gh project item-list` och `gh project item-view`.
-   - `gh api` som läser en ändpunkt med issues, PR:er, kommentarer, granskningar, händelser,
-     aviseringar, sökning eller GraphQL, och `gh api` som skriver dit utan `--silent` eller
-     `--jq`, eftersom GitHub svarar med hela objektet. GraphQL nekas alltid, eftersom en
-     skrivning där också kan läsa. `DELETE` räknas som en skrivning, eftersom till exempel
-     *Remove sub-issue* svarar med issuen.
+   - `gh status`, `gh search`, `gh discussion`, `gh project item-list` och
+     `gh project item-view`.
+   - `gh run list` utan `--json`, och fältet `displayTitle`, eftersom körningens titel är
+     PR:ens.
+   - `gh api` som läser en ändpunkt med issues, PR:er, diskussioner, kommentarer, granskningar,
+     händelser, aviseringar, sökning, boardens kort, körningar eller GraphQL, och `gh api` som
+     skriver dit utan `--silent` eller `--jq`, eftersom GitHub svarar med hela objektet. GraphQL
+     nekas alltid, eftersom en skrivning där också kan läsa. `DELETE` räknas som en skrivning,
+     eftersom till exempel *Remove sub-issue* svarar med issuen.
    - `WebFetch`, `curl` och `wget` mot samma sidor och ändpunkter.
 4. **Hooken tolkar inte hela skalet.** Ett enkelt kommando prövas ord för ord, och `gh` inom
    citattecken är då bara text. Har kommandot något som kan gömma ett annat kommando, till exempel
@@ -48,7 +51,8 @@ Del av [research för 001-arbetssatt](../research.md).
    PR:ens utcheckning och hooken skulle köra PR:ens kod.
 6. **Hooken är ett skyddsräcke mot misstag, inte en gräns.** Kända rester:
    - Kod, filer och diffar i en PR, och loggar från CI, läses ofiltrerade.
-   - Hooken prövar inte vad `--jq` väljer ut ur svaret på en skrivning.
+   - Hooken prövar inte vad `--jq` väljer ut ur svaret på en skrivning, eller flaggor som
+     står efter en `$(…)`.
    - Webbläsare, MCP-servrar och andra klienter prövas inte.
    - Ett kommando som byggs ihop så att `gh` inte syns, eller som står i ett skript, prövas inte.
    - Den som har skrivrätt i repot kan redigera en betrodd avsändares text.
