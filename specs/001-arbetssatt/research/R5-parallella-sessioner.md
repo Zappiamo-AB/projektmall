@@ -7,7 +7,10 @@ Del av [research för 001-arbetssatt](../research.md).
 1. Varje session arbetar i en egen worktree under en gemensam katalog och i ett eget filområde.
 2. Bocka inte av i `tasks.md` i PR:en. Skriv `Klara uppgifter: T001, T002` i beskrivningen, så
    bockar CI av efter merge (`.github/workflows/bocka-av.yml`). Samma arbetsflöde skriver
-   framdriften i fasernas issues och på boarden.
+   framdriften i fasernas issues och på boarden. Rubriken får stå i fetstil, med kolonet
+   innanför eller utanför (`**Klara uppgifter:**` och `**Klara uppgifter**:`). En rad som
+   börjar med orden i en annan form, till exempel i en lista eller utan kolon, bockas inte av
+   utan ger en varning i körningen, och jobbet förblir grönt (issue #52).
 3. Alla löpnummer (uppgifter, beslut, krav, scenarier) tas från ett gemensamt
    reservationsverktyg som räknar med alla specar, och en CI-kontroll fäller dubbletter i öppna
    PR:er. Uppgifts-id tas med `python3 scripts/uppgifter.py nasta`, som räknar med `main`,

@@ -29,9 +29,11 @@ som tar samma nummer ändrar samma rader i `spec.md`, så git ger en textkonflik
 
 `bocka-av` körs av `.github/workflows/bocka-av.yml` efter merge. Den läser raden
 `Klara uppgifter: T169, T170` i PR-texten (miljövariabeln `PR_TEXT`) och bockar av uppgifterna
-i `specs/*/tasks.md`. Raden får ha fetstil som i PR-mallen (`**Klara uppgifter:**`), och id
-i en HTML-kommentar (`<!-- … -->`) räknas inte. Bara arbetsflödet skriver avbockningar, så de
-kan inte ge konflikter:
+i `specs/*/tasks.md`. Raden får ha fetstil, med kolonet i den som i PR-mallen
+(`**Klara uppgifter:**`) eller efter den (`**Klara uppgifter**:`), och id i en HTML-kommentar
+(`<!-- … -->`) räknas inte. En rad som börjar med orden i en annan form, till exempel i en lista
+eller utan kolon, bockar inte av något och ger en `::warning::`. Bara arbetsflödet skriver
+avbockningar, så de kan inte ge konflikter:
 
     PR_TEXT="Klara uppgifter: T169" python3 scripts/uppgifter.py bocka-av
 
@@ -73,10 +75,25 @@ DOPT_FRAN_I_DIFF = re.compile(r"^rename from (.+)$", re.MULTILINE)
 DIFFENS_FILER = re.compile(r"^diff --git ", re.MULTILINE)
 CITERAD_SOKVAG = re.compile(r'".*"')
 OPPEN_UPPGIFT = r"^- \[ \] {id}\b"
-# Raden står med fetstil i PR-mallen: `**Klara uppgifter:** T001`.
-KLARA_RAD = re.compile(r"^(?:\*\*)?Klara uppgifter:(?:\*\*)?(.*)$", re.MULTILINE | re.IGNORECASE)
+# Raden står med fetstil i PR-mallen: `**Klara uppgifter:** T001`. Kolonet får också stå efter
+# fetstilen: `**Klara uppgifter**: T001`.
+KLARA_RAD = re.compile(
+    r"^(?:\*\*Klara uppgifter\*\*:|(?:\*\*)?Klara uppgifter:(?:\*\*)?)(.*)$",
+    re.MULTILINE | re.IGNORECASE,
+)
+# En rad som börjar med orden i vilken form som helst, också efter tecken som `- `, `> ` och `__`
+# eller ett listnummer. Längre ord som "uppgifterna" räknas inte.
+RAD_MED_ORDEN = re.compile(
+    r"^(?:\d+[.)])?(?:[^\w\n]|_)*Klara uppgifter(?![^\W_]).*$", re.MULTILINE | re.IGNORECASE
+)
+# Texten är fast: PR-texten kan innehålla egna arbetsflödeskommandon och skrivs därför inte ut.
+VARNING_ANNAN_FORM = (
+    "::warning::En rad i PR-texten börjar med orden Klara uppgifter i en form som inte känns "
+    "igen, så inget på raden bockas av. Skriv den så här, först på raden: "
+    "Klara uppgifter: T001, T002"
+)
 # En HTML-kommentar på raden räknas inte, så att id:t i PR-mallens kommentar inte bockas av.
-# En kommentar som inte stängs på raden räcker till radens slut (`utan_kommentarer`).
+# En kommentar som inte stängs räcker till textens slut (`utan_kommentarer`).
 KOMMENTAR_START = "<!--"
 KOMMENTAR_SLUT = "-->"
 UPPGIFTS_ID = re.compile(r"\bT\d+\b")
@@ -310,18 +327,19 @@ def nasta_researchnummer(filer: Iterable[str]) -> str:
     return f"R{max(tal, default=0) + 1}"
 
 
-def utan_kommentarer(rad: str) -> str:
-    """Raden utan HTML-kommentarerna. En kommentar som inte stängs räcker till radens slut."""
+def utan_kommentarer(text: str, ersattning: str = "") -> str:
+    """Texten med `ersattning` i stället för varje HTML-kommentar. En kommentar som inte stängs
+    räcker till textens slut."""
     delar: list[str] = []
     plats = 0
-    while (start := rad.find(KOMMENTAR_START, plats)) != -1:
-        delar.append(rad[plats:start])
-        slut = rad.find(KOMMENTAR_SLUT, start + len(KOMMENTAR_START))
+    while (start := text.find(KOMMENTAR_START, plats)) != -1:
+        delar.append(text[plats:start])
+        slut = text.find(KOMMENTAR_SLUT, start + len(KOMMENTAR_START))
         if slut == -1:
-            return "".join(delar)
+            return ersattning.join(delar)
         plats = slut + len(KOMMENTAR_SLUT)
-    delar.append(rad[plats:])
-    return "".join(delar)
+    delar.append(text[plats:])
+    return ersattning.join(delar)
 
 
 def klara_uppgifter(pr_text: str) -> list[str]:
@@ -332,6 +350,17 @@ def klara_uppgifter(pr_text: str) -> list[str]:
         id_pa_raden = UPPGIFTS_ID.findall(utan_kommentarer(rad))
         id_lista += [id_ for id_ in id_pa_raden if id_ not in id_lista]
     return id_lista
+
+
+def rader_i_annan_form(pr_text: str) -> list[str]:
+    """Raderna som börjar med orden Klara uppgifter men som `klara_uppgifter` inte läser.
+
+    En kommentar blir ett mellanslag, så att en rad som börjar med en kommentar inte ser ut som
+    en godtagen rad.
+    """
+    synlig_text = utan_kommentarer(pr_text, " ")
+    raderna = RAD_MED_ORDEN.findall(synlig_text)
+    return [rad for rad in raderna if not KLARA_RAD.match(rad)]
 
 
 def bocka_av(text: str, id_lista: list[str]) -> tuple[str, list[str]]:
@@ -579,7 +608,10 @@ def _kontrollera_research() -> None:
 
 
 def _bocka_av() -> None:
-    id_lista = klara_uppgifter(os.environ.get("PR_TEXT", ""))
+    pr_text = os.environ.get("PR_TEXT", "")
+    for _ in rader_i_annan_form(pr_text):
+        print(VARNING_ANNAN_FORM)
+    id_lista = klara_uppgifter(pr_text)
     if not id_lista:
         print("PR-texten har ingen rad 'Klara uppgifter: ...'. Inget att bocka av.")
         return

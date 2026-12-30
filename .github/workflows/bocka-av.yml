@@ -85,6 +85,8 @@ jobs:
             echo "::notice::Måtten från #$PR saknas (ingen artefakt matt), så docs/matt/historik.json får ingen rad."
             echo "Historiken fick ingen rad: måtten från #$PR saknas." >> "$GITHUB_STEP_SUMMARY"
           fi
+      # Sparar deploy-nyckeln, till skillnad från de andra utcheckningarna: pushen i nästa steg
+      # behöver den. Undantaget står i UNDANTAGEN i tests/unit/test_utcheckningarna.py.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: steps.pr.outputs.nummer != '' && env.HAR_NYCKEL == 'true'
         with:
@@ -134,6 +136,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: main
+          persist-credentials: false
       - name: Skriv framdriften i fasernas issues
         env:
           GH_TOKEN: ${{ github.token }}
