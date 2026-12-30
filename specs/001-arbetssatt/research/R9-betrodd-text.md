@@ -29,15 +29,18 @@ Del av [research för 001-arbetssatt](../research.md).
    - `gh search`, `gh project item-list` och `gh project item-view`.
    - `gh api` som läser en ändpunkt med issues, PR:er, kommentarer, granskningar, händelser,
      aviseringar, sökning eller GraphQL, och `gh api` som skriver dit utan `--silent` eller
-     `--jq`, eftersom GitHub svarar med hela objektet.
+     `--jq`, eftersom GitHub svarar med hela objektet. GraphQL nekas alltid, eftersom en
+     skrivning där också kan läsa. `DELETE` räknas som en skrivning, eftersom till exempel
+     *Remove sub-issue* svarar med issuen.
    - `WebFetch`, `curl` och `wget` mot samma sidor och ändpunkter.
 4. **Hooken tolkar inte hela skalet.** Ett enkelt kommando prövas ord för ord, och `gh` inom
-   citattecken är då bara text. Har kommandot något som kan gömma ett annat kommando, till
-   exempel `$(…)`, backtick, en heredoc, `eval`, `bash -c` eller ett rör till ett skal, tillåts
-   det bara om varje `gh` i texten följs av en känd tillåten form. Det som inte går att läsa
-   nekas, till exempel ett öppet citattecken eller en ändpunkt med en variabel. Falska träffar
-   är priset, till exempel en heredoc som nämner `gh pr view`. Texten skrivs då i en fil
-   (`--body-file`, `git commit -F`). Ett kommando utan `gh`, `curl` och `wget` prövas inte.
+   citattecken är då bara text. Har kommandot något som kan gömma ett annat kommando, till exempel
+   `$(…)`, backtick, en heredoc, `eval`, `bash -c`, ett rör till ett skal eller en kommentar
+   (`#`), tillåts det bara om varje `gh` i texten följs av en känd tillåten form. Det som inte går
+   att läsa nekas, till exempel ett öppet citattecken eller en ändpunkt med en variabel, också vid
+   en skrivning. Falska träffar är priset, till exempel en heredoc som nämner `gh pr view`. Texten
+   skrivs då i en fil (`--body-file`, `git commit -F`). Ett kommando utan `gh`, `curl` och `wget`
+   prövas inte.
 5. **Inkopplingen.** Hooken står i `.claude/settings.json` och gäller huvudsessionen och
    subagenterna. Kraschar den nekas anropet. I en autonom session gör `scripts/agentskydd.py`
    samma kontroll från klonen av `main`, så att en gren inte kan ändra den, och listan, skriptet
