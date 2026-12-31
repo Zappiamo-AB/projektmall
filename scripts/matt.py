@@ -2,13 +2,13 @@
 
 CI räknar fram måtten med `scripts/matt_insamling.py` i jobbet *Projektets kontroller* och
 sparar dem som artefakten `matt`. Jobbet *Måtten i PR:en* kör det här skriptet från `main` och
-skriver en kommentar på PR:en med en tabell och trendgrafer i Mermaid. Kommentaren har en dold
-markör, så att nästa push uppdaterar samma kommentar. *Bocka av* lägger efter varje merge till
-en rad i `docs/matt/historik.json` med måtten från PR:ens sista körning. Står merge-commiten
-redan i historiken, till exempel när *Bocka av* körs igen för samma merge, läggs ingen ny rad
-till, och `historik` skriver det på standard fel. Ett mått som saknas är
-`null` och står som "saknas". Måtten kommer från PR:ens kod, så bara tal och `null` för de
-kända måtten tas emot.
+skriver en kommentar på PR:en med en tabell och trendgrafer i Mermaid. Kommentaren börjar med
+en dold markör, så att nästa push uppdaterar samma kommentar. *Bocka av* lägger efter varje
+merge till en rad i `docs/matt/historik.json` med måtten från PR:ens sista körning. Står
+merge-commiten redan i historiken, till exempel när *Bocka av* körs igen för samma merge, läggs
+ingen ny rad till, och `historik` skriver det på standard fel. Ett mått som saknas är `null` och
+står som "saknas". Måtten kommer från PR:ens kod, så bara tal och `null` för de kända måtten tas
+emot.
 
 Kommandona:
 
@@ -36,7 +36,8 @@ HISTORIKEN = Path("docs") / "matt" / "historik.json"
 MARKOR = "<!-- projektmall-matt: täckning och arkitektur -->"
 FONSTRET = 20  # mergar i trenden
 SAKNAS = "saknas"
-# Bara kommentarer från CI räknas, så att en kopierad markör inte tar över.
+# Bara kommentarer från CI som börjar med markören räknas, så att en kopierad eller citerad
+# markör inte tar över.
 CI_ANVANDAREN = "github-actions[bot]"
 
 Varde = float | int | None
@@ -44,27 +45,36 @@ Varde = float | int | None
 
 @dataclass(frozen=True)
 class Matt:
-    """Ett mått i kommentaren: nyckeln i historiken, namnet i tabellen och grafen det ritas i."""
+    """Ett mått i kommentaren: nyckeln i historiken, namnet i tabellen och grafen det ritas i.
+    Ett mått med en graf har också linjens namn, som är kort och unikt inom grafen."""
 
     nyckel: str
     namn: str
     procent: bool = False
     graf: str | None = None
+    linje: str = ""
 
 
 TACKNINGEN = "tackning"
 ARKITEKTUREN = "arkitektur"
 
 MATTEN = (
-    Matt("tackning", "Täckning, grindens nivåer (grindens tal)", True, TACKNINGEN),
-    Matt("tackning_alla", "Täckning, alla nivåer", True, TACKNINGEN),
+    Matt(
+        "tackning", "Täckning, grindens nivåer (grindens tal)", True, TACKNINGEN, "Grindens nivåer"
+    ),
+    Matt("tackning_alla", "Täckning, alla nivåer", True, TACKNINGEN, "Alla nivåer"),
     Matt("scenarier_med_test", "Acceptansscenarier med test"),
     Matt("luckor", "Acceptansscenarier utan test (luckor)"),
     Matt("avvikelser", "Avvikelser i kravmatrisen"),
-    Matt("cykler", "Cykler mellan kontexter", graf=ARKITEKTUREN),
-    Matt("beroenden", "Beroenden mellan kontexter", graf=ARKITEKTUREN),
-    Matt("par", "Par i olika kontexter som ändras ihop", graf=ARKITEKTUREN),
-    Matt("dubbletter", "Dubblerade block", graf=ARKITEKTUREN),
+    Matt("cykler", "Cykler mellan kontexter", graf=ARKITEKTUREN, linje="Cykler"),
+    Matt("beroenden", "Beroenden mellan kontexter", graf=ARKITEKTUREN, linje="Beroenden"),
+    Matt(
+        "par",
+        "Par i olika kontexter som ändras ihop",
+        graf=ARKITEKTUREN,
+        linje="Par som ändras ihop",
+    ),
+    Matt("dubbletter", "Dubblerade block", graf=ARKITEKTUREN, linje="Dubbletter"),
 )
 NYCKLARNA = {matt.nyckel for matt in MATTEN}
 
@@ -143,24 +153,26 @@ def punkterna(
     return _med_forsta_kanda(fonstret)
 
 
-def _linjen(punkter: list[Varde]) -> str:
-    return "    line [" + ", ".join(str(punkt) for punkt in punkter) + "]"
+def _linjen(namn: str, punkter: list[Varde]) -> str:
+    """Linjen med sitt namn, som Mermaid visar i grafens förklaring."""
+    return f'    line "{namn}" [' + ", ".join(str(punkt) for punkt in punkter) + "]"
 
 
 def grafen(graf: str, matten: dict[str, Varde], historiken: list[dict[str, Any]]) -> list[str]:
     """En graf i Mermaid med en linje per mått: mergarna i fönstret och PR:ens värde sist.
-    Ett mått som saknas i alla punkter får ingen linje."""
+    Linjen och raden under grafen har samma namn. Ett mått som saknas i alla punkter får
+    ingen linje."""
     titeln, y_axeln = GRAFERNA[graf]
     kategorier = [f'"#{rad["pr"]}"' for rad in historiken[-FONSTRET:]] + ['"PR"']
     linjerna = {
-        matt.namn: punkterna(matt, matten, historiken) for matt in MATTEN if matt.graf == graf
+        matt.linje: punkterna(matt, matten, historiken) for matt in MATTEN if matt.graf == graf
     }
     linjerna = {namn: punkter for namn, punkter in linjerna.items() if punkter[0] is not None}
     if not linjerna:
         return [f"{titeln}: inga mått att visa."]
     rader = ["```mermaid", "xychart-beta", f'    title "{titeln}"']
     rader += [f"    x-axis [{', '.join(kategorier)}]", f"    {y_axeln}"]
-    rader += [_linjen(punkter) for punkter in linjerna.values()]
+    rader += [_linjen(namn, punkter) for namn, punkter in linjerna.items()]
     ordningen = "; ".join(linjerna)
     return [*rader, "```", f"Linjerna i ordning: {ordningen}."]
 
@@ -208,14 +220,16 @@ def kommentar(matten: dict[str, Varde], historiken: list[dict[str, Any]], lanken
 
 
 def _ar_mattens_kommentar(kommentaren: dict[str, Any]) -> bool:
-    """Sant när kommentaren har markören och är skriven av CI. En borttagen användare är `null`."""
+    """Sant när kommentaren börjar med markören och är skriven av CI. En borttagen användare är
+    `null`."""
     anvandaren = kommentaren.get("user") or {}
-    return anvandaren.get("login") == CI_ANVANDAREN and MARKOR in (kommentaren.get("body") or "")
+    texten = kommentaren.get("body") or ""
+    return anvandaren.get("login") == CI_ANVANDAREN and texten.startswith(MARKOR)
 
 
 def kommentar_att_uppdatera(kommentarerna: list[dict[str, Any]]) -> int | None:
-    """Id:t för PR:ens kommentar med markören från `github-actions[bot]`, eller None när en ny
-    ska skrivas."""
+    """Id:t för PR:ens kommentar från `github-actions[bot]` som börjar med markören, eller None
+    när en ny ska skrivas."""
     for kommentaren in kommentarerna:
         if _ar_mattens_kommentar(kommentaren):
             identitet: int = kommentaren["id"]
