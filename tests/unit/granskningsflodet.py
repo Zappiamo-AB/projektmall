@@ -1,12 +1,13 @@
 """Kör jobbet i `.github/workflows/agentgranskning.yml` på låtsas, för proven av R9 punkt 7.
 
-`kor_jobbet` går igenom stegen i ordning som GitHub gör: villkoret i `if` räknas ut, `run` körs på
+`kor_laget` går igenom stegen i ordning som GitHub gör: villkoret i `if` räknas ut, `run` körs på
 riktigt med bash i PR:ens utcheckning, och svarskoden, `GITHUB_OUTPUT` och `GITHUB_ENV` avgör
 resten av stegen. `gh` är `lasgh.py`. Undantagen är:
 
 - `actions/checkout` av `main` länkar in katalogen `main` som `main-skript/`. Utcheckningen av
   PR:en tar bort den igen, som `git clean` i den riktiga gör.
 - Steget med `anthropics/claude-code-action` körs inte. `granskad` säger om det skulle ha körts.
+  `Laget` avgör om det lyckas och vilken fil det lämnar som `execution_file`.
 - Steget `isolering` kräver sudo. Det räknas som lyckat.
 """
 
@@ -22,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from lasgh import AGAREN, REPOT, kommentarerna
+from lasgh import AGAREN, BARA_LASNING, REPOT, borttagna_etiketter, kommentarerna
 
 ROT = Path(__file__).resolve().parents[2]
 FLODET = ROT / ".github" / "workflows" / "agentgranskning.yml"
@@ -31,6 +32,8 @@ ACTIONEN = "anthropics/claude-code-action@"
 UTCHECKNINGEN = "actions/checkout@"
 
 INLOGGNINGEN = "secrets.CLAUDE_CODE_OAUTH_TOKEN"
+PRENS_REPO = "github.event.pull_request.head.repo.full_name"
+FORKEN = "nagon-annan/projektet"
 
 # Händelsen: PR 21 blir klar för granskning, och inloggningen till Claude finns.
 HANDELSEN = {
@@ -40,6 +43,7 @@ HANDELSEN = {
     "github.event.number": "21",
     "github.event.pull_request.number": "21",
     "github.event.pull_request.user.login": AGAREN,
+    PRENS_REPO: REPOT,
     INLOGGNINGEN: "prov-inloggning",
     "secrets.GITHUB_TOKEN": "prov-token",
 }
@@ -69,6 +73,32 @@ def _som_text(varde: object) -> str:
     return str(varde).lower() if isinstance(varde, bool) else str(varde)
 
 
+@dataclass(frozen=True)
+class Laget:
+    """Det som skiljer körningarna åt.
+
+    Utan `har_inloggning` saknas hemligheten, som för en PR från en fork eller Dependabot.
+    `fran_fork` ger PR:en en gren i ett annat repo och en token som bara får läsa. `etiketten`
+    gör händelsen till `labeled`. `utskriften` är innehållet i filen som granskaren lämnar, och
+    utan den lämnas ingen fil."""
+
+    har_inloggning: bool = True
+    fran_fork: bool = False
+    etiketten: str = ""
+    utskriften: str = ""
+    granskaren_lyckas: bool = True
+
+    def namnen(self) -> dict[str, str]:
+        namnen = dict(HANDELSEN)
+        if not self.har_inloggning:
+            del namnen[INLOGGNINGEN]
+        if self.fran_fork:
+            namnen[PRENS_REPO] = FORKEN
+        if self.etiketten:
+            namnen |= {"github.event.action": "labeled", "github.event.label.name": self.etiketten}
+        return namnen
+
+
 @dataclass
 class Jobbet:
     """Läget i jobbet. Ett namn som saknas i `namnen` är tomt, som hos GitHub."""
@@ -76,7 +106,8 @@ class Jobbet:
     pr: Path
     main: Path
     gh: Path
-    namnen: dict[str, str] = field(default_factory=lambda: dict(HANDELSEN))
+    laget: Laget
+    namnen: dict[str, str]
     miljon: dict[str, str] = field(default_factory=dict)
     misslyckat: bool = False
     granskad: bool = False
@@ -85,6 +116,10 @@ class Jobbet:
     @property
     def kommentarerna(self) -> list[dict[str, str]]:
         return kommentarerna(self.pr.parent)
+
+    @property
+    def borttagna_etiketter(self) -> list[dict[str, str]]:
+        return borttagna_etiketter(self.pr.parent)
 
     def _oversatt(self, ordet: str) -> str:
         """Ett ord i GitHubs uttryck som Python. Tal jämförs som text."""
@@ -186,12 +221,22 @@ def _checka_ut(jobbet: Jobbet, installningarna: dict[str, Any]) -> None:
         malet.symlink_to(jobbet.main, target_is_directory=True)
 
 
+def _granska(jobbet: Jobbet, steget: dict[str, Any]) -> bool:
+    """Filen ligger i runnerns tillfälliga katalog, också när granskaren misslyckas."""
+    jobbet.granskad = True
+    if jobbet.laget.utskriften:
+        filen = jobbet.pr.parent / "claude-execution-output.json"
+        filen.write_text(jobbet.laget.utskriften, encoding="utf-8")
+        jobbet.namnen[f"steps.{steget.get('id')}.outputs.execution_file"] = str(filen)
+    return jobbet.laget.granskaren_lyckas
+
+
 def _utfor(jobbet: Jobbet, steget: dict[str, Any]) -> bool:
     """Om steget lyckades."""
     if "run" in steget:
         return steget.get("id") == "isolering" or _kor_skalet(jobbet, steget)
     if steget["uses"].startswith(ACTIONEN):
-        jobbet.granskad = True
+        return _granska(jobbet, steget)
     if steget["uses"].startswith(UTCHECKNINGEN):
         _checka_ut(jobbet, steget.get("with", {}))
     return True
@@ -207,13 +252,15 @@ def _kor_steget(jobbet: Jobbet, steget: dict[str, Any]) -> None:
 def kor_jobbet(
     katalog: Path, gh: Path, svaren: dict[str, Any], har_inloggning: bool = True
 ) -> Jobbet:
-    """Kör jobbet för PR 21. `katalog/pr` är PR:ens utcheckning, och `katalog/main` är `main`.
+    """Kör jobbet när PR 21 blir klar för granskning."""
+    return kor_laget(katalog, gh, svaren, Laget(har_inloggning=har_inloggning))
 
-    Utan `har_inloggning` saknas hemligheten, som för en PR från en fork eller Dependabot."""
-    (katalog / "svar.json").write_text(json.dumps(svaren), encoding="utf-8")
-    jobbet = Jobbet(pr=katalog / "pr", main=katalog / "main", gh=gh)
-    if not har_inloggning:
-        del jobbet.namnen[INLOGGNINGEN]
+
+def kor_laget(katalog: Path, gh: Path, svaren: dict[str, Any], laget: Laget) -> Jobbet:
+    """Kör jobbet för PR 21. `katalog/pr` är PR:ens utcheckning, och `katalog/main` är `main`."""
+    behorigheten = BARA_LASNING if laget.fran_fork else {}
+    (katalog / "svar.json").write_text(json.dumps(svaren | behorigheten), encoding="utf-8")
+    jobbet = Jobbet(katalog / "pr", katalog / "main", gh, laget, laget.namnen())
     jobbet.pr.mkdir(exist_ok=True)
     jobbet.satt_miljon(_jobbet().get("env", {}))
     for steget in _jobbet()["steps"]:

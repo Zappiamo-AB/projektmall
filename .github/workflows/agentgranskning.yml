@@ -16,7 +16,10 @@
 #
 # En PR från en fork eller Dependabot får ingen kommentar: GitHub skickar inga hemligheter, och
 # jobbets token får bara läsa. Kontrollen körs då inte, utan körningen får en varning som hänvisar
-# till /granska-pr. Detsamma händer när hemligheten inte är inlagd i repot.
+# till /granska-pr. Detsamma händer när hemligheten inte är inlagd i repot. På en PR från en fork
+# ligger etiketten `granska-igen` kvar, eftersom token inte får ta bort den.
+#
+# Loggen visar granskarens använda och nekade kommandon, men inte verktygens svar.
 name: Agentgranskning
 
 on:
@@ -133,6 +136,7 @@ jobs:
         run: echo "::warning::bubblewrap gick inte att installera, ingen agentgranskning av appens PR."
 
       - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
+        id: granskaren
         if: >-
           env.HAR_TOKEN == 'true' && steps.betrodd.outputs.granska == 'ja' &&
           (steps.isolering.outcome == 'success' ||
@@ -186,8 +190,21 @@ jobs:
             --disallowedTools "Read(//proc/**),Read(//sys/**),Read(//home/runner/work/_temp/**),Read(//home/runner/.gitconfig),Read(//home/runner/.git-credentials),Read(//home/runner/.netrc),Read(//home/runner/.config/**),Read(//home/runner/.ssh/**),Bash(git *--output*),Bash(git *--no-index*)"
             --allowedTools "Read(./**),Glob,Grep,Bash(python3 -E -s main-skript/scripts/betrodd_text.py pr:*),Bash(python3 -E -s main-skript/scripts/betrodd_text.py issue:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh pr comment:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),mcp__github_inline_comment__create_inline_comment"
 
+      # Körs också när granskaren har misslyckats, och ett fel här fäller inte jobbet. Skriptet
+      # tas från main och maskerar nycklar. Action:ens show_full_output och display_report används
+      # inte, eftersom de också visar verktygens svar.
+      - name: Visa granskarens använda och nekade kommandon
+        if: always() && steps.granskaren.outputs.execution_file != ''
+        continue-on-error: true
+        env:
+          FILEN: ${{ steps.granskaren.outputs.execution_file }}
+        run: python3 -I main-skript/scripts/granskarens_kommandon.py "$FILEN"
+
+      # Bara när PR:ens gren finns i samma repo. På en PR från en fork får token bara läsa.
       - name: Ta bort etiketten granska-igen
-        if: always() && github.event.action == 'labeled'
+        if: >-
+          always() && github.event.action == 'labeled' &&
+          github.event.pull_request.head.repo.full_name == github.repository
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}

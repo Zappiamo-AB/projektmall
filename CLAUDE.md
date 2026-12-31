@@ -72,7 +72,8 @@ den här filen. Lägg projektets egna regler under "Projektet" längst ner.
 - Subagenter: uppdraget pekar ut task-id och fil:rad, verktygen följer behovet och svaret börjar
   med `Status:`. Neka bara det du kan säga vilket misstag det hindrar.
 - Ett skydd du bygger får ett prov som försöker göra det förbjudna.
-- En PR som ändrar granskningsarbetsflödet granskas inte av CI (en grön bock bevisar inget).
+- En PR som ändrar granskningsarbetsflödet räknas inte som granskad av CI, också när granskaren
+  har körts, eftersom arbetsflödet tas från PR:en (en grön bock bevisar inget).
   Gör ändringen i en liten egen PR och planera in manuell granskning.
 - Innan en lägsta verktygsversion låses: kontrollera alla maskiner, CI och Dependabot.
 - Säkerhetsfynd skrivs i ett privat dokument. I repot får de neutrala uppgifter eller

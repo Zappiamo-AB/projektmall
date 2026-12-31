@@ -17,7 +17,8 @@ Del av [research för 001-arbetssatt](../research.md).
 4. Sessionen som skrev PR:en slutför granskningsrundan själv och postar en kommentar *Rättelser
    efter agentgranskningen av <sha>*, även när inget behövde rättas. Först därefter säger den att
    PR:en kan mergas.
-5. En PR som ändrar granskningsflödet granskas inte i CI. Den görs liten och granskas manuellt.
+5. En PR som ändrar granskningsflödet räknas inte som granskad av CI, också när granskaren har
+   körts, eftersom arbetsflödet tas från PR:en. Den görs liten och granskas manuellt.
 
 **Motivering**: En granskare som inte skrev koden läser den som den är. Förgranskningen gör att
 granskningen i CI sällan hittar något nytt, och en kommentar per runda gör att ägaren ser vad
