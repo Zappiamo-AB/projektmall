@@ -97,6 +97,15 @@ def test_skripten_som_skyddar_sessionen_ar_skrivskyddade() -> None:
         assert f'(deny file-write* (literal "{WORKTREE}/scripts/{skyddat}"))' in regler
 
 
+@pytest.mark.parametrize(
+    "skriptet",
+    ["agarens_godkannande.py", "granskarens_kommandon.py", "konflikter.py", "uppgifter.py"],
+)
+def test_skripten_som_ci_kor_ar_skrivskyddade(skriptet: str) -> None:
+    """CI kör dem från `main` med rättigheter som en session inte har (#72)."""
+    assert f'(deny file-write* (literal "{WORKTREE}/scripts/{skriptet}"))' in _regler()
+
+
 def test_baslinjen_for_arkitekturgrinden_ar_skrivskyddad() -> None:
     """En autonom session får inte sänka ribban för arkitekturgrinden."""
     baslinjen = "config/arkitektur-baslinje.json"
