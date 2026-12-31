@@ -102,6 +102,8 @@ Del av [research för 001-arbetssatt](../research.md).
    `scripts/granskarens_kommandon.py <fil>`, också det från `main-skript/`, läser filen som
    action:en lämnar som `execution_file` och skriver en rad per anrop:
    `använt: <verktyg> <uppgift>` eller `nekat: <verktyg> <uppgift>`, i den ordning anropen gjordes.
+   Skriptet startas med `python3 -I`, så att Python inte letar efter moduler i skriptets egen
+   katalog. Steget körs efter granskaren, och en fil som har hamnat där ska inte kunna läsas in.
    Sist står antalen: `Använda: <antal>. Nekade: <antal>.` Nekade är anropen i slutmeddelandets
    `permission_denials`, och ett nekat anrop räknas inte som använt. Saknas slutmeddelandet, för
    att körningen avbröts, står det `Nekade: okänt, slutmeddelandet saknas.` i stället för antalet.
