@@ -3,6 +3,18 @@
 Provet läser arbetsflödena i `.github/workflows/` och samlar skripten i `scripts/` som de kör,
 också från utcheckningen av `main` i `main-skript/`, och modulerna i `scripts/` som skripten
 importerar, i flera led. Vart och ett ska vara skyddat av kärnan eller av projektets inställning.
+
+Gränsen: provet läser `run` och `with` i arbetsflödenas steg, och `import modul` och
+`from modul import x` för filer direkt i `scripts/`. Det ser inte:
+
+- skript som körs med `working-directory: scripts` eller efter `cd scripts`,
+- sökvägar i `env`,
+- `python3 -m scripts.x` och `from scripts.x import`,
+- moduler i underkataloger,
+- egna actions i `.github/actions/`,
+- skript som ett annat skript startar som process.
+
+Ett projekt som gör så för in skriptet i skyddet för hand.
 """
 
 import ast

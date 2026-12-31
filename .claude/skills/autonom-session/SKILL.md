@@ -32,8 +32,11 @@ Den här skillen säger i vilken ordning du gör saker. Den upprepar inte regler
 - Förvalet är Touch ID i 1Password. Säg till ägaren att frågan kommer. Start utan
   1Password (`--tjanstekonto-ur-miljon`, `docs/autonomt.md`, *Utan Touch ID*) bara när en
   människa uttryckligen har bett om det, och bara för den starten.
-- Läs utskriften direkt efter starten. Säg till ägaren om ingen rad börjar med
-  `start: session`. Frågan om Touch ID kan få timeout, och då startar ingen session.
+- Läs utskriften direkt efter starten, och igen tills en rad börjar med `start: session` eller
+  kommandot har avslutats. Säg till ägaren om det avslutas utan raden. Frågan om Touch ID kan få
+  timeout, och då startar ingen session. Med ett tjänstekonto kommer frågan före raden. Utan
+  tjänstekonto kan den komma efter, så kontrollera då också att kommandot fortfarande körs och
+  att utskriften inte har `Not logged in`.
 - Starta aldrig två sessioner samtidigt. Starten tar ett lås i klonen.
 
 ## 3. Bevakningen

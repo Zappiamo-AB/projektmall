@@ -54,7 +54,8 @@ lägger på dem utanför sandlådan.
      Det ger commitadressen `<id>+<app>[bot]@users.noreply.github.com`.
    - `skyddat`: det projektet inte vill att en session ändrar på egen hand, till exempel
      beroendena (`go.mod`, `Cargo.toml`, `pyproject.toml`, `uv.lock`), verktygens
-     konfiguration, domänregler och infrastrukturen.
+     konfiguration, domänregler och infrastrukturen. Skript i `scripts/` som bara projektets
+     egna arbetsflöden kör ska stå här (beslut R6 punkt 2), och ett prov fäller om de saknas.
    - `natverk.vardar`: språkets paketregister. `pypi.org` och `files.pythonhosted.org`
      behövs för arbetssättets prov (`uv run … pytest`).
    - `nono`: basprofilen för språket. `nono profile list` visar vilka som finns.
