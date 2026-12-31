@@ -13,7 +13,7 @@ I exemplen nedan är `<namn>` projektets namn i `agent/projekt.json`, till exemp
 | | |
 |---|---|
 | Skriva | sin worktree, sessionens egen katalog (ny för varje session) och gits data: `objects/`, `refs/`, `logs/` och den egna worktreens gitdata (inte andra worktrees) |
-| Läsa men inte skriva | kärnan (`.claude/`, `.github/`, `agent/`, `.mcp.json`, constitution, Spec Kits tillägg (`.specify/extensions.yml` och `.specify/extensions/`), `Makefile` och skyddsskripten i `scripts/`), projektets skyddade filer och kataloger i `agent/projekt.json` och allt annat i huvudrepots `.git`: `config`, `hooks`, `commondir`, worktreens `.git` och pekarfilerna för alla worktrees |
+| Läsa men inte skriva | kärnan (`.claude/`, `.github/`, `agent/`, `.mcp.json`, constitution, Spec Kits tillägg (`.specify/extensions.yml` och `.specify/extensions/`), `Makefile`, skyddsskripten i `scripts/` och skripten där som CI kör), projektets skyddade filer och kataloger i `agent/projekt.json` och allt annat i huvudrepots `.git`: `config`, `hooks`, `commondir`, worktreens `.git` och pekarfilerna för alla worktrees |
 | Inte flytta, byta ut eller ta bort | katalogerna ovanför det skyddade, till exempel `.specify/`, `config/`, `scripts/` och worktreens rot. Oskyddade filer i dem går att skriva. Saknas en sådan katalog kan sessionen inte skapa den. För `specs/` och specarnas kataloger gäller regeln i hooken (se *Det hooken nekar*) |
 | Inte skapa | ett eget repo (`.git`) någonstans under worktreen |
 | Inte nå | `~/.aws`, `~/.ssh`, ägarens `~/.claude`, nyckelringen, 1Password, Orca, inställningsfilen och sessionens profil |
@@ -63,7 +63,9 @@ lägger på dem utanför sandlådan.
 4. **Rulesetet `main`** kräver också kontrollen *Ägarens godkännande*
    (`.github/workflows/agarens-godkannande.yml`). Appen har skrivrätt för att kunna pusha,
    och med den går det att merga. Kontrollen är röd på en PR som appen har skapat eller
-   pushat till, tills en administratör har godkänt den senaste commiten.
+   pushat till, tills en administratör har godkänt den senaste commiten. Står en administratör
+   som författare och appen har pushat, säger kontrollen att PR:en ska stängas och att appen ska
+   öppna en ny från samma gren, eftersom GitHub inte låter författaren godkänna sin egen PR.
 5. **1Password**: ett valv för agenten med appens nyckel och en Claude-token
    (`claude setup-token`), och ett tjänstekonto som bara har läsrätt till det valvet. Lägg
    tjänstekontots token i ett annat valv, så att tjänstekontot inte kan läsa sin egen token.
@@ -219,7 +221,7 @@ Hooken är ett skyddsräcke som ger ett tydligt besked. Gränserna är sandlåda
 | Betrodd text (R9) | `gh api`, `curl`, `wget` och `WebFetch` som läser issues, PR:er, kommentarer eller granskningar, `gh api` som skriver dit utan `--silent` eller `--jq`, och kommandon med `gh` som inte går att tolka, till exempel en variabel i ändpunkten | `python3 scripts/betrodd_text.py issue\|pr <nr>`, och recepten nedan |
 | Utanför sessionen | `orca`, `op`, `aws`, `claude`, `nono`, `cdk` utom `synth`, `ls` och `doctor` | stanna och fråga ägaren |
 | Beroenden | `uv add`, `uv remove`, `npm install <paket>`, `npm uninstall` och npm:s alias för dem | stanna och fråga ägaren |
-| Skyddade filer | skrivning med filverktygen, `>`, `tee`, `sed -i`, `cp` och `ln` till filen, `mv`, `rm`, `git checkout` med flera till `specs/*/spec.md`, constitution, `.specify/extensions.yml`, `.specify/extensions/`, `.github/`, `.claude/`, `agent/`, `.mcp.json`, skyddsskripten (`scripts/agent*.py`, `scripts/subagentskydd.py`, `scripts/omradesskydd.py`), listan och skripten för betrodd text (`config/betrodda.toml`, `scripts/betrodd*.py`), `Makefile` och projektets skyddade filer och kataloger i `agent/projekt.json` | stanna och fråga ägaren |
+| Skyddade filer | skrivning med filverktygen, `>`, `tee`, `sed -i`, `cp` och `ln` till filen, `mv`, `rm`, `git checkout` med flera till `specs/*/spec.md`, constitution, `.specify/extensions.yml`, `.specify/extensions/`, `.github/`, `.claude/`, `agent/`, `.mcp.json`, skyddsskripten (`scripts/agent*.py`, `scripts/subagentskydd.py`, `scripts/omradesskydd.py`), listan och skripten för betrodd text (`config/betrodda.toml`, `scripts/betrodd*.py`), skripten som CI kör (`scripts/agarens_godkannande.py`, `scripts/granskarens_kommandon.py`, `scripts/konflikter.py`, `scripts/uppgifter.py`), `Makefile` och projektets skyddade filer och kataloger i `agent/projekt.json` | stanna och fråga ägaren |
 | Kataloger ovanför skyddade filer | `mv`, `rm`, `git mv` och `git rm` på till exempel `.specify/`, `config/`, `scripts/` eller `specs/<spec>/`, och `mv`, `cp`, `ln`, `install` och `git mv` som lägger något med en sådan katalogs namn på dess plats. `cp` av innehållet i en katalog (`src/.`, `src/`) till en sådan katalog. `git checkout`, `git restore` och `git reset` som hämtar den från en annan version än `HEAD`, till exempel `git checkout main -- config` | flytta eller ta bort enskilda filer, eller stanna och fråga ägaren |
 | Inställningen | allt, om `agent/projekt.json` inte går att läsa | rätta inställningen i en vanlig PR |
 | MCP | alla MCP-verktyg utom CodeScenes fem granskningsverktyg | – |
@@ -333,8 +335,9 @@ säkerhet, krav, arbetssättet och avvikelser från constitution, som går till 
 (skillen `autonom-session`). Svaret kommer i en ny start på samma gren, med frågan och
 svaret i uppgiften. Dialogen står i PR:ens avsnitt *Dialog med den autonoma sessionen*.
 
-**För agenten**: ställ frågan på samma sätt vem som än svarar. Öppna alltid PR:en som
-utkast, också när `make check` är grön. Förgranskningen görs efter att du har slutat, och
+**För agenten**: ställ frågan på samma sätt vem som än svarar. Öppna alltid PR:en själv, som
+utkast, också när `make check` är grön. Då står appen som författare, och ägaren kan godkänna
+PR:en. Förgranskningen görs efter att du har slutat, och
 sedan markeras PR:en som klar utanför sandlådan.
 
 ## För agenten: GitHub i en autonom session

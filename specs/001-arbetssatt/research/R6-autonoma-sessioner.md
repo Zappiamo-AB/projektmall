@@ -17,7 +17,8 @@ Del av [research för 001-arbetssatt](../research.md).
    `.mcp.json`, skyddsskripten, listan och skripten för betrodd text (R9),
    `Makefile` och skripten som CI kör: varje skript i `scripts/` som ett arbetsflöde i
    `.github/workflows/` kör, och de moduler i `scripts/` som det importerar. Sessionen får läsa och
-   köra dem, till exempel `scripts/uppgifter.py nasta`. Går inställningen inte att läsa nekar
+   köra dem, till exempel `scripts/uppgifter.py nasta`. Skript som bara projektets egna
+   arbetsflöden kör står i `agent/projekt.json`. Går inställningen inte att läsa nekar
    hooken alla anrop.
 3. Sandlådan skrivskyddar kärnan och projektets skyddade filer, och en `PreToolUse`-hook
    (`scripts/agentskydd.py`) nekar förstörande kommandon, skrivning till skyddade filer, nya

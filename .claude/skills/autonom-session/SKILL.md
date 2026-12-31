@@ -32,6 +32,8 @@ Den här skillen säger i vilken ordning du gör saker. Den upprepar inte regler
 - Förvalet är Touch ID i 1Password. Säg till ägaren att frågan kommer. Start utan
   1Password (`--tjanstekonto-ur-miljon`, `docs/autonomt.md`, *Utan Touch ID*) bara när en
   människa uttryckligen har bett om det, och bara för den starten.
+- Läs utskriften direkt efter starten. Säg till ägaren om ingen rad börjar med
+  `start: session`. Frågan om Touch ID kan få timeout, och då startar ingen session.
 - Starta aldrig två sessioner samtidigt. Starten tar ett lås i klonen.
 
 ## 3. Bevakningen
@@ -65,6 +67,10 @@ efter varje svar, inte i efterhand.
 
 ## 6. Förgranskning och klar
 
+- Sessionen öppnar själv utkastet, så att appen står som författare. Öppna det inte åt den:
+  GitHub låter inte ägaren godkänna sin egen PR, och *Ägarens godkännande* blir då röd utan att
+  ägaren kan göra den grön. Säger kontrollen att ägaren inte kan godkänna sin egen PR: be ägaren
+  om ja till att stänga PR:en, och låt en ny session på samma gren öppna en ny.
 - När sessionen har slutat grön och utkastets kontroller i CI är klara startar du
   `forgranskare` med bara PR-numret, utan att fråga ägaren först.
 - Fynd i kod och tester rättas i en ny autonom session med fynden ordagrant i uppdraget.
