@@ -3,7 +3,7 @@
 Agentgranskningen i CI kör skriptet med filen som claude-code-action lämnar som
 `execution_file`, en JSON-lista med meddelanden:
 
-    python3 -E -s main-skript/scripts/granskarens_kommandon.py <fil>
+    python3 -I main-skript/scripts/granskarens_kommandon.py <fil>
 
 Skriptet skriver en rad per anrop, `använt: …` eller `nekat: …`, och sist antalen. Verktygens
 svar, granskarens meddelanden och prompten skrivs aldrig ut, och nycklar maskeras. Text som

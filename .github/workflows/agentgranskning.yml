@@ -198,7 +198,7 @@ jobs:
         continue-on-error: true
         env:
           FILEN: ${{ steps.granskaren.outputs.execution_file }}
-        run: python3 -E -s main-skript/scripts/granskarens_kommandon.py "$FILEN"
+        run: python3 -I main-skript/scripts/granskarens_kommandon.py "$FILEN"
 
       # Bara när PR:ens gren finns i samma repo. På en PR från en fork får token bara läsa.
       - name: Ta bort etiketten granska-igen
