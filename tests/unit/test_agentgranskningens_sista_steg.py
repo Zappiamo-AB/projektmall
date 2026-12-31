@@ -109,6 +109,18 @@ def test_kommandona_visas_med_det_riktiga_skriptet(tmp_path: Path, gh_katalogen:
     assert "Använda: 1. Nekade: 0." in raderna
 
 
+def test_en_modul_i_skriptets_katalog_lases_inte_in(tmp_path: Path, gh_katalogen: Path) -> None:
+    """En fil med samma namn som en modul i standardbiblioteket som skriptet importerar."""
+    shutil.copytree(ROT / "scripts", tmp_path / "main/scripts")
+    _skriv(tmp_path / "main" / KONTROLLEN, "")
+    _skriv(tmp_path / "main/scripts/json.py", 'print("den inlagda modulen lästes in")\n')
+
+    jobbet = kor_laget(tmp_path, gh_katalogen, {"api": {}}, Laget(utskriften=UTSKRIFTEN))
+
+    assert "den inlagda modulen lästes in" not in jobbet.loggen, jobbet.loggen
+    assert "använt: Bash gh pr diff 21" in jobbet.loggen.splitlines(), jobbet.loggen
+
+
 def test_actionens_egna_utskrifter_anvands_inte() -> None:
     """Båda visar också verktygens svar."""
     installningarna = granskarens_steg()["with"]

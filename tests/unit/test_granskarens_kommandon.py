@@ -68,7 +68,7 @@ def _kor_med_filen(filen: Path) -> subprocess.CompletedProcess[str]:
     # Utan kontrollen ser ett skript som saknas ut som ett väntat fel från skriptet.
     assert SKRIPTET.exists(), f"{SKRIPTET.name} finns inte"
     return subprocess.run(
-        (sys.executable, "-E", "-s", str(SKRIPTET), str(filen)),
+        (sys.executable, "-I", str(SKRIPTET), str(filen)),
         capture_output=True,
         encoding="utf-8",
         check=False,
