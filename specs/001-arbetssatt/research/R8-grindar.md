@@ -21,6 +21,24 @@ Del av [research för 001-arbetssatt](../research.md).
    som kör PR:ens kod, och kommentaren skrivs i ett eget jobb med skripten från `main` (R7
    punkt 5). Täckningen av TypeScript under e2e i DJ Piggvar ersätts av täckningen med alla
    nivåer.
+
+   Bara en kommentar från `github-actions[bot]` som börjar med markören är måttkommentaren och
+   uppdateras. En kommentar som citerar markören längre ner räknas inte (#55).
+
+   Varje linje i trendgraferna har ett kort namn, `line "<namn>" [...]`, som Mermaid visar i
+   grafens förklaring från version 11.17.0
+   ([dokumentationen](https://mermaid.js.org/syntax/xyChart.html)). Raden *Linjerna i ordning*
+   under grafen har samma namn. GitHub visade namnen med Mermaid 12.4.1 och nyckelordet
+   `xychart-beta` (Zappiamo-AB/dj-piggvar#239). Namnen är unika inom en graf:
+
+   | Graf | Mått | Namn |
+   |---|---|---|
+   | Täckning i procent | `tackning` | Grindens nivåer |
+   | Täckning i procent | `tackning_alla` | Alla nivåer |
+   | Arkitekturens antal | `cykler` | Cykler |
+   | Arkitekturens antal | `beroenden` | Beroenden |
+   | Arkitekturens antal | `par` | Par som ändras ihop |
+   | Arkitekturens antal | `dubbletter` | Dubbletter |
 7. Spårningen av anrop i ett scenarios tester (`make spar`) och täckningen per scenario tas inte
    med, eftersom de kräver språkets egen instrumentering. De står som kända begränsningar.
 
