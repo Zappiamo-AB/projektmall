@@ -92,7 +92,9 @@ skyddsräcke. Priset är att skripten inte kan ändras i en autonom session.
 
 Det egna beskedet när ägaren är författare släpper inte igenom något nytt (ägarens beslut
 2026-12-31, #53). Skriptet känner inte till appens namn, så beskedet visas också när någon annan
-än appen har pushat. Rådet är detsamma då.
+än appen har pushat. Rådet är detsamma då. Har repot två administratörer kan den andra godkänna
+PR:en, och kontrollen blir grön som förut. Skriptet ser bara dem som är inblandade i PR:en, så
+beskedet visas också då.
 
 Ett skydd för en fil gäller dess sökväg. Därför hör katalogerna ovanför till skyddet (ägarens
 beslut 2026-12-29, #45). Bara katalogen själv skyddas, inte innehållet, så att till exempel
