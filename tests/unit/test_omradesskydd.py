@@ -1015,6 +1015,7 @@ TILLATS_I_VILLKOR = [
     "[[ $x =~ (gh|git) ]] && echo ja",
     "if [[ $x =~ (gh|git) ]]; then echo ja; fi",
     "if ! [[ $x =~ (gh|git) ]]; then echo nej; fi",
+    "[[ $x == @(gh|git) ]]",
 ]
 
 NEKAS_VID_VILLKOR = [
@@ -1026,6 +1027,9 @@ NEKAS_VID_VILLKOR = [
     "[[ a =~ ($(git push)) ]]",
     "[[ -n `gh pr view 79` ]]",
     "[ -n a ] && git push",
+    "[[ -s <(git push) ]]",
+    "[[ -n a",
+    "[[ -n a\ngit push",
     "echo [[ && git push",
 ]
 

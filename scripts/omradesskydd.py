@@ -28,7 +28,7 @@ tillåta och 2 för att neka, med skälet på standard fel.
   `tests/**`, `Regler_TEST.go` matchar `**/*_test.go` och `.GIT/` är stängt.
   `~`, `..` och symboliska länkar löses upp innan ledet räknas.
 - Ingen av dem får köra `git commit`, `git push` eller `gh` i `Bash`, oavsett hur kommandot är
-  skrivet. `dela_upp` i `scripts/subagentskydd.py` delar upp kommandot för alla roller. Den
+  skrivet. `dela_upp` i `scripts/kommandotolk.py` delar upp kommandot för alla roller. Den
   hittar kommandot i en kedja, på en egen rad, i en parentes, i `$(…)` och backtick, efter
   skalord, omslag och tilldelningar, i `bash -c`, `eval` och en heredoc till ett skal, och efter
   `find -exec`. Flaggor till git själv (`git -C … push`) och en sökväg (`/usr/bin/git`) döljer
@@ -66,8 +66,8 @@ via `Bash`.
 
 Claude Code nekar bara när hooken svarar 2, så skyddet nekar när det inte kan avgöra: en okänd
 roll, ett anrop som inte går att läsa, ett okänt verktyg eller en saknad projektkatalog.
-Skriptet använder bara standardbiblioteket och `scripts/subagentskydd.py`, så att hooken kan
-köras utan `uv`.
+Skriptet använder bara standardbiblioteket, `scripts/subagentskydd.py` och
+`scripts/kommandotolk.py`, så att hooken kan köras utan `uv`.
 """
 
 # Hookarna kräver lägst Pythonversionen i .python-version (beslut R1).
@@ -79,13 +79,8 @@ import re
 import sys
 from pathlib import Path
 
-from subagentskydd import (
-    dela_upp,
-    git_underkommando,
-    programnamn,
-    repots_rotter,
-    skal_att_neka_kommando,
-)
+from kommandotolk import dela_upp, programnamn
+from subagentskydd import git_underkommando, repots_rotter, skal_att_neka_kommando
 
 TESTSKRIVARE = "testskrivare"
 IMPLEMENTERARE = "implementerare"

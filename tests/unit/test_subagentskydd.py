@@ -666,6 +666,7 @@ def test_sparrlistans_namn_tillats_som_argument_och_som_text_i_en_heredoc(
         "[[ $x =~ ^(rm|mv)$ ]]",
         "[[ $x =~ (rm|mv) ]] && echo ja",
         "if [[ $x =~ (rm|mv) ]]; then echo ja; fi",
+        "[[ $x == @(rm|mv) ]]",
     ],
 )
 def test_sparrlistans_namn_tillats_i_ett_monster_i_dubbla_hakparenteser(
@@ -703,6 +704,7 @@ def test_sparrlistans_namn_tillats_dar_skalet_inte_kor_dem(
         ("if [[ a =~ (b) ]]; then git push; fi", "git push"),
         ("[[ -n $(git push) ]]", "git push"),
         ("[[ a =~ ($(git push)) ]]", "git push"),
+        ("[[ -s <(git push) ]]", "git push"),
         ("echo [[ && git push", "git push"),
         ("x=(a b); git push", "git push"),
         ("x=($(git push))", "git push"),
@@ -776,7 +778,9 @@ def test_forgranskaren_och_utforskaren_nekas_efterarbetarens_gh_issue_edit_och_p
 # --- det som hooken inte kan avgöra nekas ---
 
 
-@pytest.mark.parametrize("kommando", ["   ", 'gh pr view "61', 'grep -rn "TILLATNA scripts'])
+@pytest.mark.parametrize(
+    "kommando", ["   ", 'gh pr view "61', 'grep -rn "TILLATNA scripts', "[[ -n a"]
+)
 def test_tomt_eller_otolkbart_kommando_nekas(
     monkeypatch: pytest.MonkeyPatch, kommando: str
 ) -> None:
