@@ -12,6 +12,8 @@ med den här filen som `gh` först i PATH. Låtsas-`gh` svarar ur `svar.json` oc
   `svar.json`, där `kommentarerna` läser den.
 - `gh pr edit <nummer> --remove-label <etikett>`. `borttagna_etiketter` läser vad som togs bort.
 
+Argumenten i varje anrop sparas bredvid `svar.json`, där `anropen` läser dem.
+
 Med `BARA_LASNING` i svaren får token bara läsa, som för en PR från en fork. Då misslyckas de två
 kommandona som skriver.
 
@@ -72,6 +74,7 @@ def fel(status: int) -> dict[str, Any]:
 
 KOMMENTARERNA = "kommentarer.jsonl"
 ETIKETTERNA = "etiketter.jsonl"
+ANROPEN = "anrop.jsonl"
 BARA_LASNING = {"bara_lasning": True}
 
 
@@ -83,6 +86,11 @@ def kommentarerna(katalog: Path) -> list[dict[str, str]]:
 def borttagna_etiketter(katalog: Path) -> list[dict[str, str]]:
     """Etiketterna som har tagits bort med `gh pr edit`, med PR:ens nummer."""
     return _sparade(katalog / ETIKETTERNA)
+
+
+def anropen(katalog: Path) -> list[str]:
+    """Argumenten i varje anrop, en rad per anrop."""
+    return [anropet["argumenten"] for anropet in _sparade(katalog / ANROPEN)]
 
 
 def _sparade(fil: Path) -> list[dict[str, str]]:
@@ -264,6 +272,7 @@ def _skriv_i_pren(argument: list[str], svaren: dict[str, Any]) -> int:
 
 def main(argument: list[str]) -> int:
     svaren = json.loads(Path(os.environ["LASGH_SVAR"]).read_text(encoding="utf-8"))
+    _spara(ANROPEN, {"argumenten": " ".join(argument)})
     if argument[:1] == ["api"]:
         return _api(argument[1:], svaren)
     if argument[:2] == ["project", "item-list"]:
