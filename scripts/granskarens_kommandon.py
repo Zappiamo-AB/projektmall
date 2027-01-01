@@ -1,16 +1,23 @@
-"""Granskarens använda och nekade kommandon, till körningens logg (beslut R9 punkt 7).
+"""Granskarens kommandon till körningens logg, och dess svar (beslut R9 punkt 7).
 
 Agentgranskningen i CI kör skriptet med filen som claude-code-action lämnar som
 `execution_file`, en JSON-lista med meddelanden:
 
     python3 -I main-skript/scripts/granskarens_kommandon.py <fil>
+    python3 -I main-skript/scripts/granskarens_kommandon.py --svaret <fil>
 
-Skriptet skriver en rad per anrop, `använt: …` eller `nekat: …`, och sist antalen. Verktygens
-svar, granskarens meddelanden och prompten skrivs aldrig ut, och nycklar maskeras. Text som
-granskaren skriver på kommandots första rad, till exempel efter `--body`, syns som en del av
-kommandot. Loggen är publik, så ett fel ger svarskoden 1 och ett meddelande utan filens innehåll.
+Utan flaggan skriver skriptet en rad per anrop, `använt: …` eller `nekat: …`, och sist antalen.
+Verktygens svar, granskarens meddelanden och prompten skrivs aldrig ut, och nycklar maskeras.
+Text som granskaren skriver på kommandots första rad, till exempel efter `--body`, syns som en
+del av kommandot.
 
-Skriptet använder bara standardbiblioteket.
+Med `--svaret` skriver skriptet bara granskarens svar, `structured_output` i slutmeddelandet, som
+JSON på en rad och med nycklarna maskerade. Arbetsflödet lägger raden i jobbets utdata.
+
+Loggen är publik, så ett fel ger svarskoden 1 och ett meddelande utan filens innehåll.
+
+Skriptet använder bara standardbiblioteket. Det startas med `-I` och kan därför inte importera
+andra moduler ur `scripts/`.
 """
 
 from __future__ import annotations
@@ -166,20 +173,54 @@ def raderna(meddelandena: list[Any]) -> list[str]:
     ]
 
 
+def loggens_text(meddelandena: list[Any]) -> str:
+    """Raderna mellan två markörer. Runnern utför inga kommandon i loggen mellan dem."""
+    markoren = secrets.token_hex(16)
+    rader = raderna(meddelandena)
+    return "\n".join([f"::stop-commands::{markoren}", *rader, f"::{markoren}::", ""])
+
+
+# --- Granskarens svar -----------------------------------------------------------------
+
+
+def _maskerat(varde: Any) -> Any:
+    """Värdet med nycklarna maskerade i varje text, också i fältens namn."""
+    if isinstance(varde, str):
+        return NYCKLARNA.sub(MASKEN, varde)
+    if isinstance(varde, list):
+        return [_maskerat(delen) for delen in varde]
+    if isinstance(varde, dict):
+        return {_maskerat(namnet): _maskerat(delen) for namnet, delen in varde.items()}
+    return varde
+
+
+def svarets_text(meddelandena: list[Any]) -> str:
+    """Svaret i slutmeddelandet, som JSON på en rad."""
+    alla = map(_objekt, reversed(meddelandena))
+    slutet = next((delen for delen in alla if delen.get("type") == "result"), {})
+    svaret = slutet.get("structured_output")
+    if not isinstance(svaret, dict):
+        raise Filfel("granskarens svar saknas i filen")
+    try:
+        return json.dumps(_maskerat(svaret), ensure_ascii=False) + "\n"
+    except RecursionError:
+        raise Filfel("granskarens svar har för många nivåer") from None
+
+
 # --- Kommandot ------------------------------------------------------------------------
 
 
 def main(argv: list[str]) -> int:
-    tolken = argparse.ArgumentParser(description="Granskarens använda och nekade kommandon.")
+    tolken = argparse.ArgumentParser(description="Granskarens kommandon, eller dess svar.")
+    tolken.add_argument("--svaret", action="store_true", help="skriv svaret som JSON på en rad")
     tolken.add_argument("fil", type=Path)
+    argumenten = tolken.parse_args(argv)
     try:
-        rader = raderna(_las(tolken.parse_args(argv).fil))
+        meddelandena = _las(argumenten.fil)
+        texten = svarets_text(meddelandena) if argumenten.svaret else loggens_text(meddelandena)
     except Filfel as fel:
         print(f"granskarens_kommandon: {fel}", file=sys.stderr)
         return FEL
-    # Runnern utför inga kommandon i loggen mellan markörerna.
-    markoren = secrets.token_hex(16)
-    texten = "\n".join([f"::stop-commands::{markoren}", *rader, f"::{markoren}::", ""])
     # En ensam surrogat i filen går inte att koda och blir ett frågetecken.
     sys.stdout.buffer.write(texten.encode("utf-8", errors="replace"))
     return 0

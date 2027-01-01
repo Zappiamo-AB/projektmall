@@ -7,8 +7,8 @@ miljövariabeln `GRANSKNING`:
 
 Svaret är ett JSON-objekt med `sammanfattning` och `radkommentarer`, där varje post har `fil`,
 `rad` och `text`. Hela svaret prövas innan något skickas. Radkommentarerna skickas först, en i
-taget. De som GitHub avvisar läggs sist i sammanfattningen, som skickas sist. Nycklar maskeras i
-all text.
+taget. De som inte går att skicka läggs sist i sammanfattningen, som skickas sist. Nycklar
+maskeras i all text.
 
 Svarskoden är 1 när svaret inte går att publicera eller sammanfattningen inte går att skicka.
 Loggen är publik, så meddelandena citerar varken svaret eller det `gh` skriver.
@@ -34,7 +34,7 @@ LANGST = 65_536  # GitHubs gräns för en kommentar
 AVKORTAD = "\n\n*Texten är avkortad.*"
 MARKOREN = "## Agentgranskning"  # står i config/betrodda.toml
 RUBRIKEN = f"{MARKOREN} av "
-UTAN_RAD = "### Radkommentarer utan rad i diffen"
+INTE_SKICKADE = "### Radkommentarer som inte gick att skicka"
 STATUSEN = re.compile(r"HTTP \d{3}")
 
 
@@ -125,12 +125,12 @@ def _med_rubriken(texten: str, commiten: str) -> str:
     return texten if texten.startswith(RUBRIKEN) else f"{RUBRIKEN}{commiten[:7]}\n\n{texten}"
 
 
-def _kommentarens_text(sammanfattningen: str, commiten: str, avvisade: list[Radkommentar]) -> str:
-    """Sammanfattningen, och sist radkommentarerna som GitHub avvisade."""
+def _kommentarens_text(sammanfattningen: str, commiten: str, kvar: list[Radkommentar]) -> str:
+    """Sammanfattningen, och sist radkommentarerna som inte gick att skicka."""
     delarna = [_med_rubriken(sammanfattningen, commiten)]
-    if avvisade:
-        delarna.append(UTAN_RAD)
-    delarna += [f"`{avvisad.fil}:{avvisad.rad}`\n\n{avvisad.text}" for avvisad in avvisade]
+    if kvar:
+        delarna.append(INTE_SKICKADE)
+    delarna += [f"`{posten.fil}:{posten.rad}`\n\n{posten.text}" for posten in kvar]
     return _avkortad("\n\n".join(delarna))
 
 
@@ -167,19 +167,19 @@ def _skicka_radkommentarerna(
     malet: Malet, radkommentarerna: list[Radkommentar]
 ) -> list[Radkommentar]:
     """Skickar dem i ordning och lämnar de som inte gick att skicka."""
-    avvisade = []
+    kvar = []
     for nummer, kommentaren in enumerate(radkommentarerna, start=1):
         try:
             _skicka_radkommentaren(malet, kommentaren)
         except Skickfel as fel:
             print(f"Radkommentar {nummer} läggs i sammanfattningen: {fel}")
-            avvisade.append(kommentaren)
-    return avvisade
+            kvar.append(kommentaren)
+    return kvar
 
 
 def publicera(granskningen: Granskning, malet: Malet) -> None:
-    avvisade = _skicka_radkommentarerna(malet, granskningen.radkommentarer)
-    texten = _kommentarens_text(granskningen.sammanfattning, malet.commit, avvisade)
+    kvar = _skicka_radkommentarerna(malet, granskningen.radkommentarer)
+    texten = _kommentarens_text(granskningen.sammanfattning, malet.commit, kvar)
     _gh("pr", "comment", str(malet.pr), "--body-file", "-", indata=texten)
 
 
