@@ -1,7 +1,8 @@
 """Hooken som håller subagenterna till sina områden (beslut R3).
 
 Efterarbetarens `Bash` har en spärrlista i stället för en tillåtlista (beslut R3).
-Testskrivarens och implementerarens regler är oförändrade.
+Testskrivaren och implementeraren nekas bara några namngivna kommandon. För alla tre prövas också
+kommandot efter skalord och omslag och i ett annat skal.
 
 Varje worktree som `git worktree list` visar räknas som repot (beslut R3). De testerna
 skapar riktiga worktrees i `tmp_path`.
@@ -721,6 +722,335 @@ def test_skrivande_roller_nekas_ett_kommando_som_inte_gar_att_tolka(
     monkeypatch: pytest.MonkeyPatch, roll: str, kommando: str
 ) -> None:
     assert kor_hooken(monkeypatch, roll, bash(kommando)) == NEKA
+
+
+# --- testskrivare och implementerare: gränsen gäller oavsett hur kommandot är skrivet (#79) ---
+
+NEKAS_MED_FLAGGOR_SOKVAG_ELLER_TILLDELNING = [
+    "git -C ../annat-repo commit -m fel",
+    "git -c user.name=x push",
+    "git --no-pager push",
+    "git --git-dir .git --work-tree . commit -m fel",
+    "/usr/bin/git push",
+    "/opt/homebrew/bin/gh pr view 79",
+    "FOO=1 git push",
+    "FOO=1 BAR='a b' gh pr view 79",
+    "git \\\n push",
+    "2>/dev/null git push",
+    "> logg.txt git push",
+]
+
+NEKAS_I_PARENTES_ELLER_SUBSTITUTION = [
+    "(git push)",
+    "(cd src && git commit -m fel)",
+    "echo $(git push)",
+    "`gh pr merge 79`",
+    'echo "$(gh api repos/Zappiamo-AB/projekt/issues)"',
+    'echo "läget: `gh pr view 79`"',
+    "x=$(gh pr view 79)",
+    "diff <(gh pr diff 79) fil.txt",
+]
+
+NEKAS_EFTER_SKALORD = [
+    "for i in 1 2; do gh pr view $i; done",
+    "for i in 1 2\ndo\n  gh pr view $i\ndone",
+    "while git push; do :; done",
+    "while true; do git push; done",
+    "until git push; do sleep 1; done",
+    "if git push; then :; fi",
+    "if true; then git push; fi",
+    "if false; then :; elif git push; then :; fi",
+    "if false; then :; else git push; fi",
+    "if ! git push; then echo fel; fi",
+    "! git push",
+    "{ git push; }",
+    "hamta() { gh api repos/Zappiamo-AB/projekt; }; hamta",
+    "hamta() {\n  gh api repos/Zappiamo-AB/projekt\n}\nhamta",
+    "function hamta { gh api repos/Zappiamo-AB/projekt; }",
+    "case a in a) git push;; esac",
+    "while true; do if true; then git push; fi; done",
+    "for i in 1; do FOO=1 git push; done",
+    "for i in 1; do (git push); done",
+]
+
+NEKAS_EFTER_OMSLAG = [
+    "env git push",
+    "env -i FOO=1 git push",
+    "env -u FOO git push",
+    "command gh pr view 79",
+    "command -p git push",
+    "builtin command git push",
+    "exec git push",
+    "nohup git push",
+    "nice git push",
+    "nice -n 5 git push",
+    "sudo git push",
+    "sudo -n -u agaren git push",
+    "time git push",
+    "time -p git push",
+    "timeout 5 git push",
+    "timeout -s KILL 5m git push",
+    "timeout --signal=KILL 5 git push",
+    "echo 79 | xargs gh pr view",
+    "echo 79 | xargs -n 1 gh pr view",
+    "echo 79 | xargs -0 -I {} gh pr view {}",
+    "uv run git push",
+    "uv run --no-project --with pytest==8.4.2 git push",
+    "/usr/bin/env git push",
+    "env git -C ../annat-repo push",
+]
+
+NEKAS_I_NASTLADE_OMSLAG = [
+    "sudo env FOO=1 nohup git push",
+    "time timeout 5 git push",
+    "! time git push",
+    "for i in 1; do env FOO=1 timeout 5 gh pr view $i; done",
+    "echo 79 | xargs -n 1 env FOO=1 gh pr view",
+    "echo 79 | xargs -I {} bash -c 'gh pr view {}'",
+    "env FOO=1 bash -c 'git push'",
+    "bash -c \"sh -c 'git push'\"",
+    "bash -c 'eval \"git push\"'",
+    "find . -exec env FOO=1 git push \\;",
+    "find . -exec bash -c 'git push' \\;",
+]
+
+NEKAS_I_ETT_ANNAT_SKAL = [
+    "bash -c 'git push'",
+    'bash -c "git push"',
+    "sh -c 'gh pr view 79'",
+    "zsh -c 'git push'",
+    "/bin/bash -c 'git push'",
+    "bash -lc 'git push'",
+    "bash -o pipefail -c 'git push'",
+    "bash --norc -c 'git push'",
+    "bash -c 'make check && git commit -m fel'",
+    "bash -c 'for i in 1; do git push; done'",
+    "eval 'git push'",
+    "eval git push",
+    "eval 'make check; git push'",
+]
+
+NEKAS_I_FIND = [
+    "find . -exec git push \\;",
+    "find . -name '*.py' -exec git commit {} +",
+    "find . -execdir git push ';'",
+    "find . -ok git push \\;",
+    "find . -okdir git push \\;",
+    "find . -exec ls {} \\; -exec gh pr view 79 \\;",
+]
+
+NEKAS_VID_HEREDOC = [
+    "bash <<'SLUT'\ngit push\nSLUT",
+    "sh -s <<'SLUT'\nmake check\ngh pr view 79\nSLUT",
+    "env FOO=1 bash <<'SLUT'\ngit push\nSLUT",
+    "if true; then bash <<'SLUT'\ngit push\nSLUT\nfi",
+    "cat > fil.md <<'SLUT'\ntext\nSLUT\ngit push",
+    "cat <<'SLUT' && git push\ntext\nSLUT",
+    "cat <<SLUT\n$(git push)\nSLUT",
+    "cat <<SLUT\n`gh pr view 79`\nSLUT",
+    "cat <<< 'SLUT'\ngit push",
+    "echo $((1 << 2))\ngit push",
+]
+
+
+@pytest.mark.parametrize("roll", SKRIVANDE_ROLLER)
+@pytest.mark.parametrize(
+    "kommando",
+    NEKAS_MED_FLAGGOR_SOKVAG_ELLER_TILLDELNING + NEKAS_I_PARENTES_ELLER_SUBSTITUTION,
+)
+def test_skrivande_roller_nekas_kommandona_med_flaggor_sokvag_tilldelning_eller_parentes(
+    monkeypatch: pytest.MonkeyPatch, roll: str, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, roll, bash(kommando)) == NEKA
+
+
+@pytest.mark.parametrize("roll", SKRIVANDE_ROLLER)
+@pytest.mark.parametrize("kommando", NEKAS_EFTER_SKALORD)
+def test_skrivande_roller_nekas_kommandona_efter_ett_skalord(
+    monkeypatch: pytest.MonkeyPatch, roll: str, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, roll, bash(kommando)) == NEKA
+
+
+@pytest.mark.parametrize("roll", SKRIVANDE_ROLLER)
+@pytest.mark.parametrize("kommando", NEKAS_EFTER_OMSLAG + NEKAS_I_NASTLADE_OMSLAG)
+def test_skrivande_roller_nekas_kommandona_efter_ett_omslag(
+    monkeypatch: pytest.MonkeyPatch, roll: str, kommando: str
+) -> None:
+    """Omslagets egna flaggor, med eller utan värde, döljer inte kommandot efter dem."""
+    assert kor_hooken(monkeypatch, roll, bash(kommando)) == NEKA
+
+
+@pytest.mark.parametrize("roll", SKRIVANDE_ROLLER)
+@pytest.mark.parametrize("kommando", NEKAS_I_ETT_ANNAT_SKAL + NEKAS_I_FIND)
+def test_skrivande_roller_nekas_kommandona_i_ett_annat_skal_eval_och_find_exec(
+    monkeypatch: pytest.MonkeyPatch, roll: str, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, roll, bash(kommando)) == NEKA
+
+
+@pytest.mark.parametrize("roll", SKRIVANDE_ROLLER)
+@pytest.mark.parametrize("kommando", NEKAS_VID_HEREDOC)
+def test_skrivande_roller_nekas_kommandona_i_en_heredoc_till_ett_skal_och_utanfor_texten(
+    monkeypatch: pytest.MonkeyPatch, roll: str, kommando: str
+) -> None:
+    """Utan citattecken runt avgränsaren kör skalet `$(…)` och backtick i texten."""
+    assert kor_hooken(monkeypatch, roll, bash(kommando)) == NEKA
+
+
+# Skrivsätten som ska fungera som förut, fast tolkningen ser in i fler kommandon.
+TILLATS_SOM_FORUT = [
+    "make install && make check",
+    "uv run --no-project --with pytest==8.4.2 --with pyyaml==6.0.4"
+    " python -m pytest -q -p no:cacheprovider tests/unit/test_omradesskydd.py",
+    "uv run pytest tests/unit -k gh",
+    "env FOO=1 make check",
+    "timeout 60 make check",
+    "time make check",
+    "for fil in a b; do echo $fil; done",
+    "if make check; then echo klart; fi",
+    "bash -c 'make check'",
+    "bash scripts/kor.sh git push",
+    "python3 -c 'print(1)'",
+]
+
+TILLATS_MED_NAMNET_SOM_ARGUMENT = [
+    'grep "git push" CLAUDE.md',
+    'grep -rn "gh" scripts',
+    "command -v gh",
+    "command -V gh",
+    "which gh",
+    "if command -v gh >/dev/null; then echo finns; fi",
+    "for namn in gh jq; do command -v $namn; done",
+    "case gh in gh) echo ja;; esac",
+    "echo gh",
+    "echo then git push",
+    "env FOO=1 grep -rn gh scripts",
+    "timeout 60 grep -rn 'git push' docs",
+    "git ls-files | xargs grep -n gh",
+    "find . -name gh",
+    "find . -name '*.py' -exec grep -l gh {} +",
+    "bash -c 'grep -n \"git push\" CLAUDE.md'",
+    "make check  # se `gh pr view` i docs",
+    "make check  # (git push gör huvudagenten)",
+]
+
+TILLATS_ANNAN_GIT = [
+    "git log --grep=push",
+    "git log --oneline -- commit",
+    "git stash push -m tillfalligt",
+    "git stash list",
+    "git -C ../annat-repo diff",
+    "git -c core.pager=cat log",
+    "git add -A",
+    "git checkout -- src/kod.py",
+]
+
+TILLATS_ATT_ANDRA_FILER = [
+    "sed -i '' 's/a/b/' scripts/kod.py",
+    "rm -f fil.txt",
+    "echo x > fil.txt",
+    "make check > logg.txt 2>&1",
+    "> logg.txt",
+    "make check | tee logg.txt",
+    "find . -name '*.pyc' | xargs rm",
+    "find . -name '*.pyc' -exec rm {} +",
+    'for fil in *.tmp; do rm "$fil"; done',
+    "bash -c 'echo x > fil.txt'",
+]
+
+TILLATS_SOM_TEXT_I_HEREDOC = [
+    "cat <<'SLUT'\ngit push\nSLUT",
+    'cat <<"SLUT"\ngit push\nSLUT',
+    "cat <<-'SLUT'\n\tgit push\n\tSLUT",
+    "cat > docs/fil.md <<'SLUT'\ngh pr view 79\nSLUT",
+    "cat <<'SLUT' > docs/fil.md\nKör `gh pr view 79` först.\nSLUT",
+    "cat > docs/fil.md <<'SLUT'\nit's `gh`\nSLUT\nmake check",
+    "cat > docs/fil.md <<'SLUT'\nSLUT står först\ngit push\nSLUT",
+    "python3 - <<'SLUT'\ngh = 2\nprint(gh)\nSLUT",
+    "while read -r rad; do echo \"$rad\"; done <<'SLUT'\ngit push\nSLUT",
+    "echo \"$(cat <<'SLUT'\nKör `gh pr view 79`\nSLUT\n)\"",
+    "bash <<'SLUT'\nmake check\nSLUT",
+]
+
+
+@pytest.mark.parametrize("roll", SKRIVANDE_ROLLER)
+@pytest.mark.parametrize("kommando", TILLATS_SOM_FORUT + TILLATS_ANNAN_GIT)
+def test_skrivande_roller_far_kora_sina_kommandon_i_skalord_och_omslag(
+    monkeypatch: pytest.MonkeyPatch, roll: str, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, roll, bash(kommando)) == TILLAT
+
+
+@pytest.mark.parametrize("roll", SKRIVANDE_ROLLER)
+@pytest.mark.parametrize("kommando", TILLATS_MED_NAMNET_SOM_ARGUMENT)
+def test_skrivande_roller_far_namna_kommandona_i_argument_och_kommentarer(
+    monkeypatch: pytest.MonkeyPatch, roll: str, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, roll, bash(kommando)) == TILLAT
+
+
+@pytest.mark.parametrize("roll", SKRIVANDE_ROLLER)
+@pytest.mark.parametrize("kommando", TILLATS_ATT_ANDRA_FILER)
+def test_skrivande_roller_far_andra_filer_i_bash(
+    monkeypatch: pytest.MonkeyPatch, roll: str, kommando: str
+) -> None:
+    """De läsande rollernas spärrlista gäller inte de skrivande rollerna."""
+    assert kor_hooken(monkeypatch, roll, bash(kommando)) == TILLAT
+
+
+@pytest.mark.parametrize("roll", SKRIVANDE_ROLLER)
+@pytest.mark.parametrize("kommando", TILLATS_SOM_TEXT_I_HEREDOC)
+def test_skrivande_roller_far_namna_kommandona_i_en_heredoc_med_citerad_avgransare(
+    monkeypatch: pytest.MonkeyPatch, roll: str, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, roll, bash(kommando)) == TILLAT
+
+
+# --- efterarbetare: spärrlistan gäller oavsett hur kommandot är skrivet (#79) ---
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "for n in 13 14; do gh pr merge $n; done",
+        "for n in 13 14; do gh issue edit $n --add-label konflikt; done",
+        "stang() { gh issue close 73; }; stang",
+        "echo 79 | xargs -n 1 gh pr merge",
+        "echo 13 | xargs gh issue edit --add-label konflikt",
+        "git ls-files | xargs rm",
+        "env git push",
+        "timeout 5 gh pr merge 79",
+        "bash -c 'gh pr merge 79'",
+        "eval 'git push'",
+        "env FOO=1 bash -c 'rm -rf src'",
+        "bash <<'SLUT'\ngh pr merge 79\nSLUT",
+    ],
+)
+def test_efterarbetaren_nekas_sparrlistan_efter_skalord_omslag_och_i_ett_annat_skal(
+    monkeypatch: pytest.MonkeyPatch, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, EFTERARBETARE, bash(kommando)) == NEKA
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "for n in 13 14; do gh issue view $n; done",
+        "for n in 13 14; do gh issue edit $n --title 'Fas 2'; done",
+        "echo 14 | xargs gh issue edit --parent 13",
+        "timeout 60 gh issue create --title 'Fynd' --body 'Från PR 79'",
+        "bash -c 'gh pr view 79'",
+        "git ls-files specs | xargs grep -n T222",
+        "command -v gh",
+        "gh issue create --title 'Fynd' --body \"$(cat <<'SLUT'\n"
+        'Hooken nekar `gh pr merge 79`.\ngit push\nSLUT\n)"',
+    ],
+)
+def test_efterarbetaren_far_kora_sina_kommandon_i_skalord_omslag_och_med_heredoc(
+    monkeypatch: pytest.MonkeyPatch, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, EFTERARBETARE, bash(kommando)) == TILLAT
 
 
 # --- efterarbetare: Bash med spärrlistan (beslut R3) ---

@@ -530,6 +530,135 @@ def test_forgranskaren_och_utforskaren_skapar_inga_issues_och_flyttar_inga_kort(
     assert namnges(namn, nekas_med_namnet(monkeypatch, capsys, kommando))
 
 
+# --- spärrlistan gäller oavsett hur kommandot är skrivet (#79) ---
+
+EFTER_SKALORD = [
+    ("for n in 1 2; do gh pr merge $n; done", "gh pr merge"),
+    ("for n in 1 2\ndo\n  gh pr merge $n\ndone", "gh pr merge"),
+    ("while git push; do :; done", "git push"),
+    ("until git push; do sleep 1; done", "git push"),
+    ("if git push; then :; fi", "git push"),
+    ("if true; then rm -rf src; fi", "rm"),
+    ("if false; then :; elif git push; then :; fi", "git push"),
+    ("if false; then :; else git push; fi", "git push"),
+    ("! git push", "git push"),
+    ("{ git push; }", "git push"),
+    ("stang() { gh pr close 107; }; stang", "gh pr close"),
+    ("function stang { gh pr close 107; }", "gh pr close"),
+    ("while true; do if true; then git push; fi; done", "git push"),
+    ("for fil in *.md; do sed -i 's/a/b/' $fil; done", "sed -i"),
+]
+
+EFTER_OMSLAG = [
+    ("git ls-files | xargs rm", "rm"),
+    ("git ls-files | xargs -0 -n 1 rm -f", "rm"),
+    ("git ls-files | xargs -I {} mv {} {}.bak", "mv"),
+    ("git ls-files | xargs sed -i 's/a/b/'", "sed -i"),
+    ("echo 107 | xargs gh pr merge", "gh pr merge"),
+    ("env git push", "git push"),
+    ("env -u FOO BAR=1 git push", "git push"),
+    ("/usr/bin/env git push", "git push"),
+    ("command gh pr merge 107", "gh pr merge"),
+    ("command -p rm -rf src", "rm"),
+    ("builtin command git push", "git push"),
+    ("exec git push", "git push"),
+    ("nohup git push", "git push"),
+    ("nice -n 5 git push", "git push"),
+    ("sudo -u agaren rm -rf src", "rm"),
+    ("time -p git push", "git push"),
+    ("timeout 5 git push", "git push"),
+    ("timeout -s KILL 5m git push", "git push"),
+    ("uv run git push", "git push"),
+    ("env gh api -X POST repos/Zappiamo-AB/projekt/issues", "gh api"),
+    ("env find . -name '*.pyc' -delete", "-delete"),
+    ("sudo env FOO=1 nohup git push", "git push"),
+    ("for n in 1; do env FOO=1 timeout 5 gh pr merge $n; done", "gh pr merge"),
+    ("git ls-files | xargs -I {} sh -c 'rm {}'", "rm"),
+]
+
+I_ETT_ANNAT_SKAL = [
+    ("bash -c 'git push'", "git push"),
+    ("sh -lc 'gh pr merge 107'", "gh pr merge"),
+    ("/bin/zsh -c 'rm -rf src'", "rm"),
+    ("bash -o pipefail -c 'git push'", "git push"),
+    ("bash -c 'git status && git push'", "git push"),
+    ("bash -c 'echo x > fil.txt'", ">"),
+    ("bash -c \"sh -c 'git push'\"", "git push"),
+    ("env FOO=1 bash -c 'git push'", "git push"),
+    ("eval 'git push'", "git push"),
+    ("eval rm -rf src", "rm"),
+    ("bash <<'SLUT'\ngit push\nSLUT", "git push"),
+    ("env FOO=1 sh -s <<'SLUT'\nrm -rf src\nSLUT", "rm"),
+]
+
+
+@pytest.mark.parametrize(
+    ("kommando", "namn"),
+    [
+        *EFTER_SKALORD,
+        *EFTER_OMSLAG,
+        *I_ETT_ANNAT_SKAL,
+        ("cat <<'SLUT'\ntext\nSLUT\ngit push", "git push"),
+        ("cat <<SLUT\n$(git push)\nSLUT", "git push"),
+        ("cat > fil.md <<'SLUT'\ntext\nSLUT", ">"),
+    ],
+)
+def test_sparrlistan_nekas_och_namnges_efter_skalord_omslag_och_i_ett_annat_skal(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    kommando: str,
+    namn: str,
+) -> None:
+    assert namnges(namn, nekas_med_namnet(monkeypatch, capsys, kommando))
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "git ls-files scripts | xargs grep -n T240",
+        "git ls-files | xargs -n 1 wc -l",
+        "echo 107 | xargs -I {} gh pr view {}",
+        'for fil in a b; do sed -n 1,5p "$fil"; done',
+        'while read -r n; do gh pr view "$n"; done',
+        "if grep -q T240 specs/tasks.md; then echo finns; fi",
+        "las() { gh pr view 107; }; las",
+        "env FOO=1 make check",
+        "time make check",
+        "timeout 60 gh pr checks 107",
+        "uv run pytest tests/unit -k rm",
+        "bash -c 'git log --oneline -5'",
+        "eval 'git status'",
+        "bash scripts/kor.sh rm",
+    ],
+)
+def test_lasande_kommandon_tillats_efter_skalord_omslag_och_i_ett_annat_skal(
+    monkeypatch: pytest.MonkeyPatch, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, bash(kommando)) == TILLAT
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "command -v gh",
+        "command -v rm",
+        "for namn in rm gh; do command -v $namn; done",
+        "echo then git push",
+        "env FOO=1 grep -rn 'git push' docs",
+        "git ls-files | xargs grep -n rm",
+        "bash -c 'grep -n \"git push\" CLAUDE.md'",
+        "cat <<'SLUT'\ngit push\nSLUT",
+        'cat <<"SLUT"\nrm -rf src\nSLUT',
+        "cat <<'SLUT'\nit's `gh pr merge 107` > fil\nSLUT\ngit status",
+    ],
+)
+def test_sparrlistans_namn_tillats_som_argument_och_som_text_i_en_heredoc(
+    monkeypatch: pytest.MonkeyPatch, kommando: str
+) -> None:
+    """En heredoc med citerad avgränsare är text när den inte går till ett skal."""
+    assert kor_hooken(monkeypatch, bash(kommando)) == TILLAT
+
+
 @pytest.mark.parametrize(
     "kommando",
     [
