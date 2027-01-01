@@ -49,8 +49,9 @@ Del av [research för 001-arbetssatt](../research.md).
      kontrollen vid rotcommiten.
    - **Utfallet**: 0 när inget otillåtet hittas. 1 vid en otillåten commit, och varje sådan skrivs
      ut med sin SHA och filerna. 2 när kontrollen inte gick att göra: startpunkten har fel form
-     eller finns inte bland commitarna på `main`, eller git eller API:t gav fel. Ett filnamn
-     skrivs så att det inte kan ge en egen rad eller ett kommando till Actions.
+     eller finns inte i kedjan av första föräldrar från `main`, eller git eller API:t gav fel.
+     Otillåtna commits som redan har hittats skrivs ut också då. Ett filnamn skrivs så att det
+     inte kan ge en egen rad eller ett kommando till Actions.
 
 **Motivering**: I DJ Piggvar byggde två sessioner samma uppgift, tog samma beslutsnummer och
 stoppade CI med konflikter i en delad framdriftsfil.
