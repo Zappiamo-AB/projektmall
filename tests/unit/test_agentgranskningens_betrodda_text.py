@@ -16,6 +16,7 @@ from lasgh import AGAREN, ANNAN, LISTAN, Projektet, objekt, sidor, skriv_gh
 
 SKRIPTET = "scripts/betrodd_text.py"
 PUBLICERINGEN = "scripts/publicera_granskning.py"
+KOMMANDONA = "scripts/granskarens_kommandon.py"
 RUBRIKEN = "## Agentgranskning hoppades över"
 FRAGAN = "granskas 21"
 SLAGEN = ("pr 21", "issue 12")
@@ -48,6 +49,7 @@ def _skriv_latsasskriptet(katalog: Path, koden: int) -> None:
     latsasskriptet = LATSASSKRIPTET.format(skalet=f"Text från {ANNAN}.", koden=koden)
     _skriv(katalog / "main" / SKRIPTET, latsasskriptet)
     _skriv(katalog / "main" / PUBLICERINGEN, "")
+    _skriv(katalog / "main" / KOMMANDONA, 'print("{}")\n')
 
 
 def _kor_med_svaret(katalog: Path, gh: Path, koden: int) -> Korningen:

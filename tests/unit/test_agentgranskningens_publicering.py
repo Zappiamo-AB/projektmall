@@ -26,9 +26,11 @@ from arbetsflodet import (
 )
 from granskningsflodet import COMMITEN, MAIN_SKRIPT, Korningen, Laget, kor_laget
 from lasgh import INGEN_KOMMENTAR, skriv_gh
+from test_granskarens_kommandon import GITHUBS, HEMLIGT, MASKEN, TECKNEN
 
 KONTROLLEN = "scripts/betrodd_text.py"
 SKRIPTET = "scripts/publicera_granskning.py"
+KOMMANDONA = "scripts/granskarens_kommandon.py"
 ETIKETTEN = "granska-igen"
 BORTTAGEN = [{"pr": "21", "etiketten": ETIKETTEN}]
 SAMMANFATTNINGEN = "## Agentgranskning av 0123456\n\nEtt fynd i `src/pris.py`: 'priset' är \"fel\"."
@@ -116,10 +118,37 @@ def test_en_publicering_som_misslyckas_ger_ett_rott_jobb(
     assert korningen.borttagna_etiketter == BORTTAGEN
 
 
-def test_ett_tomt_svar_fran_en_lyckad_granskning_ger_ett_rott_jobb(
+@pytest.mark.parametrize(
+    "laget",
+    [
+        Laget(svaret="", etiketten=ETIKETTEN),
+        Laget(utskriften="", etiketten=ETIKETTEN),
+        Laget(utskriften=HEMLIGT, etiketten=ETIKETTEN),
+    ],
+    ids=["utan svar", "utan fil", "filen ar inte JSON"],
+)
+def test_ett_svar_som_inte_gar_att_lasa_gor_granskningen_rod(
+    tmp_path: Path, gh_katalogen: Path, laget: Laget
+) -> None:
+    """Inget publiceras, och etiketten tas ändå bort."""
+    korningen = _kor(tmp_path, gh_katalogen, laget)
+
+    assert korningen.granskad, korningen.loggen
+    assert korningen.resultaten == {"granska": "failure", "publicera": "success"}, korningen.loggen
+    assert korningen.kommentarerna == []
+    assert korningen.borttagna_etiketter == BORTTAGEN
+    assert HEMLIGT not in korningen.loggen
+
+
+def test_en_tom_utdata_fran_en_gron_granskning_ger_ett_rott_jobb(
     tmp_path: Path, gh_katalogen: Path
 ) -> None:
-    korningen = _kor(tmp_path, gh_katalogen, Laget(svaret="", etiketten=ETIKETTEN))
+    """Skriptet på `main` som läser svaret skriver inget och lyckas."""
+    _skriv_main(tmp_path)
+    _skriv(tmp_path / "main" / KOMMANDONA, 'MASKEN = NYCKLARNA = ""\n')
+    laget = Laget(svaret="", etiketten=ETIKETTEN)
+
+    korningen = kor_laget(tmp_path, gh_katalogen, {"api": {}}, laget)
 
     assert korningen.granskad, korningen.loggen
     assert korningen.resultaten == {"granska": "success", "publicera": "failure"}, korningen.loggen
@@ -174,6 +203,54 @@ def test_publiceringen_startar_inte(
     korningen = _kor(tmp_path, gh_katalogen, laget)
 
     assert korningen.resultaten == {"granska": granskas, "publicera": "skipped"}, korningen.loggen
+
+
+# --- Loggen är publik -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("granskaren_lyckas", [True, False])
+def test_en_nyckel_i_svaret_star_inte_i_loggen(
+    tmp_path: Path, gh_katalogen: Path, granskaren_lyckas: bool
+) -> None:
+    posten = {"fil": f"src/{GITHUBS}", "rad": 7, "text": f"Två {GITHUBS}"}
+    svaret = {"sammanfattning": f"Ett {GITHUBS}", "radkommentarer": [posten]}
+    laget = Laget(svaret=json.dumps(svaret), granskaren_lyckas=granskaren_lyckas)
+
+    korningen = _kor(tmp_path, gh_katalogen, laget)
+
+    assert korningen.granskad, korningen.loggen
+    assert TECKNEN not in korningen.loggen
+    publicerade = [f"Ett {MASKEN}" in post["text"] for post in korningen.kommentarerna]
+    assert publicerade == ([True] if granskaren_lyckas else [])
+
+
+def test_granskarens_jobb_skriver_inte_svaret_i_loggen(tmp_path: Path, gh_katalogen: Path) -> None:
+    korningen = _kor(tmp_path, gh_katalogen, Laget(svaret=SVARET))
+
+    _kontrollera_publicerad(korningen)
+    assert "Ett fynd" not in korningen.jobben["granska"].loggen
+
+
+def _delen(varden: dict[str, Any], *nycklarna: str) -> str:
+    return yaml.safe_dump({nyckel: varden.get(nyckel) for nyckel in nycklarna})
+
+
+@pytest.mark.parametrize("namnet", ["granska", "publicera"])
+def test_actionens_egen_utdata_med_svaret_anvands_inte(namnet: str) -> None:
+    jobbet = jobbets_delar(namnet)
+    delarna = [_delen(steget, "env", "with", "run", "if") for steget in jobbet["steps"]]
+    delarna.append(_delen(jobbet, "env", "outputs"))
+
+    assert [delen for delen in delarna if "structured_output" in delen] == []
+
+
+def test_jobbets_utdata_granskning_kommer_fran_steget_svaret() -> None:
+    jobbet = jobbets_delar("granska")
+    kommandona = [steget["run"] for steget in jobbet["steps"] if steget.get("id") == "svaret"]
+
+    assert len(kommandona) == 1
+    assert f"python3 -I {MAIN_SKRIPT}/{KOMMANDONA} --svaret " in kommandona[0]
+    assert "steps.svaret.outputs." in jobbet["outputs"]["granskning"]
 
 
 # --- Jobbens rättigheter och innehåll -------------------------------------------------
@@ -264,7 +341,3 @@ def test_schemat_har_sammanfattningen_och_radkommentarerna() -> None:
     typerna = {namn: faltet["type"] for namn, faltet in posten["properties"].items()}
     assert typerna == {"fil": "string", "rad": "integer", "text": "string"}
     assert posten["properties"]["rad"]["minimum"] == 1
-
-
-def test_svaret_ar_jobbets_utdata_granskning() -> None:
-    assert "structured_output" in jobbets_delar("granska")["outputs"]["granskning"]

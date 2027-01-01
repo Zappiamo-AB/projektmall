@@ -22,14 +22,19 @@ BORTTAGEN = [{"pr": "21", "etiketten": ETIKETTEN}]
 UTSKRIFTEN = """\
 [{"type": "assistant", "message": {"content": [
   {"type": "tool_use", "id": "a", "name": "Bash", "input": {"command": "gh pr diff 21"}}]}},
- {"type": "result", "permission_denials": []}]
+ {"type": "result", "permission_denials": [],
+  "structured_output": {"sammanfattning": "Inga fynd.", "radkommentarer": []}}]
 """
 
-# Skriver ut vems skript det är och innehållet i filen det fick.
+# Skriver ut vems skript det är och innehållet i filen det fick. Med --svaret, som i steget
+# `svaret`, skrivs bara ett svar.
 LATSASSKRIPTET = """\
 import sys
 from pathlib import Path
 
+if sys.argv[1] == "--svaret":
+    print("{{}}")
+    sys.exit(0)
 print("skriptet från {vem}:", Path(sys.argv[1]).read_text(encoding="utf-8"))
 sys.exit({koden})
 """
@@ -80,15 +85,16 @@ def test_kommandona_visas_nar_granskaren_har_misslyckats(
 
 
 @pytest.mark.parametrize("granskaren_lyckas", [True, False])
-def test_utan_fil_kors_inte_skriptet(
+def test_utan_fil_visas_inga_kommandon(
     tmp_path: Path, gh_katalogen: Path, granskaren_lyckas: bool
 ) -> None:
-    jobbet = _kor(tmp_path, gh_katalogen, Laget(granskaren_lyckas=granskaren_lyckas))
+    laget = Laget(utskriften="", granskaren_lyckas=granskaren_lyckas)
+
+    jobbet = _kor(tmp_path, gh_katalogen, laget)
 
     assert jobbet.granskad, jobbet.loggen
     assert "skriptet från" not in jobbet.loggen
     assert "Traceback" not in jobbet.loggen
-    assert jobbet.misslyckat is not granskaren_lyckas, jobbet.loggen
 
 
 def test_ett_fel_i_visningen_faller_inte_jobbet(tmp_path: Path, gh_katalogen: Path) -> None:

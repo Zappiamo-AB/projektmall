@@ -19,6 +19,7 @@ from lasgh import (
     LANGSTA_KOMMENTAREN,
     REPOT,
     SOM_I_CI,
+    UTAN_KONTAKT,
     anropen,
     kommentarerna,
     radkommentarerna,
@@ -30,7 +31,7 @@ SKRIPTET = Path(__file__).resolve().parents[2] / "scripts" / "publicera_granskni
 COMMITEN = "0123456789abcdef0123456789abcdef01234567"
 RUBRIKEN = "## Agentgranskning av 0123456"
 MARKOREN = "## Agentgranskning"
-UTAN_RAD = "### Radkommentarer utan rad i diffen"
+INTE_SKICKADE = "### Radkommentarer som inte gick att skicka"
 AVKORTAD = "*Texten är avkortad.*"
 SAMMANFATTNINGEN = f"{RUBRIKEN}\n\n**Bedömning**: Ett fynd."
 AVVISAD_RAD = 99
@@ -63,10 +64,11 @@ def gh_katalogen(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @dataclass(frozen=True)
 class Publiceringen:
-    """Kör skriptet för PR 21 i en tom katalog."""
+    """Kör skriptet för PR 21 i en tom katalog. Katalogen `gh` ligger före `sokvagen` i PATH."""
 
     katalog: Path
     gh: Path
+    sokvagen: str = os.environ["PATH"]
 
     def kor(self, granskningen: str | None, **svaren: Any) -> Resultatet:
         # Utan kontrollen ser ett skript som saknas ut som ett väntat fel från skriptet.
@@ -75,7 +77,7 @@ class Publiceringen:
         svaret.write_text(json.dumps({"api": {}} | SOM_I_CI | svaren), encoding="utf-8")
         miljon = {
             **os.environ,
-            "PATH": f"{self.gh}{os.pathsep}{os.environ['PATH']}",
+            "PATH": f"{self.gh}{os.pathsep}{self.sokvagen}",
             "LASGH_SVAR": str(svaret),
             "GH_TOKEN": "prov-token",
             "GH_REPO": REPOT,
@@ -204,7 +206,7 @@ def test_en_avvisad_radkommentar_star_sist_i_sammanfattningen(
 
     resultatet = publiceringen.kor(_svaret(*poster), avvisade_rader=[AVVISAD_RAD])
 
-    fore, _, efter = resultatet.texten.partition(UTAN_RAD)
+    fore, _, efter = resultatet.texten.partition(INTE_SKICKADE)
     assert fore.rstrip("\n") == SAMMANFATTNINGEN
     assert "a.py:99" in efter
     assert "Finns inte i diffen." in efter
@@ -217,8 +219,8 @@ def test_alla_avvisade_radkommentarer_star_under_en_rubrik(publiceringen: Public
 
     resultatet = publiceringen.kor(_svaret(*poster), avvisade_rader=[98, 99])
 
-    assert resultatet.texten.count(UTAN_RAD) == 1
-    _, _, efter = resultatet.texten.partition(UTAN_RAD)
+    assert resultatet.texten.count(INTE_SKICKADE) == 1
+    _, _, efter = resultatet.texten.partition(INTE_SKICKADE)
     delarna = ("src/pris.py:98", "Det första.", "src/pris.py:99", "Det andra.")
     platserna = [efter.find(delen) for delen in delarna]
     assert -1 not in platserna, efter
@@ -266,6 +268,20 @@ def test_nycklarna_maskeras_fore_avkortningen(publiceringen: Publiceringen) -> N
     resultatet = publiceringen.kor(_svaret(sammanfattning=texten))
 
     assert resultatet.texten == texten.replace(GITHUBS, MASKEN)
+
+
+# --- Tecken som inte går att skicka ---------------------------------------------------
+
+
+def test_en_ensam_surrogat_blir_ett_fragetecken(publiceringen: Publiceringen) -> None:
+    poster = [_post(text="Två \ud800 tecken")]
+    svaret = {"sammanfattning": f"{RUBRIKEN}\n\nEtt \ud800 tecken", "radkommentarer": poster}
+
+    resultatet = publiceringen.kor(json.dumps(svaret))
+
+    assert resultatet.texten == f"{RUBRIKEN}\n\nEtt ? tecken"
+    [kommentaren] = resultatet.radkommentarerna
+    assert kommentaren["body"].endswith("Två ? tecken")
 
 
 # --- Den längsta texten ---------------------------------------------------------------
@@ -374,3 +390,22 @@ def test_en_sammanfattning_som_inte_gar_att_skicka_ger_svarskod_1(
 
     _kontrollera_felet(resultatet)
     assert resultatet.kommentarerna == []
+
+
+def test_ett_fel_utan_statuskod_ger_svarskod_1(publiceringen: Publiceringen) -> None:
+    """`gh` når inte GitHub, varken för radkommentaren eller för sammanfattningen."""
+    svaret = _svaret(_post(text=HEMLIGT), sammanfattning=HEMLIGT)
+
+    resultatet = publiceringen.kor(svaret, **UTAN_KONTAKT)
+
+    _kontrollera_felet(resultatet)
+    assert [anropet.split()[0] for anropet in resultatet.anropen] == ["api", "pr"]
+
+
+def test_nar_gh_inte_gar_att_starta_blir_svarskoden_1(tmp_path: Path) -> None:
+    utan_gh = Publiceringen(tmp_path, tmp_path / "finns-inte", sokvagen="/finns-inte")
+
+    resultatet = utan_gh.kor(_svaret(_post(text=HEMLIGT), sammanfattning=HEMLIGT))
+
+    _kontrollera_felet(resultatet)
+    assert resultatet.anropen == []

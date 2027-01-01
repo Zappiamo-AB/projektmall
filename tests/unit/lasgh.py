@@ -19,7 +19,8 @@ med den här filen som `gh` först i PATH. Låtsas-`gh` svarar ur `svar.json` oc
 Argumenten i varje anrop sparas bredvid `svar.json`, där `anropen` läser dem.
 
 Med `BARA_LASNING` i svaren får token bara läsa, som för en PR från en fork. Då misslyckas
-kommandona som skriver. Med `INGEN_KOMMENTAR` misslyckas bara `gh pr comment`. Med `SOM_I_CI`
+kommandona som skriver. Med `INGEN_KOMMENTAR` misslyckas bara `gh pr comment`. Med
+`UTAN_KONTAKT` når `gh` inte GitHub, så felet har ingen statuskod. Med `SOM_I_CI`
 kräver varje kommando `GH_TOKEN`, och `gh pr` och platshållarna i `gh api` kräver ett repo.
 
 Allt annat nekas, också GraphQL, som är stängt i en autonom session (docs/autonomt.md).
@@ -83,6 +84,7 @@ ANROPEN = "anrop.jsonl"
 RADKOMMENTARERNA = "radkommentarer.jsonl"
 BARA_LASNING = {"bara_lasning": True}
 INGEN_KOMMENTAR = {"ingen_kommentar": True}
+UTAN_KONTAKT = {"utan_kontakt": True}
 SOM_I_CI = {"som_i_ci": True}
 LANGSTA_KOMMENTAREN = 65_536
 
@@ -338,6 +340,8 @@ def main(argument: list[str]) -> int:
     _spara(ANROPEN, {"argumenten": " ".join(argument)})
     if svaren.get("som_i_ci") and (saknas := _det_som_saknas(argument)):
         return _avsluta(f"{saknas} saknas", 4)
+    if svaren.get("utan_kontakt"):
+        return _avsluta("error connecting to api.github.com")
     if argument[:1] == ["api"]:
         return _api(argument[1:], svaren)
     if argument[:2] == ["project", "item-list"]:

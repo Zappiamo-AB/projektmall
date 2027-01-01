@@ -9,9 +9,13 @@ riktigt med bash, och svarskoden, `GITHUB_OUTPUT` och `GITHUB_ENV` avgör resten
 - `actions/checkout` kopierar in katalogen `pr`, eller länkar in `main` som `main-skript/`.
   Utcheckningen av PR:en tar bort länken igen, som `git clean` i den riktiga gör.
 - Steget med `anthropics/claude-code-action` körs inte. `granskad` säger om det skulle ha körts.
-  `Laget` avgör om det lyckas, vilken fil det lämnar som `execution_file` och svaret i
-  `structured_output`, som bara lämnas när granskaren har fått `--json-schema`.
+  `Laget` avgör om det lyckas, vilken fil det lämnar som `execution_file` och svaret, som står i
+  filens slutmeddelande och i utdatan `structured_output`. Svaret lämnas bara när granskaren har
+  fått `--json-schema`.
 - Steget `isolering` kräver sudo och körs inte. `Laget` avgör om det lyckas.
+
+Före varje steg skrivs stegets `env` och `with` i loggen, som runnern gör. Runnern skriver också
+kommandona i `run`. De är inte med här.
 
 Arbetsflödets delar läses med `arbetsflodet.py`.
 """
@@ -82,8 +86,9 @@ class Laget:
 
     Utan `har_inloggning` saknas hemligheten, som för en PR från en fork eller Dependabot.
     `fran_fork` ger PR:en en gren i ett annat repo och en token som bara får läsa. `etiketten`
-    gör händelsen till `labeled`. `utskriften` är innehållet i filen som granskaren lämnar, och
-    utan den lämnas ingen fil. `svaret` är granskarens svar enligt JSON-schemat.
+    gör händelsen till `labeled`. `svaret` är granskarens svar enligt JSON-schemat, och är
+    det tomt lämnas inget svar. `utskriften` ersätter innehållet i filen som granskaren lämnar, och
+    är den tom lämnas ingen fil.
     `fran_appen` ger PR:en projektets app som författare."""
 
     har_inloggning: bool = True
@@ -92,7 +97,7 @@ class Laget:
     isoleringen_lyckas: bool = True
     utkast: bool = False
     etiketten: str = ""
-    utskriften: str = ""
+    utskriften: str | None = None
     svaret: str = SVARET
     granskaren_lyckas: bool = True
 
@@ -283,16 +288,28 @@ def _checka_ut(jobbet: Jobbet, installningarna: dict[str, Any]) -> None:
     shutil.copytree(kallan, jobbet.katalogen, dirs_exist_ok=True)
 
 
+def _utskriften(laget: Laget, svaret: str) -> str:
+    """Innehållet i `execution_file`, med svaret i slutmeddelandet."""
+    if laget.utskriften is not None:
+        return laget.utskriften
+    slutet: dict[str, Any] = {"type": "result", "permission_denials": []}
+    if svaret:
+        slutet["structured_output"] = json.loads(svaret)
+    return json.dumps([slutet])
+
+
 def _granska(jobbet: Jobbet, steget: dict[str, Any]) -> bool:
     """Filen ligger i runnerns tillfälliga katalog, också när granskaren misslyckas."""
     jobbet.granskad = True
     utdata = f"steps.{steget.get('id')}.outputs"
-    if jobbet.laget.utskriften:
+    har_schemat = "--json-schema" in shlex.split(steget["with"]["claude_args"])
+    svaret = jobbet.laget.svaret if har_schemat else ""
+    utskriften = _utskriften(jobbet.laget, svaret)
+    jobbet.namnen[f"{utdata}.structured_output"] = svaret
+    if utskriften:
         filen = jobbet.rot / "claude-execution-output.json"
-        filen.write_text(jobbet.laget.utskriften, encoding="utf-8")
+        filen.write_text(utskriften, encoding="utf-8")
         jobbet.namnen[f"{utdata}.execution_file"] = str(filen)
-    if "--json-schema" in shlex.split(steget["with"]["claude_args"]):
-        jobbet.namnen[f"{utdata}.structured_output"] = jobbet.laget.svaret
     return jobbet.laget.granskaren_lyckas
 
 
@@ -309,7 +326,15 @@ def _utfor(jobbet: Jobbet, steget: dict[str, Any]) -> bool:
     return True
 
 
+def _logga_indata(jobbet: Jobbet, steget: dict[str, Any]) -> None:
+    """Stegets `env`, med jobbets, och `with`, som runnern skriver dem före steget."""
+    egna = {**steget.get("env", {}), **steget.get("with", {})}
+    varden = jobbet.miljon | {namn: jobbet.fyll_i(varde) for namn, varde in egna.items()}
+    jobbet.loggen += "".join(f"  {namn}: {varde}\n" for namn, varde in varden.items())
+
+
 def _kor_steget(jobbet: Jobbet, steget: dict[str, Any]) -> None:
+    _logga_indata(jobbet, steget)
     lyckades = _utfor(jobbet, steget)
     jobbet.namnen[f"steps.{steget.get('id')}.outcome"] = "success" if lyckades else "failure"
     if not lyckades and not steget.get("continue-on-error"):
