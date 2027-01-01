@@ -357,6 +357,16 @@ def test_ett_fel_fran_api_ger_inte_gront(
     _kontrollera_utfallet(projektet.kor(start), GICK_INTE)
 
 
+def test_en_otillaten_commit_skrivs_ut_ocksa_nar_api_sedan_ger_fel(projektet: Mainprojekt) -> None:
+    """Skriptet går bakåt från `main`, så den senaste commiten hittas före felet."""
+    start, med_fel, otillaten = projektet.bygg(START, DIREKTPUSHEN, Commit({"src/a.py": "a\n"}))
+    projektet.svara_med_fel(f"commits/{med_fel}/pulls", 500)
+    resultatet = projektet.kor(start)
+    _kontrollera_utfallet(resultatet, GICK_INTE)
+    assert otillaten in _utskriften(resultatet)
+    assert "src/a.py" in _utskriften(resultatet)
+
+
 def test_ett_fel_fran_git_ger_inte_gront(projektet: Mainprojekt) -> None:
     """Katalogen är inget git-repo."""
     _kontrollera_utfallet(projektet.kor(), GICK_INTE)
