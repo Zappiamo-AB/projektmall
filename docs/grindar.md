@@ -188,7 +188,8 @@ PATH som `make check` får (R1 punkt 4).
 Varje PR får en kommentar med måtten, värdet på `main` och skillnaden, och trendgrafer i
 Mermaid över de senaste 20 mergarna. Måtten är täckningen för grindens nivåer och för alla
 nivåer, scenarierna med test, luckorna, avvikelserna, cyklerna, beroendena, paren som ändras
-ihop och de dubblerade blocken. En grind utan avsnitt i `config/grindar.json` ger mått som
+ihop och de dubblerade blocken. Varje linje i graferna har ett kort namn i grafens förklaring (R8
+punkt 6). En grind utan avsnitt i `config/grindar.json` ger mått som
 saknas.
 
 - Jobbet *Projektets kontroller* kör `scripts/matt_insamling.py` efter `make check`, också när
@@ -197,7 +198,8 @@ saknas.
   kod.
 - Jobbet *Måtten i PR:en* checkar ut `main` (PR:ens bas), läser artefakten och skriver eller
   uppdaterar kommentaren med `scripts/matt.py`. Det har rätt att skriva på PR:er men kör ingen
-  kod från PR:en, och `matt.py` tar bara emot tal för de kända måtten. Det körs inte för PR:er
+  kod från PR:en, och `matt.py` tar bara emot tal för de kända måtten. Bara en kommentar från
+  `github-actions[bot]` som börjar med markören uppdateras. Det körs inte för PR:er
   från forkar eller från Dependabot.
 - *Bocka av* lägger efter varje merge till en rad i `docs/matt/historik.json` med måtten från
   PR:ens sista körning, i samma commit som avbockningen.

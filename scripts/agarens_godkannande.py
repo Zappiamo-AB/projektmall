@@ -8,6 +8,10 @@ skrivrätt för att pusha grenar, och med den går det också att merga. Skripte
 - Annars röd tills en ägare har godkänt PR:en. Godkännandet gäller bara den senaste commiten,
   så en ny push kräver ett nytt godkännande.
 
+GitHub låter inte författaren godkänna sin egen PR. Har någon annan än en ägare pushat till en
+ägares PR i samma repo är statusen därför röd med ett eget besked: stäng PR:en och låt appen
+öppna en ny. Bara texten skiljer, inte vad som gör statusen grön.
+
 Ägare är de inblandade som har rollen administratör i repot. Körs av
 `.github/workflows/agarens-godkannande.yml`, som alltid tar skriptet från `main`, så att en PR
 inte kan ändra sin egen kontroll:
@@ -27,6 +31,9 @@ STATUS = "Ägarens godkännande"
 GRON = "success"
 ROD = "failure"
 GODKAND = "APPROVED"
+EGEN_PR = (
+    "Ägaren kan inte godkänna sin egen PR. Stäng den och låt appen öppna en ny från samma gren."
+)
 # En kommentar ändrar inte ett tidigare godkännande. De här lägena gör det.
 AVGORANDE_LAGEN = frozenset({GODKAND, "CHANGES_REQUESTED", "DISMISSED"})
 
@@ -78,11 +85,20 @@ def godkand_av_agare(pr: Pr, agare: frozenset[str]) -> bool:
     )
 
 
+def agaren_kan_inte_godkanna(pr: Pr, agare: frozenset[str]) -> bool:
+    """Sant när en ägare skapade PR:en i samma repo och någon annan än en ägare har pushat."""
+    if not pr.fran_repot or pr.forfattare not in agare:
+        return False
+    return bool(pr.pushare - agare)
+
+
 def bedom(pr: Pr, agare: frozenset[str]) -> Beslut:
     if bara_agare_har_andrat(pr, agare):
         return Beslut(GRON, "Ägarens egen PR, inget godkännande behövs")
     if godkand_av_agare(pr, agare):
         return Beslut(GRON, "Ägaren har godkänt den senaste commiten")
+    if agaren_kan_inte_godkanna(pr, agare):
+        return Beslut(ROD, EGEN_PR)
     return Beslut(ROD, "Kräver ägarens godkännande av den senaste commiten")
 
 

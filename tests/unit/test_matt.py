@@ -191,6 +191,25 @@ def test_utan_kommentaren_skrivs_en_ny() -> None:
     assert skript.kommentar_att_uppdatera(kommentarerna) is None
 
 
+def _citatet() -> str:
+    """En kommentar som citerar hela måttkommentaren, med markören längre ner."""
+    citerat = "\n".join(f"> {rad}" for rad in _kommentar_med_main().splitlines())
+    return f"Måtten ser rätt ut:\n\n{citerat}\n"
+
+
+@pytest.mark.parametrize(
+    "citatet",
+    [_citatet(), f"Markören är `{skript.MARKOR}`.", f"Rubrik\n{skript.MARKOR}\n"],
+    ids=["citerad_kommentar", "i_en_mening", "pa_en_egen_rad"],
+)
+def test_en_kommentar_fran_ci_som_citerar_markoren_raknas_inte(citatet: str) -> None:
+    """Agentgranskningen skriver också som `github-actions[bot]` (beslut R8 punkt 6, #55)."""
+    fore_den_riktiga = [_fran(CI, 11, citatet), _fran(CI, 12, _kommentar_med_main())]
+
+    assert skript.kommentar_att_uppdatera(fore_den_riktiga) == 12
+    assert skript.kommentar_att_uppdatera([_fran(CI, 11, citatet)]) is None
+
+
 def test_kort_historik_visar_de_mergar_som_finns() -> None:
     """Färre mergar än trendens fönster."""
     text = skript.kommentar(PR_MATTEN, _historik(3), LANKEN)
@@ -264,6 +283,14 @@ def _graferna_i_mermaid(text: str) -> list[str]:
     return re.findall(r"```mermaid\n(.*?)```", text, flags=re.DOTALL)
 
 
+LINJEN = re.compile(r'^ *line (?:"([^"]*)" )?\[(?:.*, )?([^,\]]+)\]$', re.MULTILINE)
+
+
+def _linjerna(grafen: str) -> list[tuple[str, float]]:
+    """Namnet och den sista punkten för varje linje. En linje utan namn får ett tomt namn."""
+    return [(namn, float(sista)) for namn, sista in LINJEN.findall(grafen)]
+
+
 def test_en_graf_utan_nagot_matt_visas_inte() -> None:
     """Varken grindens täckning eller täckningen med alla nivåer har mätts, så ingen linje i
     täckningsgrafen visas. Kommentaren har då bara arkitekturens graf, och ingen graf utan
@@ -275,7 +302,58 @@ def test_en_graf_utan_nagot_matt_visas_inte() -> None:
 
     graferna = _graferna_i_mermaid(text)
     assert len(graferna) == 1, graferna
-    assert all(re.search(r"\bline\s*\[", grafen) for grafen in graferna), graferna
+    assert all(_linjerna(grafen) for grafen in graferna), graferna
+
+
+# --- Linjernas namn (beslut R8 punkt 6, #55) -------------------------------------------
+
+# Namnen i tabellen i R8, med PR:ens värde för måttet, som är linjens sista punkt.
+TACKNINGENS_LINJER = [("Grindens nivåer", 87.4), ("Alla nivåer", 41.2)]
+ARKITEKTURENS_LINJER = [
+    ("Cykler", 1),
+    ("Beroenden", 13),
+    ("Par som ändras ihop", 2),
+    ("Dubbletter", 7),
+]
+
+
+def test_varje_linje_har_mattets_namn() -> None:
+    tackningen, arkitekturen = _graferna_i_mermaid(_kommentar_med_main())
+
+    assert _linjerna(tackningen) == TACKNINGENS_LINJER
+    assert _linjerna(arkitekturen) == ARKITEKTURENS_LINJER
+
+
+def test_raden_under_grafen_har_samma_namn_som_linjerna() -> None:
+    raderna = _kommentar_med_main().splitlines()
+
+    assert "Linjerna i ordning: Grindens nivåer; Alla nivåer." in raderna
+    assert "Linjerna i ordning: Cykler; Beroenden; Par som ändras ihop; Dubbletter." in raderna
+
+
+def test_namnen_foljer_mattet_nar_en_linje_saknas() -> None:
+    """Den första linjen i varje graf saknas, och de andra behåller sina namn."""
+    saknas = {"tackning": None, "cykler": None}
+    historiken = [_rad(1, MAIN_MATTEN | saknas)]
+
+    text = skript.kommentar(PR_MATTEN | saknas, historiken, LANKEN)
+
+    tackningen, arkitekturen = _graferna_i_mermaid(text)
+    assert _linjerna(tackningen) == TACKNINGENS_LINJER[1:]
+    assert _linjerna(arkitekturen) == ARKITEKTURENS_LINJER[1:]
+    assert "Linjerna i ordning: Alla nivåer." in text.splitlines()
+
+
+@pytest.mark.parametrize("graf", list(skript.GRAFERNA))
+def test_varje_matt_med_en_graf_har_ett_eget_namn(graf: str) -> None:
+    """Gäller också ett mått som läggs till senare."""
+    nycklarna = [matt.nyckel for matt in skript.MATTEN if matt.graf == graf]
+    matten = dict.fromkeys(nycklarna, 1)
+
+    linjerna = _linjerna("\n".join(skript.grafen(graf, matten, [_rad(1, matten)])))
+
+    namnen = {namn.strip() for namn, _ in linjerna} - {""}
+    assert len(namnen) == len(nycklarna), linjerna
 
 
 def test_historiken_far_en_rad_med_merge_commiten_och_matten(

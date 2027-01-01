@@ -2,10 +2,11 @@
 
 Kärnan är skyddad i alla projekt: specarna, constitution, Spec Kits tillägg, `.claude/`,
 `.github/`, `agent/`, skripten som skyddar sessionen, skripten för betrodd text med listan
-över avsändare, `Makefile` och grindarna med baslinjerna och adaptrarna. Projektets egna
-skyddade filer och kataloger står i `agent/projekt.json` (scripts/agentprojekt.py). Hooken
+över avsändare, skripten som CI kör, `Makefile` och grindarna med baslinjerna och adaptrarna.
+Projektets egna skyddade filer och kataloger står i `agent/projekt.json`
+(scripts/agentprojekt.py), också skripten som bara projektets egna arbetsflöden kör. Hooken
 (scripts/agentskydd.py) nekar skrivningar i allt detta, och profilen (scripts/agentprofil.py)
-skrivskyddar det i sandlådan.
+skrivskyddar det i sandlådan. En session får läsa och köra skripten.
 
 Katalogerna ovanför det skyddade (`overkataloger`) ska stå kvar där de är. Det oskyddade i dem
 går att skriva. Hooken och profilen använder samma lista.
@@ -65,6 +66,14 @@ KARNANS_FILER = (
     "scripts/betrodd_kommando.py",
     "scripts/betrodd_text.py",
     "scripts/betrodda_avsandare.py",
+    # Skripten som CI kör från `main`, med rättigheter eller hemligheter som en session inte har
+    # (beslut R6 punkt 2). De avgör om appens PR kräver ägarens godkännande, maskerar nycklar i
+    # agentgranskningens logg, skriver i issues och PR:er och bockar av uppgifter på `main`.
+    # Övriga skript som CI kör står bland skripten för betrodd text och grindarna.
+    "scripts/agarens_godkannande.py",
+    "scripts/granskarens_kommandon.py",
+    "scripts/konflikter.py",
+    "scripts/uppgifter.py",
     # `make check` är projektets gemensamma gränssnitt för alla kontroller.
     "Makefile",
     # Grindarna, deras inställning och baslinjerna (beslut R8). En session får inte sänka

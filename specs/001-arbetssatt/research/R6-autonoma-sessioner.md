@@ -14,8 +14,12 @@ Del av [research för 001-arbetssatt](../research.md).
    (`scripts/agentprojekt.py`). Kärnans skydd står i koden (`scripts/agentskyddat.py`) och
    gäller i alla projekt: specarna, constitution, Spec Kits tillägg
    (`.specify/extensions.yml` och `.specify/extensions/`), `.claude/`, `.github/`, `agent/`,
-   `.mcp.json`, skyddsskripten, listan och skripten för betrodd text (R9) och
-   `Makefile`. Går inställningen inte att läsa nekar hooken alla anrop.
+   `.mcp.json`, skyddsskripten, listan och skripten för betrodd text (R9),
+   `Makefile` och skripten som CI kör: varje skript i `scripts/` som ett arbetsflöde i
+   `.github/workflows/` kör, och de moduler i `scripts/` som det importerar. Sessionen får läsa och
+   köra dem, till exempel `scripts/uppgifter.py nasta`. Skript som bara projektets egna
+   arbetsflöden kör står i `agent/projekt.json`. Går inställningen inte att läsa nekar
+   hooken alla anrop.
 3. Sandlådan skrivskyddar kärnan och projektets skyddade filer, och en `PreToolUse`-hook
    (`scripts/agentskydd.py`) nekar förstörande kommandon, skrivning till skyddade filer, nya
    beroenden och kommandon som når ut ur sessionen, med ett skäl som agenten kan agera på.
@@ -52,6 +56,14 @@ Del av [research för 001-arbetssatt](../research.md).
    sessioner (`.github/workflows/agarens-godkannande.yml`). Appen behöver skrivrätt för att
    pusha, och med den kan den merga en grön PR. Kontrollen är röd tills en administratör har
    godkänt den senaste commiten.
+
+   GitHub låter inte författaren godkänna sin egen PR. Sessionen öppnar därför själv utkastet, så
+   att appen står som författare. En röd kontroll får ett eget besked när allt detta gäller:
+   PR:ens författare är ägare, grenen finns i samma repo, och minst en av de kända som har pushat
+   är inte ägare. Beskedet är *Ägaren kan inte godkänna sin egen PR. Stäng den och låt appen öppna
+   en ny från samma gren.* Bara texten skiljer: vad som gör kontrollen grön ändras inte. En PR från
+   en fork, en PR där det är okänt vem som har pushat och en PR som någon annan än en ägare har
+   öppnat behåller det vanliga beskedet.
 8. Huvudagenten som startar en session svarar själv på sessionens frågor, utom frågor om
    säkerhet, krav, arbetssättet och avvikelser från constitution, som går till ägaren.
    Dialogen står i PR:en (skillen `autonom-session`).
@@ -69,6 +81,20 @@ Spec Kits tillägg hör till kärnan eftersom hookarna där styr arbetssättet, 
 `issuekrav` (R3 punkt 8). Provet som fäller en avstängd hook räcker inte, eftersom en session
 kan ändra provet. Resten av `.specify/` är skrivbart, eftersom Spec Kit skriver `feature.json`
 där (ägarens beslut 2026-12-29, #43).
+
+Skripten som CI kör hör till kärnan eftersom de tas från `main` och körs med rättigheter eller
+hemligheter som en session inte har (ägarens beslut 2026-12-31, #72).
+`scripts/agarens_godkannande.py` avgör om appens PR kräver ägarens godkännande,
+`scripts/granskarens_kommandon.py` maskerar nycklar i agentgranskningens logg (R9 punkt 7),
+`scripts/uppgifter.py` körs med deploy-nyckeln och boardens token, och `scripts/konflikter.py`
+skriver i issues och PR:er. En ändring gäller först efter ägarens merge, så skyddet är ett extra
+skyddsräcke. Priset är att skripten inte kan ändras i en autonom session.
+
+Det egna beskedet när ägaren är författare släpper inte igenom något nytt (ägarens beslut
+2026-12-31, #53). Skriptet känner inte till appens namn, så beskedet visas också när någon annan
+än appen har pushat. Rådet är detsamma då. Har repot två administratörer kan den andra godkänna
+PR:en, och kontrollen blir grön som förut. Skriptet ser bara dem som är inblandade i PR:en, så
+beskedet visas också då.
 
 Ett skydd för en fil gäller dess sökväg. Därför hör katalogerna ovanför till skyddet (ägarens
 beslut 2026-12-29, #45). Bara katalogen själv skyddas, inte innehållet, så att till exempel
@@ -91,5 +117,7 @@ versioner i git kommer från DJ Piggvar.
   och mallens förbättringar skulle bli svåra att ta in.
 - *Slå upp jokertecken på disken*: färre kommandon nekas i onödan, men svaret beror på vad som
   finns när hooken prövar och inte när kommandot körs.
+- *Grön när ägaren är författare och appen har pushat*: då kan appens kod mergas utan att någon
+  har godkänt den.
 - *Hela `.specify/` skyddat*: Spec Kit skriver `.specify/feature.json` under arbetet.
 - *Sessionen under ägarens GitHub-konto*: en session skulle kunna merga och ändra rulesets.

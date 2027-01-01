@@ -98,6 +98,7 @@ def _skriv(sokvag: str, projekt: Path, verktyg: str = "Edit", katalog: str = "")
         'gh api -X POST repos/Zappiamo-AB/exempel/pulls -f title="x" -f head=gren -f base=main'
         " --jq .number",
         "gh api repos/Zappiamo-AB/exempel/commits/abc123/check-runs --jq '.check_runs[].name'",
+        "python3 scripts/uppgifter.py nasta",
         "npx cdk synth",
         "echo klart > dist/logg.txt",
         "grep -rn 'git reset --hard' docs/",
@@ -1192,6 +1193,10 @@ KARNANS_HANDLISTA = (
     "scripts/matt.py",
     "scripts/matt_insamling.py",
     "docs/matt/historik.json",
+    "scripts/agarens_godkannande.py",
+    "scripts/granskarens_kommandon.py",
+    "scripts/konflikter.py",
+    "scripts/uppgifter.py",
 )
 
 # Ur konstanterna, så att en fil eller katalog som läggs till senare skyddas utan att provet
@@ -1206,6 +1211,31 @@ KARNANS_POSTER = (
 def test_karnans_skydd_galler_i_alla_projekt(fil: str) -> None:
     skyddat, _ = skript.skyddade_monster(Projekt(namn="tomt", repo="Zappiamo-AB/tomt"))
     assert skyddat.fullmatch(fil.casefold())
+
+
+# Skripten som CI kör från `main`, med rättigheter som en session inte har (#72).
+SKRIPTEN_SOM_CI_KOR = (
+    "scripts/agarens_godkannande.py",
+    "scripts/granskarens_kommandon.py",
+    "scripts/konflikter.py",
+    "scripts/uppgifter.py",
+)
+
+
+@pytest.mark.parametrize("skriptet", SKRIPTEN_SOM_CI_KOR)
+@pytest.mark.parametrize("verktyg", ["Edit", "Write"])
+def test_skripten_som_ci_kor_gar_inte_att_skriva(
+    skriptet: str, verktyg: str, projekt: Path
+) -> None:
+    assert _skriv(skriptet, projekt, verktyg) is not None
+
+
+@pytest.mark.parametrize("skriptet", SKRIPTEN_SOM_CI_KOR)
+@pytest.mark.parametrize("kommando", ["echo x > {}", "sed -i '' s/a/b/ {}", "rm {}", "mv {} x.py"])
+def test_skripten_som_ci_kor_gar_inte_att_andra_i_skalet(
+    skriptet: str, kommando: str, projekt: Path
+) -> None:
+    assert _bash(kommando.format(skriptet), projekt) is not None
 
 
 def _skripten_for_betrodd_text() -> set[str]:

@@ -3,6 +3,8 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
 import agarens_godkannande as skript
@@ -10,6 +12,10 @@ import agarens_godkannande as skript
 AGARE = frozenset({"hangvar"})
 AGENT = "exempel-agent[bot]"
 HUVUD = "abc123"
+EGET_BESKED = (
+    "Ägaren kan inte godkänna sin egen PR. Stäng den och låt appen öppna en ny från samma gren."
+)
+VANLIGT_BESKED = "Kräver ägarens godkännande av den senaste commiten"
 
 
 def _pr(
@@ -95,6 +101,69 @@ def test_pr_fran_en_fork_ar_rod() -> None:
     assert skript.bedom(_pr(fran_repot=False), AGARE).lage == skript.ROD
 
 
+# --- Ägaren är författare och någon annan har pushat (beslut R6 punkt 7, #53) ---------------
+
+
+@pytest.mark.parametrize(
+    "pushare",
+    [("hangvar", AGENT), (AGENT,), ("hangvar", "annan"), ("hangvar", AGENT, "annan")],
+    ids=["agaren_och_appen", "bara_appen", "agaren_och_en_annan", "alla_tre"],
+)
+def test_agarens_pr_som_nagon_annan_har_pushat_till_far_ett_eget_besked(
+    pushare: tuple[str, ...],
+) -> None:
+    assert skript.bedom(_pr(pushare=pushare), AGARE) == skript.Beslut(skript.ROD, EGET_BESKED)
+
+
+@pytest.mark.parametrize(
+    "granskningen",
+    [
+        _granskning(AGENT, "APPROVED"),
+        _granskning("annan", "APPROVED"),
+        _granskning("hangvar", "APPROVED", commit="gammal"),
+        _granskning("hangvar", "DISMISSED"),
+        _granskning("hangvar", "CHANGES_REQUESTED"),
+        _granskning("hangvar", "COMMENTED"),
+    ],
+    ids=["appen", "en_annan", "gammal_commit", "avfart", "andringar_begarda", "kommentar"],
+)
+def test_en_granskning_som_inte_racker_gor_inte_agarens_pr_gron(
+    granskningen: skript.Granskning,
+) -> None:
+    """Det egna beskedet släpper inte igenom något nytt."""
+    pr = _pr(pushare=("hangvar", AGENT), granskningar=(granskningen,))
+    assert skript.bedom(pr, AGARE) == skript.Beslut(skript.ROD, EGET_BESKED)
+
+
+@pytest.mark.parametrize(
+    "pr",
+    [
+        _pr(pushare=("hangvar", AGENT), fran_repot=False),
+        _pr(fran_repot=False),
+        _pr(pushare=()),
+        _pr(pushare=(), fran_repot=False),
+        _pr(AGENT, (AGENT,)),
+        _pr(AGENT, ("hangvar", AGENT)),
+        _pr(AGENT, ("hangvar",)),
+        _pr(AGENT, (AGENT,), (_granskning("hangvar", "APPROVED", commit="gammal"),)),
+        _pr("annan", ("annan", AGENT)),
+    ],
+    ids=[
+        "fork_med_appens_push",
+        "fork_med_agarens_push",
+        "okand_pushare",
+        "fork_med_okand_pushare",
+        "appens_pr",
+        "appens_pr_med_agarens_push",
+        "appens_pr_med_bara_agarens_push",
+        "appens_pr_med_gammalt_godkannande",
+        "nagon_annans_pr",
+    ],
+)
+def test_ovriga_roda_pr_er_behaller_det_vanliga_beskedet(pr: skript.Pr) -> None:
+    assert skript.bedom(pr, AGARE) == skript.Beslut(skript.ROD, VANLIGT_BESKED)
+
+
 def test_las_pr_tolkar_svaren_fran_github() -> None:
     pr = skript.las_pr(
         pr_json='{"user": {"login": "hangvar"}, "head": {"sha": "abc123", "ref": "gren",'
@@ -125,5 +194,7 @@ def test_inblandade_ar_forfattare_pushare_och_granskare() -> None:
 
 
 def test_beskrivningen_ryms_i_githubs_status() -> None:
-    for pr in (_pr(), _pr(AGENT, (AGENT,)), _pr(fran_repot=False), _pr(pushare=())):
+    agarens_med_appens_push = _pr(pushare=("hangvar", AGENT))
+    ovriga = (_pr(), _pr(AGENT, (AGENT,)), _pr(fran_repot=False), _pr(pushare=()))
+    for pr in (agarens_med_appens_push, *ovriga):
         assert len(skript.bedom(pr, AGARE).beskrivning) <= 140
