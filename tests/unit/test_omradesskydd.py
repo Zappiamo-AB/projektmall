@@ -1158,6 +1158,49 @@ def test_skrivande_roller_nekas_kommandona_efter_heredocar_ovriga_omslag_och_num
     assert kor_hooken(monkeypatch, roll, bash(kommando)) == NEKA
 
 
+NEKAS_VID_EXPANSION = [
+    "echo ${rad/ #/}; git push",
+    "echo ${x:- #}; gh pr merge 79",
+    "echo ${x:- #}\ngit push",
+    "echo ${x:-${y:- #}}; git push",
+    "echo ${x:-$(git push)}",
+    "echo ${x:- `git push`}",
+    "echo ${x:-'}' #}; git push",
+    'echo ${x:-"}" #}; git push',
+    "echo ${x:-\\} #}; git push",
+    'echo "${x:- #}"; git push',
+    'echo "${x:-$(git push)}"',
+    "echo ${x:-a",
+    "echo ${x:-a; ls",
+]
+
+TILLATS_I_EXPANSION = [
+    "echo ${x:-gh}",
+    "echo ${x:- (gh)}",
+    "echo ${x:-a; gh}",
+    "echo ${x:-a; gh }",
+    'echo "${x:-gh}"',
+    "echo ${x/ #/} # gh",
+]
+
+
+@pytest.mark.parametrize("roll", SKRIVANDE_ROLLER)
+@pytest.mark.parametrize("kommando", NEKAS_VID_EXPANSION)
+def test_skrivande_roller_nekas_kommandona_i_och_efter_en_expansion_och_en_som_inte_stangs(
+    monkeypatch: pytest.MonkeyPatch, roll: str, kommando: str
+) -> None:
+    """Ett `#` inne i `${…}` är ingen kommentar och döljer inte kommandot efter."""
+    assert kor_hooken(monkeypatch, roll, bash(kommando)) == NEKA
+
+
+@pytest.mark.parametrize("roll", SKRIVANDE_ROLLER)
+@pytest.mark.parametrize("kommando", TILLATS_I_EXPANSION)
+def test_skrivande_roller_far_namna_kommandona_i_texten_i_en_expansion(
+    monkeypatch: pytest.MonkeyPatch, roll: str, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, roll, bash(kommando)) == TILLAT
+
+
 @pytest.mark.parametrize("roll", ALLA_ROLLER)
 def test_ett_kommando_med_mycket_djup_nastling_nekas(roll: str) -> None:
     """Hooken får krascha. Hookkommandot i agentdefinitionen svarar då 2 (`|| exit 2`)."""

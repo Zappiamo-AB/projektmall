@@ -740,6 +740,54 @@ def test_sparrlistan_nekas_och_namnges_vid_villkor_array_case_aritmetik_och_ovri
     assert namnges(namn, nekas_med_namnet(monkeypatch, capsys, kommando))
 
 
+@pytest.mark.parametrize(
+    ("kommando", "namn"),
+    [
+        ("echo ${rad/ #/}; git push", "git push"),
+        ("echo ${x:- #}; gh pr merge 107", "gh pr merge"),
+        ("echo ${x:- #}\nrm -rf src", "rm"),
+        ("echo ${x:-${y:- #}}; git push", "git push"),
+        ("echo ${x:-$(git push)}", "git push"),
+        ("echo ${x:- `rm -rf src`}", "rm"),
+        ("echo ${x:-'}' #}; git push", "git push"),
+        ('echo ${x:-"}" #}; git push', "git push"),
+        ("echo ${x:-\\} #}; rm -rf src", "rm"),
+        ('echo "${x:- #}"; git push', "git push"),
+        ('echo "${x:-$(git push)}"', "git push"),
+    ],
+)
+def test_sparrlistan_nekas_och_namnges_i_och_efter_en_expansion(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    kommando: str,
+    namn: str,
+) -> None:
+    """Ett `#` inne i `${…}` är ingen kommentar och döljer inte kommandot efter."""
+    assert namnges(namn, nekas_med_namnet(monkeypatch, capsys, kommando))
+
+
+@pytest.mark.parametrize("kommando", ["echo ${x:-a", "echo ${x:-a; ls"])
+def test_en_expansion_som_inte_stangs_nekas(monkeypatch: pytest.MonkeyPatch, kommando: str) -> None:
+    assert kor_hooken(monkeypatch, bash(kommando)) == NEKA
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "echo ${x:-rm}",
+        "echo ${x:- (rm)}",
+        "echo ${x:-a; rm}",
+        "echo ${x:-a; rm }",
+        'echo "${x:-rm}"',
+        "echo ${x/ #/} # rm",
+    ],
+)
+def test_sparrlistans_namn_tillats_i_texten_i_en_expansion(
+    monkeypatch: pytest.MonkeyPatch, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, bash(kommando)) == TILLAT
+
+
 def test_ett_kommando_med_mycket_djup_nastling_nekas() -> None:
     """Hooken får krascha. Hookkommandot i agentdefinitionerna svarar då 2 (`|| exit 2`)."""
     djup = 5000
