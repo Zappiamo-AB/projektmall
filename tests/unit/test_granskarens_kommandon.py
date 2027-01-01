@@ -64,11 +64,11 @@ def _slut(*nekade: dict[str, Any]) -> dict[str, Any]:
     return {"type": "result", "subtype": "success", "permission_denials": nekandena}
 
 
-def _kor_med_filen(filen: Path) -> subprocess.CompletedProcess[str]:
+def _kor_med_filen(filen: Path, *flaggorna: str) -> subprocess.CompletedProcess[str]:
     # Utan kontrollen ser ett skript som saknas ut som ett väntat fel från skriptet.
     assert SKRIPTET.exists(), f"{SKRIPTET.name} finns inte"
     return subprocess.run(
-        (sys.executable, "-I", str(SKRIPTET), str(filen)),
+        (sys.executable, "-I", str(SKRIPTET), *flaggorna, str(filen)),
         capture_output=True,
         encoding="utf-8",
         check=False,
@@ -210,7 +210,7 @@ def test_svar_text_och_prompt_skrivs_aldrig_ut(tmp_path: Path) -> None:
         {"type": "user", "message": {"role": "user", "content": HEMLIGT}},
         granskarens_text,
         _svar("a", HEMLIGT),
-        _slut() | {"result": HEMLIGT},
+        _slut() | {"result": HEMLIGT, "structured_output": {"sammanfattning": HEMLIGT}},
     )
 
     assert _raderna(utskriften) == ["använt: Bash gh pr comment 21 --body '"]
@@ -317,8 +317,8 @@ def test_markoren_ar_ny_for_varje_korning(tmp_path: Path) -> None:
 # --- En fil som inte går att läsa -----------------------------------------------------
 
 
-def _kontrollera_felet(filen: Path) -> None:
-    korningen = _kor_med_filen(filen)
+def _kontrollera_felet(filen: Path, *flaggorna: str) -> None:
+    korningen = _kor_med_filen(filen, *flaggorna)
 
     assert korningen.returncode == 1
     allt = korningen.stdout + korningen.stderr
@@ -327,10 +327,15 @@ def _kontrollera_felet(filen: Path) -> None:
     assert HEMLIGT not in allt
 
 
-def test_en_fil_som_saknas_ger_ett_fel(tmp_path: Path) -> None:
-    _kontrollera_felet(tmp_path / "saknas.json")
+FLAGGORNA = pytest.mark.parametrize("flaggorna", [(), ("--svaret",)], ids=["loggen", "svaret"])
 
 
+@FLAGGORNA
+def test_en_fil_som_saknas_ger_ett_fel(tmp_path: Path, flaggorna: tuple[str, ...]) -> None:
+    _kontrollera_felet(tmp_path / "saknas.json", *flaggorna)
+
+
+@FLAGGORNA
 @pytest.mark.parametrize(
     "innehallet",
     [
@@ -342,12 +347,12 @@ def test_en_fil_som_saknas_ger_ett_fel(tmp_path: Path) -> None:
     ids=["tom", "avbruten", "inte en lista", "inte utf-8"],
 )
 def test_en_fil_som_inte_gar_att_tolka_ger_ett_fel_utan_innehallet(
-    tmp_path: Path, innehallet: bytes
+    tmp_path: Path, innehallet: bytes, flaggorna: tuple[str, ...]
 ) -> None:
     filen = tmp_path / "utskrift.json"
     filen.write_bytes(innehallet)
 
-    _kontrollera_felet(filen)
+    _kontrollera_felet(filen, *flaggorna)
 
 
 # --- Oväntade delar i en giltig lista -------------------------------------------------
@@ -396,3 +401,67 @@ def test_ovantade_delar_hoppas_over_och_resten_visas(
     assert _raderna(utskriften) == ["använt: Bash git log", *raderna, "nekat: Read README.md"]
     assert f"Använda: {1 + len(raderna)}. Nekade: 1." in utskriften.splitlines()
     assert HEMLIGT not in utskriften
+
+
+# --- Granskarens svar, med --svaret ---------------------------------------------------
+
+
+def _svaret_fran_skriptet(katalog: Path, svaret: object) -> Any:
+    """Det skriptet skriver: bara svaret, som JSON på en rad."""
+    filen = katalog / "utskrift.json"
+    slutet = _slut() | {"result": HEMLIGT, "structured_output": svaret}
+    filen.write_text(json.dumps([_anrop("a", "Bash", command="x"), slutet]), encoding="utf-8")
+    korningen = _kor_med_filen(filen, "--svaret")
+    assert korningen.returncode == 0, korningen.stderr
+    assert korningen.stderr == ""
+    assert korningen.stdout.endswith("\n")
+    assert korningen.stdout.count("\n") == 1
+    return json.loads(korningen.stdout)
+
+
+def _ett_svar(texten: str) -> dict[str, Any]:
+    posten = {"fil": f"src/{texten}", "rad": 7, "text": f"Två '{texten}' slut"}
+    return {"sammanfattning": f"Ett '{texten}' slut", "radkommentarer": [posten]}
+
+
+def test_svaret_skrivs_oforandrat_pa_en_rad(tmp_path: Path) -> None:
+    """Radbrytningar och långa texter är kvar."""
+    svaret = _ett_svar("Första raden\r\nandra raden med å, ä och ö " + "x" * 1000)
+
+    assert _svaret_fran_skriptet(tmp_path, svaret) == svaret
+
+
+@pytest.mark.parametrize("nyckeln", NYCKLARNA.values(), ids=NYCKLARNA.keys())
+def test_nyckeln_maskeras_i_svarets_alla_textfalt(tmp_path: Path, nyckeln: str) -> None:
+    assert _svaret_fran_skriptet(tmp_path, _ett_svar(nyckeln)) == _ett_svar(MASKEN)
+
+
+def test_nyckeln_maskeras_ocksa_utanfor_schemats_falt(tmp_path: Path) -> None:
+    svaret = _ett_svar("x") | {"annat": {"lista": [[GITHUBS], 7, None, True]}, GITHUBS: "y"}
+
+    resultatet = _svaret_fran_skriptet(tmp_path, svaret)
+
+    assert TECKNEN not in json.dumps(resultatet)
+
+
+def test_en_ensam_surrogat_i_svaret_gar_att_skriva(tmp_path: Path) -> None:
+    resultatet = _svaret_fran_skriptet(tmp_path, _ett_svar("före \ud800 efter"))
+
+    assert "efter' slut" in resultatet["sammanfattning"]
+
+
+@pytest.mark.parametrize(
+    "meddelandena",
+    [
+        [_anrop("a", "Bash", command=HEMLIGT)],
+        [_slut() | {"result": HEMLIGT}],
+        [_slut() | {"result": HEMLIGT, "structured_output": None}],
+    ],
+    ids=["utan slutmeddelande", "utan svar", "svaret ar null"],
+)
+def test_ett_svar_som_saknas_ger_ett_fel(tmp_path: Path, meddelandena: list[Any]) -> None:
+    filen = tmp_path / "utskrift.json"
+    filen.write_text(json.dumps(meddelandena), encoding="utf-8")
+
+    _kontrollera_felet(filen, "--svaret")
+    assert _kor_med_filen(filen, "--svaret").stdout == ""

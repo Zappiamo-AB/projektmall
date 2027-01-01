@@ -1197,6 +1197,7 @@ KARNANS_HANDLISTA = (
     "scripts/granskarens_kommandon.py",
     "scripts/konflikter.py",
     "scripts/kontrollera_main.py",
+    "scripts/publicera_granskning.py",
     "scripts/uppgifter.py",
 )
 
@@ -1220,6 +1221,7 @@ SKRIPTEN_SOM_CI_KOR = (
     "scripts/granskarens_kommandon.py",
     "scripts/konflikter.py",
     "scripts/kontrollera_main.py",
+    "scripts/publicera_granskning.py",
     "scripts/uppgifter.py",
 )
 

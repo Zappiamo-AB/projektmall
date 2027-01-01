@@ -38,7 +38,7 @@ TOMT = Projekt(namn="tomt", repo="Zappiamo-AB/tomt")
 SKRIPTET = re.compile(r"(?<![\w-])scripts/[\w/-]+\.(?:py|sh)\b")
 
 # Skript som mallens arbetsflöden kör. Hittas de inte har provet slutat läsa arbetsflödena.
-# `granskarens_kommandon.py` körs bara från `main-skript/`.
+# `granskarens_kommandon.py` och `publicera_granskning.py` körs bara från `main-skript/`.
 KANDA_SKRIPT = {
     "scripts/agarens_godkannande.py",
     "scripts/betrodd_text.py",
@@ -47,6 +47,7 @@ KANDA_SKRIPT = {
     "scripts/kontrollera_main.py",
     "scripts/matt.py",
     "scripts/matt_insamling.py",
+    "scripts/publicera_granskning.py",
     "scripts/uppgifter.py",
 }
 

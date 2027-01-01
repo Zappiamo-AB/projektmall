@@ -68,13 +68,14 @@ KARNANS_FILER = (
     "scripts/betrodda_avsandare.py",
     # Skripten som CI kör från `main`, med rättigheter eller hemligheter som en session inte har
     # (beslut R6 punkt 2). De avgör om appens PR kräver ägarens godkännande, maskerar nycklar i
-    # agentgranskningens logg, skriver i issues och PR:er, bockar av uppgifter på `main` och
-    # kontrollerar commitarna där.
+    # agentgranskningens logg, publicerar agentgranskningen, skriver i issues och PR:er, bockar av
+    # uppgifter på `main` och kontrollerar commitarna där.
     # Övriga skript som CI kör står bland skripten för betrodd text och grindarna.
     "scripts/agarens_godkannande.py",
     "scripts/granskarens_kommandon.py",
     "scripts/konflikter.py",
     "scripts/kontrollera_main.py",
+    "scripts/publicera_granskning.py",
     "scripts/uppgifter.py",
     # `make check` är projektets gemensamma gränssnitt för alla kontroller.
     "Makefile",
