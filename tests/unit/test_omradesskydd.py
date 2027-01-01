@@ -1007,6 +1007,169 @@ def test_skrivande_roller_far_namna_kommandona_i_en_heredoc_med_citerad_avgransa
     assert kor_hooken(monkeypatch, roll, bash(kommando)) == TILLAT
 
 
+# --- testskrivare och implementerare: villkor, arrayer, case, aritmetik och kommentarer (#79) ---
+
+TILLATS_I_VILLKOR = [
+    "[[ $x =~ (gh|git) ]]",
+    "[[ $x =~ ^(gh|git)$ ]]",
+    "[[ $x =~ (gh|git) ]] && echo ja",
+    "if [[ $x =~ (gh|git) ]]; then echo ja; fi",
+    "if ! [[ $x =~ (gh|git) ]]; then echo nej; fi",
+]
+
+NEKAS_VID_VILLKOR = [
+    "[[ a =~ (b) ]] && git push",
+    "[[ $x =~ (gh|git) ]]\ngit push",
+    "if [[ a =~ (b) ]]; then git push; fi",
+    "[[ -n $(git push) ]]",
+    '[[ -n "$(git push)" ]]',
+    "[[ a =~ ($(git push)) ]]",
+    "[[ -n `gh pr view 79` ]]",
+    "[ -n a ] && git push",
+    "echo [[ && git push",
+]
+
+TILLATS_I_ARRAY_CASE_OCH_ARITMETIK = [
+    "x=(gh jq)",
+    "x+=(gh)",
+    "x=(\n  gh\n  jq\n)\nmake check",
+    "case $x in git) ls;; gh) ls;; esac",
+    "case $x in\n  a|gh)\n    ls\n    ;;\n  (gh) ls ;;\nesac",
+    "case $x in a) case $y in b) ls;; gh) ls;; esac;; gh) ls;; esac",
+    "echo $(( (1+2)*3 ))",
+    "echo $((gh + 1))",
+    "gh() { echo x; }",
+    "function gh { echo x; }",
+]
+
+NEKAS_VID_ARRAY_CASE_OCH_ARITMETIK = [
+    "x=(a b); git push",
+    "x=(a b)\ngit push",
+    "x=($(git push))",
+    "case a in a) ls;; b) git push;; esac",
+    "case a in a) ls;& b) git push;; esac",
+    "case a in (a) git push;; esac",
+    "case a in\n  a|b)\n    git push\n    ;;\nesac",
+    "case a in a) ls;; esac; git push",
+    "case a in a) ls;; esac\ngit push",
+    "((i++)); git push",
+    "(( i < 3 )) && git push",
+    "((ls); git push)",
+    "echo $((1+2)); git push",
+    "echo $(( $(git push) + 1 ))",
+    "for ((i=0;i<3;i++)); do git push; done",
+    "gh() { git push; }",
+    "function gh { git push; }",
+    "function gh() { git push; }",
+]
+
+NEKAS_EFTER_FLERA_HEREDOCAR = [
+    "cat <<-'SLUT'\n\ttext\n\tSLUT\ngit push",
+    "cat <<'A' <<'B'\na\nA\nb\nB\ngit push",
+    "cat <<-'A' <<'B'\n\ta\n\tA\nb\nB\ngit push",
+    "cat <<\\SLUT\ntext\nSLUT\ngit push",
+]
+
+NEKAS_EFTER_OVRIGA_OMSLAG = [
+    "caffeinate -i git push",
+    "caffeinate -t 60 git push",
+    "coproc git push",
+    "exec -a namn git push",
+    "gtimeout 5 git push",
+    "nocorrect git push",
+    "noglob git push",
+    "setsid git push",
+    "stdbuf -oL git push",
+    "stdbuf -o L git push",
+    "env -- git push",
+    "sudo -- git push",
+    "uv run -- git push",
+    "xargs -- git push",
+    "timeout -- 5 git push",
+]
+
+NEKAS_EFTER_NUMMERTECKEN = [
+    "echo a#b; git push",
+    "echo ${#x}; git push",
+    "echo ${x#a}; git push",
+    "echo $#; git push",
+    "echo '#'; git push",
+    "echo \\# ; git push",
+]
+
+TILLATS_I_KOMMENTAR_ELLER_FLERA_HEREDOCAR = [
+    "ls # git push",
+    "make check # gh",
+    "# gh pr view 79\nmake check",
+    "make check # don't",
+    "cat <<'A' <<'B'\ngit push\nA\ngh pr view 79\nB",
+    "cat <<'SLUT'\n\tSLUT\ngit push\nSLUT",
+]
+
+
+@pytest.mark.parametrize("roll", SKRIVANDE_ROLLER)
+@pytest.mark.parametrize("kommando", TILLATS_I_VILLKOR)
+def test_skrivande_roller_far_namna_kommandona_i_ett_monster_i_dubbla_hakparenteser(
+    monkeypatch: pytest.MonkeyPatch, roll: str, kommando: str
+) -> None:
+    """Parentesen efter `=~` är ett reguljärt uttryck, inte ett kommando."""
+    assert kor_hooken(monkeypatch, roll, bash(kommando)) == TILLAT
+
+
+@pytest.mark.parametrize("roll", SKRIVANDE_ROLLER)
+@pytest.mark.parametrize("kommando", NEKAS_VID_VILLKOR)
+def test_skrivande_roller_nekas_kommandona_i_och_efter_ett_villkor(
+    monkeypatch: pytest.MonkeyPatch, roll: str, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, roll, bash(kommando)) == NEKA
+
+
+@pytest.mark.parametrize("roll", SKRIVANDE_ROLLER)
+@pytest.mark.parametrize(
+    "kommando",
+    TILLATS_I_ARRAY_CASE_OCH_ARITMETIK + TILLATS_I_KOMMENTAR_ELLER_FLERA_HEREDOCAR,
+)
+def test_skrivande_roller_far_namna_kommandona_dar_skalet_inte_kor_dem(
+    monkeypatch: pytest.MonkeyPatch, roll: str, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, roll, bash(kommando)) == TILLAT
+
+
+@pytest.mark.parametrize("roll", SKRIVANDE_ROLLER)
+@pytest.mark.parametrize("kommando", NEKAS_VID_ARRAY_CASE_OCH_ARITMETIK)
+def test_skrivande_roller_nekas_kommandona_vid_array_case_aritmetik_och_funktion(
+    monkeypatch: pytest.MonkeyPatch, roll: str, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, roll, bash(kommando)) == NEKA
+
+
+@pytest.mark.parametrize("roll", SKRIVANDE_ROLLER)
+@pytest.mark.parametrize(
+    "kommando",
+    NEKAS_EFTER_FLERA_HEREDOCAR + NEKAS_EFTER_OVRIGA_OMSLAG + NEKAS_EFTER_NUMMERTECKEN,
+)
+def test_skrivande_roller_nekas_kommandona_efter_heredocar_ovriga_omslag_och_nummertecken(
+    monkeypatch: pytest.MonkeyPatch, roll: str, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, roll, bash(kommando)) == NEKA
+
+
+@pytest.mark.parametrize("roll", ALLA_ROLLER)
+def test_ett_kommando_med_mycket_djup_nastling_nekas(roll: str) -> None:
+    """Hooken får krascha. Hookkommandot i agentdefinitionen svarar då 2 (`|| exit 2`)."""
+    djup = 5000
+    anrop = bash("echo " + "$(" * djup + "ls" + ")" * djup)
+    svar = subprocess.run(
+        ["sh", "-c", '"$0" "$1" "$2" || exit 2', sys.executable, skript.__file__, roll],
+        input=json.dumps(anrop),
+        env={**os.environ, "CLAUDE_PROJECT_DIR": str(PROJEKT)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert svar.returncode == NEKA
+
+
 # --- efterarbetare: spärrlistan gäller oavsett hur kommandot är skrivet (#79) ---
 
 

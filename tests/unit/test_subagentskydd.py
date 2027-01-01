@@ -662,6 +662,100 @@ def test_sparrlistans_namn_tillats_som_argument_och_som_text_i_en_heredoc(
 @pytest.mark.parametrize(
     "kommando",
     [
+        "[[ $x =~ (rm|mv) ]]",
+        "[[ $x =~ ^(rm|mv)$ ]]",
+        "[[ $x =~ (rm|mv) ]] && echo ja",
+        "if [[ $x =~ (rm|mv) ]]; then echo ja; fi",
+    ],
+)
+def test_sparrlistans_namn_tillats_i_ett_monster_i_dubbla_hakparenteser(
+    monkeypatch: pytest.MonkeyPatch, kommando: str
+) -> None:
+    """Parentesen efter `=~` är ett reguljärt uttryck, inte ett kommando."""
+    assert kor_hooken(monkeypatch, bash(kommando)) == TILLAT
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "x=(rm mv)",
+        "case $x in a) ls;; rm) ls;; esac",
+        "case $x in a|rm) ls;; (mv) ls;; esac",
+        "echo $(( (1+2)*3 ))",
+        "(( rm > 0 )) && echo ja",
+        "rm() { echo x; }",
+        "ls # rm -rf src",
+        "make check # don't",
+        "cat <<'A' <<'B'\ngit push\nA\nrm -rf src\nB",
+    ],
+)
+def test_sparrlistans_namn_tillats_dar_skalet_inte_kor_dem(
+    monkeypatch: pytest.MonkeyPatch, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, bash(kommando)) == TILLAT
+
+
+@pytest.mark.parametrize(
+    ("kommando", "namn"),
+    [
+        ("[[ a =~ (b) ]] && git push", "git push"),
+        ("[[ $x =~ (a|b) ]]\nrm -rf src", "rm"),
+        ("if [[ a =~ (b) ]]; then git push; fi", "git push"),
+        ("[[ -n $(git push) ]]", "git push"),
+        ("[[ a =~ ($(git push)) ]]", "git push"),
+        ("echo [[ && git push", "git push"),
+        ("x=(a b); git push", "git push"),
+        ("x=($(git push))", "git push"),
+        ("case a in a) ls;; b) rm -rf src;; esac", "rm"),
+        ("case a in (a) git push;; esac", "git push"),
+        ("case a in a) ls;; esac; git push", "git push"),
+        ("((i++)); git push", "git push"),
+        ("echo $(( $(git push) + 1 ))", "git push"),
+        ("rm() { git push; }", "git push"),
+        ("cat <<-'SLUT'\n\ttext\n\tSLUT\ngit push", "git push"),
+        ("cat <<'A' <<'B'\na\nA\nb\nB\nrm -rf src", "rm"),
+        ("caffeinate -t 60 git push", "git push"),
+        ("exec -a namn git push", "git push"),
+        ("gtimeout 5 git push", "git push"),
+        ("nocorrect rm -rf src", "rm"),
+        ("noglob rm -rf src", "rm"),
+        ("setsid git push", "git push"),
+        ("stdbuf -o L git push", "git push"),
+        ("env -- git push", "git push"),
+        ("git ls-files | xargs -- rm", "rm"),
+        ("uv run -- git push", "git push"),
+        ("echo a#b; git push", "git push"),
+        ("echo ${#x}; git push", "git push"),
+        ("echo $#; git push", "git push"),
+    ],
+)
+def test_sparrlistan_nekas_och_namnges_vid_villkor_array_case_aritmetik_och_ovriga_omslag(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    kommando: str,
+    namn: str,
+) -> None:
+    assert namnges(namn, nekas_med_namnet(monkeypatch, capsys, kommando))
+
+
+def test_ett_kommando_med_mycket_djup_nastling_nekas() -> None:
+    """Hooken får krascha. Hookkommandot i agentdefinitionerna svarar då 2 (`|| exit 2`)."""
+    djup = 5000
+    anrop = bash("echo " + "$(" * djup + "ls" + ")" * djup)
+    svar = subprocess.run(
+        ["sh", "-c", '"$0" "$1" || exit 2', sys.executable, skript.__file__],
+        input=json.dumps(anrop),
+        env={**os.environ, "CLAUDE_PROJECT_DIR": str(PROJEKT)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert svar.returncode == NEKA
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
         "gh issue edit 13 --title '[001] Fas 2: Uppstart, drift och CI'",
         "gh issue edit 13 -b 'Spec 001'",
         "gh issue edit 14 --parent 13",
