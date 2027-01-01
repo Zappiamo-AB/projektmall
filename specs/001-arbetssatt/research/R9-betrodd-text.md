@@ -113,21 +113,30 @@ Del av [research för 001-arbetssatt](../research.md).
    - Granskaren svarar enligt ett JSON-schema (`--json-schema`): `sammanfattning` är en text, och
      `radkommentarer` är en lista där varje post har `fil`, `rad` (ett heltal från 1) och `text`.
      Alla fält är obligatoriska, och listan får vara tom. Svaret är jobbets utdata `granskning`.
-     Det skrivs inte i en fil, så granskaren behöver ingen skrivrätt.
+     Granskaren skriver det inte i en fil, så den behöver ingen skrivrätt.
+   - Nycklarna maskeras innan svaret blir jobbets utdata. Steget `svaret` i `granska` kör
+     `python3 -I main-skript/scripts/granskarens_kommandon.py --svaret <fil>` med action:ens
+     `execution_file`. Skriptet läser `structured_output` i slutmeddelandet, maskerar varje text i
+     det och skriver svaret som JSON på en rad på stdout. Steget lägger raden i `GITHUB_OUTPUT` och
+     skriver den inte i loggen. Saknas svaret, eller går filen inte att tolka, ger skriptet
+     svarskod 1 och ett felmeddelande utan filens innehåll, och `granska` blir rött. Action:ens
+     egen utdata `structured_output` används inte i något steg eller någon jobbutdata.
    - `scripts/publicera_granskning.py <pr> <commit-sha>` från `main` läser svaret i
      miljövariabeln `GRANSKNING` och publicerar det. Jobbet `publicera` checkar bara ut `main`, i
      `main-skript/`, och kör ingen kod från PR:en.
-   - Skriptet maskerar nycklar i samma format som i loggen (nedan), i all text, innan den skickas.
+   - Också det skriptet maskerar nycklar i samma format som i loggen (nedan), i all text, innan den
+     skickas.
    - Radkommentarerna skickas först, en i taget, på PR:ens commit och den nya sidan av diffen.
      Varje radkommentar börjar med raden `## Agentgranskning`. Skriptet sätter dit den om den saknas.
-   - En radkommentar som GitHub avvisar, till exempel för att raden inte finns i diffen, läggs sist i
-     sammanfattningen under rubriken `### Radkommentarer utan rad i diffen`, med `fil:rad` och
-     texten. Den fäller inte jobbet.
+   - En radkommentar som inte går att skicka, till exempel för att raden inte finns i diffen, läggs
+     sist i sammanfattningen under rubriken `### Radkommentarer som inte gick att skicka`, med
+     `fil:rad` och texten. Den fäller inte jobbet.
    - Sammanfattningen skickas sist, som en kommentar. Den börjar med
      `## Agentgranskning av <de sju första tecknen i commiten>`. Skriptet sätter dit rubriken om
      texten inte börjar med `## Agentgranskning av `.
    - GitHub tar emot högst 65 536 tecken i en kommentar. En längre text kortas och slutar med
-     `*Texten är avkortad.*`.
+     `*Texten är avkortad.*`. Hela svaret får vara högst omkring 128 kB, som är gränsen för en
+     miljövariabel på Linux. Ett längre svar ger ett rött jobb, och inget publiceras.
    - Ett svar som inte går att tolka, inte följer schemat eller har en tom sammanfattning ger
      svarskod 1. Inget publiceras då. Går sammanfattningen inte att skicka blir svarskoden också 1.
      Felmeddelandet citerar inte svaret, eftersom loggen är publik. Är `granska` grönt och
