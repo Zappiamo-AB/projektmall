@@ -58,8 +58,13 @@ def _har_bara_lasratt(flodet: Flodet) -> bool:
     return all(jobbet.get("permissions", alla) == LASRATTEN for jobbet in _jobben(flodet))
 
 
+def _delarna(flodet: Flodet) -> list[dict[Any, Any]]:
+    return [flodet, *_jobben(flodet), *_stegen(flodet)]
+
+
 def _saknar(nyckeln: str) -> Callable[[Flodet], bool]:
-    return lambda flodet: all(nyckeln not in delen for delen in _jobben(flodet) + _stegen(flodet))
+    """Nyckeln finns varken i flödet, i något jobb eller i något steg."""
+    return lambda flodet: all(nyckeln not in delen for delen in _delarna(flodet))
 
 
 def _kor_bara_skriptet(flodet: Flodet) -> bool:
@@ -96,6 +101,9 @@ KRAVEN: dict[str, Callable[[Flodet], bool]] = {
     "har annat än läsrätt": _har_bara_lasratt,
     "har if": _saknar("if"),
     "har continue-on-error": _saknar("continue-on-error"),
+    # Ett eget skal kan dölja utfallet, också när det står i `defaults`.
+    "har shell": _saknar("shell"),
+    "har defaults": _saknar("defaults"),
     "kör inte bara skriptet": _kor_bara_skriptet,
     "ger inte skriptet rätt miljö": _ger_skriptet_miljon,
     "hämtar inte hela historiken": _hamtar_hela_historiken,
@@ -154,10 +162,20 @@ def _i_steget(flodet: Flodet) -> dict[Any, Any]:
     return next(steget for steget in _stegen(flodet) if "run" in steget)
 
 
+def _i_utcheckningen(flodet: Flodet) -> dict[Any, Any]:
+    return next(steget for steget in _stegen(flodet) if "uses" in steget)
+
+
 SKRIVRATTEN = {"permissions": {"contents": "write", "pull-requests": "read"}}
 FORTSATTER = {"continue-on-error": True}
 FILTRET = {"push": {"branches": ["main"], "paths-ignore": ["scripts/**"]}}
 EN_GANG_I_VECKAN = {"schedule": [{"cron": "0 3 * * 1"}]}
+# Skalet kör skriptet men avslutar alltid med 0.
+SKALET = {"shell": 'bash -c "bash {0} || true"'}
+FORVALT_SKAL = {"defaults": {"run": SKALET}}
+UTAN_STARTPUNKTEN = {"env": {"GH_TOKEN": MILJON["GH_TOKEN"]}}
+# Utan `fetch-depth` hämtas bara den senaste commiten.
+UTAN_DJUPET = {"with": {"ref": "main", "persist-credentials": False}}
 
 
 @pytest.mark.parametrize(
@@ -171,6 +189,11 @@ EN_GANG_I_VECKAN = {"schedule": [{"cron": "0 3 * * 1"}]}
         (_i_jobbet, {"if": "github.actor != 'prov'"}, "har if"),
         (_i_steget, {"if": "success()"}, "har if"),
         (_i_steget, {"run": f"{KOMMANDOT} || true"}, "kör inte bara skriptet"),
+        (_i_steget, SKALET, "har shell"),
+        (_i_jobbet, FORVALT_SKAL, "har defaults"),
+        (_i_flodet, FORVALT_SKAL, "har defaults"),
+        (_i_steget, UTAN_STARTPUNKTEN, "ger inte skriptet rätt miljö"),
+        (_i_utcheckningen, UTAN_DJUPET, "hämtar inte hela historiken"),
         (_i_starten, FILTRET, "körs inte efter varje push till main"),
         (_i_starten, EN_GANG_I_VECKAN, "körs inte en gång per dygn"),
     ],
@@ -183,6 +206,11 @@ EN_GANG_I_VECKAN = {"schedule": [{"cron": "0 3 * * 1"}]}
         "if_pa_jobbet",
         "if_pa_steget",
         "utfallet_doljs",
+        "shell_pa_steget",
+        "defaults_pa_jobbet",
+        "defaults_pa_flodet",
+        "utan_startpunkten",
+        "utan_hela_historiken",
         "filter_pa_filer",
         "en_gang_i_veckan",
     ],
