@@ -172,9 +172,9 @@ brutet i ett projekt.
 7. **Actions kör på Node.js 24 och får nya huvudversioner från Dependabot** (ägarens beslut
    2027-01-01, issue #54).
    - Varje action i `.github/workflows/` är fäst med commitens SHA, har taggen i en kommentar och
-     har minst den huvudversion som vi har kontrollerat kör på Node.js 24. Runnern tog bort
-     Node.js 20 den 23 september 2026 och kör äldre actions på Node.js 24 med en varning
-     (github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners).
+     har minst den huvudversion som vi har kontrollerat kör på Node.js 24. GitHub planerade att
+     ta bort Node.js 20 ur runnern den 23 september 2026, och äldre actions körs på Node.js 24
+     med en varning (github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners).
    - Ett prov håller kravet och fäller en action som inte står i dess lista. En ny action förs in
      när `runs.using` i dess `action.yml` är kontrollerad, för en composite action också i de
      actions som den använder. Provet läser taggen i kommentaren och kontrollerar inte mot GitHub

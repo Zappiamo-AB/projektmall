@@ -1,8 +1,7 @@
 """Agentgranskningens utcheckning sparar inte jobbets token.
 
 `actions/checkout` sparar annars jobbets token på disken. Från v6 sparas den i en egen fil i
-`$RUNNER_TEMP`, som git-inställningarna hänvisar till. Prövas på
-riktigt vid första agentgranskningen efter merge.
+`$RUNNER_TEMP`, som git-inställningarna hänvisar till.
 """
 
 from pathlib import Path

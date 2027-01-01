@@ -16,7 +16,7 @@
 # Jobbet "Måtten i PR:en" skriver måtten som en kommentar på PR:en, med skripten från main och
 # tolken ur .python-version på main, som setup-python installerar (beslut R1 punkt 4).
 #
-# Utcheckningarna sparar inte jobbets token, där koden som jobbet kör kan nå den.
+# Utcheckningarna sparar inte jobbets token, som koden i jobbet annars kan läsa.
 name: CI
 
 on:

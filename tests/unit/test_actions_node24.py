@@ -23,7 +23,7 @@ LAGSTA_HUVUDVERSION = {
     "actions/checkout": 5,
     "actions/upload-artifact": 6,
     "actions/download-artifact": 7,
-    "actions/setup-python": 7,
+    "actions/setup-python": 6,
     "astral-sh/setup-uv": 7,
     # En composite action, där setup-bun kör på Node.js 24.
     "anthropics/claude-code-action": 1,
