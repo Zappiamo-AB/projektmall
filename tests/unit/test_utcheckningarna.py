@@ -1,9 +1,10 @@
 """Utcheckningarna i arbetsflödena sparar inte jobbets inloggning (issue #59).
 
-`actions/checkout` skriver annars jobbets token, eller nyckeln i `ssh-key`, i git-inställningarna,
-där alla senare steg i jobbet kommer åt den. Varje utcheckning har därför
-`persist-credentials: false`, utom de i `UNDANTAGEN`. Ett undantag gäller en utcheckning i ett jobb
-som kör `git push`, och det ska tas bort när det inte behövs längre.
+`actions/checkout` sparar annars jobbets token, eller nyckeln i `ssh-key`, på disken, där alla
+senare steg i jobbet kommer åt den. Från v6 sparas token i en egen fil i `$RUNNER_TEMP`, som
+git-inställningarna hänvisar till. Varje utcheckning har därför `persist-credentials: false`,
+utom de i `UNDANTAGEN`. Ett undantag gäller en utcheckning i ett jobb som kör `git push`, och
+det ska tas bort när det inte behövs längre.
 """
 
 import re

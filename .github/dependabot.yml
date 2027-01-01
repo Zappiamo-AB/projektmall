@@ -1,12 +1,14 @@
-# Dependabot föreslår nya versioner, en PR per ekosystem och vecka. Arbetsflödena fäster varje
-# action med commitens SHA och taggen i en kommentar, och Dependabot föreslår en ny SHA i en PR.
+# Dependabot letar efter nya versioner en gång i veckan och öppnar en PR per action.
+# Arbetsflödena fäster varje action med commitens SHA och taggen i en kommentar, och Dependabot
+# föreslår en ny SHA i sin PR.
 #
 # cooldown: en version måste ha funnits i sju dagar innan den föreslås, eftersom ett kapat
 # paket oftast upptäcks inom den tiden. Säkerhetsuppdateringar väntar inte.
-# ignore: nya huvudversioner föreslås inte, eftersom de görs i en egen PR för en uppgift.
+# Nya huvudversioner av actions föreslås också (beslut R1 punkt 7). Läs ändringsloggen före
+# merge, eftersom en huvudversion kan ha brytande ändringar.
 #
-# [PROJEKT: lägg till språkets ekosystem med samma inställningar och en grupp som samlar
-# veckans förslag, till exempel gomod (Go), cargo (Rust) eller uv (Python).]
+# [PROJEKT: lägg till språkets ekosystem med samma schedule och cooldown, och en grupp som
+# samlar veckans förslag, till exempel gomod (Go), cargo (Rust) eller uv (Python).]
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -15,7 +17,3 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-    ignore:
-      - dependency-name: "*"
-        update-types:
-          - version-update:semver-major
