@@ -111,8 +111,9 @@ Del av [research för 001-arbetssatt](../research.md).
    - Granskaren läser PR:en, diffen, kontrollerna och issues som förut. `gh pr comment` och
      verktyget för radkommentarer är inte tillåtna för den.
    - Granskaren svarar enligt ett JSON-schema (`--json-schema`): `sammanfattning` är en text, och
-     `radkommentarer` är en lista där varje post har `fil`, `rad` och `text`. Svaret är jobbets
-     utdata `granskning`. Det skrivs inte i en fil, så granskaren behöver ingen skrivrätt.
+     `radkommentarer` är en lista där varje post har `fil`, `rad` (ett heltal från 1) och `text`.
+     Alla fält är obligatoriska, och listan får vara tom. Svaret är jobbets utdata `granskning`.
+     Det skrivs inte i en fil, så granskaren behöver ingen skrivrätt.
    - `scripts/publicera_granskning.py <pr> <commit-sha>` från `main` läser svaret i
      miljövariabeln `GRANSKNING` och publicerar det. Jobbet `publicera` checkar bara ut `main`, i
      `main-skript/`, och kör ingen kod från PR:en.
@@ -129,9 +130,12 @@ Del av [research för 001-arbetssatt](../research.md).
      `*Texten är avkortad.*`.
    - Ett svar som inte går att tolka, inte följer schemat eller har en tom sammanfattning ger
      svarskod 1. Inget publiceras då. Går sammanfattningen inte att skicka blir svarskoden också 1.
-     Felmeddelandet citerar inte svaret, eftersom loggen är publik.
+     Felmeddelandet citerar inte svaret, eftersom loggen är publik. Är `granska` grönt och
+     granskningen inte hoppades över, men utdatan `granskning` är tom, blir `publicera` också rött.
+     Appens PR som hoppas över för att isoleringen saknas räknas som överhoppad. Den får bara
+     varningen i körningen, ingen kommentar.
    - Har granskaren misslyckats är `granska` rött och inget publiceras. Etiketten `granska-igen`
-     tas ändå bort.
+     tas ändå bort, också när publiceringen misslyckas.
    - `publicera` körs inte för en PR från en fork, eller när `granska` inte har startat.
 
    Körningens logg visar vilka kommandon granskaren använde och vilka som nekades (#70).
