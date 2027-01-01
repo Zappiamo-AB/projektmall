@@ -169,6 +169,24 @@ brutet i ett projekt.
      förinstallerade i `ubuntu-latest`, som är 0.9.0 och saknar SC2337, och den officiella
      binären med kontrollsumma, som kräver egen kod för nedladdningen per plattform.
 
+7. **Actions kör på Node.js 24 och får nya huvudversioner från Dependabot** (ägarens beslut
+   2027-01-01, issue #54).
+   - Varje action i `.github/workflows/` är fäst med commitens SHA, har taggen i en kommentar och
+     har minst den huvudversion som vi har kontrollerat kör på Node.js 24. Runnern tog bort
+     Node.js 20 den 23 september 2026 och kör äldre actions på Node.js 24 med en varning
+     (github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners).
+   - Ett prov håller kravet och fäller en action som inte står i dess lista. En ny action förs in
+     när `runs.using` i dess `action.yml` är kontrollerad, för en composite action också i de
+     actions som den använder. Provet läser taggen i kommentaren och kontrollerar inte mot GitHub
+     att SHA:n hör till den. Det görs i granskningen.
+   - Dependabot föreslår också nya huvudversioner av actions, sju dagar efter att de kom.
+     Tidigare spärrades de med `ignore`, och därför kom inget förslag när Node.js 20 avvecklades.
+     Ändringsloggen läses före merge. Dependabots PR:er får ingen agentgranskning i CI och
+     granskas med `/granska-pr` (R9 punkt 7). Ändrar en sådan PR `agentgranskning.yml` gäller
+     regeln om manuell granskning i `CLAUDE.md`.
+   - Valdes bort: att behålla spärren och leta efter nya huvudversioner för hand, eftersom
+     inget påminner om det.
+
 Underlag, kontrollerat 2026-12-26: nono 0.84.0 med basen `python-dev` nekade skrivförsök på
 `/opt/homebrew/.nono-prov`, `/opt/homebrew/lib/python3.12/site-packages/nono-prov.pth` och
 `/opt/homebrew/Cellar/python@3.12/nono-prov` (`Operation not permitted`), medan arbetskatalogen
