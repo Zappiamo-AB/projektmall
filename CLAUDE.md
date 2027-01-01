@@ -106,6 +106,10 @@ Sessionen som tar sig an en issue är huvudagent, i sessioner där ägaren godk�
 
 - Huvudagenten börjar med en dialog med ägaren om vad som ska byggas, vilka uppgifter som
   ingår i PR:en och vad som är oklart, och startar inget delmoment förrän ägaren har sagt ja.
+- Innan huvudagenten föreslår en tolkning för ägaren kontrollerar den i koden att förutsättningen
+  stämmer, eller väntar på `utforskare`.
+- Arbete som ägaren och sessionen kommer överens om utan task-id blir en uppgift eller issue innan
+  sessionen slutar (*Uppgift eller issue*).
 - Huvudagenten skriver själv de styrande dokumenten (`specs/`, constitution, `CLAUDE.md`,
   `.claude/`) och dokumentationen i `docs/`, och kör `git` och `gh pr`. Undantag: `implementerare`
   får uppdatera det i `docs/` som koden den skriver kräver. Den skriver inte kod,

@@ -15,7 +15,7 @@ Skriv aldrig hemligheter här.
 
 - [ ] Grenskydd på `main`
 - [ ] Automatisk borttagning av grenar
-- [ ] Repo-variabler för OIDC
+- [ ] Miljöhemligheter för OIDC
 
 ## 4. Larm
 

@@ -40,6 +40,10 @@ skapas samtidigt med `/speckit-specify` så att boarden visar vad som ska byggas
       repot, inget `pull_request_target`, OIDC låst till repot och `main`, licensfil eller beslut
       om att all rätt förbehålls. Ett privat repo har sitt skäl i R1
 - [ ] Hemligheter: rotationsrutin provad och nästa rotation i kalendern
+- [ ] Miljöns identifierare som ett arbetsflöde använder är miljöhemligheter
+      (`gh secret set <namn> --env <miljö>`), ett värde per hemlighet, så att GitHub maskerar dem i
+      publika loggar. En del av ett värde maskeras för sig med `::add-mask::`. En identifierare som
+      är hemlighet bara för maskeringen roteras inte (R7 punkt 3)
 - [ ] Innehållsriktlinje, om projektet har texter (tilltal, längd, inga påhittade fakta)
 - [ ] Constitution anpassad från mallen och godkänd
 - [ ] Repot skapat från mallen (`gh repo create --template`), mallens constitution återställd
@@ -92,6 +96,8 @@ skapas samtidigt med `/speckit-specify` så att boarden visar vad som ska byggas
       boarden (skillen `boardkort`)
 - [ ] Budgetlarm skapat
 - [ ] CI-driftsättning och OIDC (låst till repot) provade med en tom ändring
+- [ ] Jobb som kan få en molntoken (`id-token: write`) installerar npm-paket med
+      `npm ci --ignore-scripts`, så att paketens installationsskript inte körs där
 - [ ] Drift utan nyckelfiler: tjänsten kör med en identitet knuten till resursen, och nyckelskapande är avstängt där det går
 - [ ] Testmiljö planerad (senast när riktiga personuppgifter eller mejl kommer in)
 - [ ] Arkitekturkontroll i CI med ett test som visar att den fångar brott
@@ -116,5 +122,7 @@ skapas samtidigt med `/speckit-specify` så att boarden visar vad som ska byggas
 - [ ] Tidsgräns på varje testkommando
 - [ ] Alla worktrees under en gemensam katalog som sessionerna har behörighet till
 - [ ] Ägarens skal och operativsystem i CLAUDE.md
-- [ ] Röktest i testmiljön genom hela kedjan, och provmejl till varje mottagaradress
+- [ ] Röktest i testmiljön genom hela kedjan, och provmejl till varje mottagaradress. Jobbet för
+      prod har röktestet i `needs`, utan `always()` eller `continue-on-error` som släpper förbi ett
+      rött röktest
 - [ ] Plan för demo med riktiga användare efter första storyn
