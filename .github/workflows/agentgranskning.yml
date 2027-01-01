@@ -62,7 +62,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: echo "::warning::Ingen agentgranskning. Antingen är CLAUDE_CODE_OAUTH_TOKEN inte inlagd (docs/uppstartschecklista.md, avsnitt C), eller så kommer PR:en från en fork eller Dependabot, som inte får hemligheten. Granska PR:en med /granska-pr $PR i en ny lokal session."
 
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.HAR_TOKEN == 'true'
         with:
           fetch-depth: 0
@@ -71,7 +71,7 @@ jobs:
 
       # Skriptet och listan tas från main, så att en PR inte kan ändra sin egen kontroll.
       # Utcheckningen ligger efter PR:ens, som annars tar bort katalogen.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.HAR_TOKEN == 'true'
         with:
           ref: main
