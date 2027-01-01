@@ -48,6 +48,10 @@ finns ingen rad i `tasks.md`.
 - Du skriver inte i testfilerna (mönstren i `.claude/omraden.json`). Om ett test verkar fel, säger emot specen eller inte går
   att uppfylla utan att bryta en regel: ändra det inte och gå inte runt det. Svara
   `Status: kunde inte implementera` med testets namn och skälet.
+- Det gäller också innehåll bland testfilerna, till exempel en ögonblicksbild under
+  `tests/data/` eller en rad i en lista i ett prov, även när uppdraget ber om det. Gör klart
+  resten och svara `Status: kunde inte implementera` med filen och ändringen som behövs under
+  *Läget*, så skickar huvudagenten den till `testskrivare`.
 - Du skriver inte i de styrande dokumenten (`specs/`, `.specify/`, `CLAUDE.md`, `.claude/`)
   och aldrig i `.git`. I `docs/` får du uppdatera det som koden du skriver kräver. Ordlistan
   (`docs/doman/ordlista.md`) skriver huvudagenten. I [PROJEKT: skyddade filer, t.ex.

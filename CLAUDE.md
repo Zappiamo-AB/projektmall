@@ -134,6 +134,11 @@ Sessionen som tar sig an en issue är huvudagent, i sessioner där ägaren godk�
   uppdrag, eftersom testerna ska ha specens ordagrant. Läs själv uppgifterna och scenarierna,
   så att du kan bedöma svaren. I en PR som bara gör en issue är uppdraget issuens nummer och
   de krav ur den som ägaren har godkänt, ordagrant, i stället för task-id.
+- Ett uppdrag ber aldrig en roll om något som rollens gränser förbjuder. Mönstren i
+  `.claude/omraden.json` avgör vem som ändrar en fil, inte vad filen innehåller: allt som
+  matchar dem ändrar `testskrivare`, också innehåll som en ögonblicksbild under `tests/data/`
+  eller en lista i ett prov. Behöver `implementerare` en sådan ändring svarar den
+  `Status: kunde inte implementera`, och huvudagenten ger ändringen till `testskrivare`.
 - Subagenternas svar börjar med `Status:`. Ett svar med `Status: kunde inte …`, eller utan
   statusrad, visas för ägaren och används inte.
 - Rollernas gränser hålls av hookarna `scripts/omradesskydd.py` och `scripts/subagentskydd.py`.
