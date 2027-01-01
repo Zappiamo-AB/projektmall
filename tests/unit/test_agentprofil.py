@@ -99,7 +99,13 @@ def test_skripten_som_skyddar_sessionen_ar_skrivskyddade() -> None:
 
 @pytest.mark.parametrize(
     "skriptet",
-    ["agarens_godkannande.py", "granskarens_kommandon.py", "konflikter.py", "uppgifter.py"],
+    [
+        "agarens_godkannande.py",
+        "granskarens_kommandon.py",
+        "konflikter.py",
+        "kontrollera_main.py",
+        "uppgifter.py",
+    ],
 )
 def test_skripten_som_ci_kor_ar_skrivskyddade(skriptet: str) -> None:
     """CI kör dem från `main` med rättigheter som en session inte har (#72)."""

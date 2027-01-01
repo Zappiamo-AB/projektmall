@@ -44,6 +44,7 @@ KANDA_SKRIPT = {
     "scripts/betrodd_text.py",
     "scripts/granskarens_kommandon.py",
     "scripts/konflikter.py",
+    "scripts/kontrollera_main.py",
     "scripts/matt.py",
     "scripts/matt_insamling.py",
     "scripts/uppgifter.py",

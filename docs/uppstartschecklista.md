@@ -51,6 +51,14 @@ skapas samtidigt med `/speckit-specify` så att boarden visar vad som ska byggas
 - [ ] Miljön `bocka-av`, som bara `main` får använda, med hemligheterna `BOCKA_AV_NYCKEL` (privat
       del av en deploy-nyckel med skrivrätt) och `PROJEKT_TOKEN` (token med skrivrätt till
       projektboarden), och repo-variabeln `PROJEKT_NUMMER` (boardens nummer). Boarden ägs av en organisation, inte ett personligt konto
+- [ ] *Kontrollera main* (R5 punkt 6): arbetsflödet blir rött när en commit på `main` som inte är
+      mergen av en PR ändrar något annat än `specs/*/tasks.md` och `docs/matt/historik.json`. När
+      rulesetet är på plats sätts repo-variabeln `KONTROLLERA_MAIN_FRAN` till den senaste commiten
+      på `main` (`gh variable set KONTROLLERA_MAIN_FRAN --body <sha, 40 tecken>`), så att
+      uppstartens commits inte räknas. Nästa körning är grön. Blir den röd senare: granska
+      commiten, återställ den med en PR om den är fel och byt deploy-nyckeln om den kan ha läckt.
+      Flytta sedan fram variabeln. Gör det genast: efter 50 nya PR-merger blir kontrollen grön
+      igen av sig själv. *Rebase and merge* ger rött, så använd squash
 - [ ] Hemligheten `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`) för agentgranskningen, och
       etiketterna `granska-igen` och `konflikt`
 - [ ] Om autonoma sessioner ska användas (`docs/autonomt.md`, *Sätta upp sandlådan*):

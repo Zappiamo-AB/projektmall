@@ -87,7 +87,8 @@ hemligheter som en session inte har (ägarens beslut 2026-12-31, #72).
 `scripts/agarens_godkannande.py` avgör om appens PR kräver ägarens godkännande,
 `scripts/granskarens_kommandon.py` maskerar nycklar i agentgranskningens logg (R9 punkt 7),
 `scripts/uppgifter.py` körs med deploy-nyckeln och boardens token, och `scripts/konflikter.py`
-skriver i issues och PR:er. En ändring gäller först efter ägarens merge, så skyddet är ett extra
+skriver i issues och PR:er. `scripts/kontrollera_main.py` avgör om en commit på `main` är otillåten
+(R5 punkt 6). En ändring gäller först efter ägarens merge, så skyddet är ett extra
 skyddsräcke. Priset är att skripten inte kan ändras i en autonom session.
 
 Det egna beskedet när ägaren är författare släpper inte igenom något nytt (ägarens beslut

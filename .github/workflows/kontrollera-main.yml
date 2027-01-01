@@ -1,0 +1,42 @@
+# Kontrollerar commitarna på main (beslut R5 punkt 6). Blir rött när en commit som inte är mergen
+# av en PR ändrar något annat än det Bocka av skriver: specs/*/tasks.md och
+# docs/matt/historik.json. Rulesetet släpper förbi deploy-nyckeln som Bocka av pushar med, och
+# kontrollen upptäcker om den används till något annat. Den hindrar inte pushen.
+#
+# Körs efter varje push till main och en gång per dygn, eftersom en push med [skip ci] inte
+# startar någon körning. Varje körning går igenom de senaste commitarna, inte bara den som pushades.
+#
+# Repo-variabeln KONTROLLERA_MAIN_FRAN har SHA för commiten som kontrollen börjar efter
+# (docs/uppstartschecklista.md). Är den tom kontrolleras commitarna från den första.
+#
+# Jobbet har bara läsrätt. Det har varken if eller continue-on-error och kör bara skriptet, så att
+# inget döljer utfallet.
+name: Kontrollera main
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 4 * * *"
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  kontrollera:
+    name: Commitarna på main
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          persist-credentials: false
+          # Hela historiken, eftersom skriptet följer kedjan från main till startpunkten.
+          fetch-depth: 0
+      - name: Kontrollera commitarna
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KONTROLLERA_MAIN_FRAN: ${{ vars.KONTROLLERA_MAIN_FRAN }}
+        run: python3 -I scripts/kontrollera_main.py
