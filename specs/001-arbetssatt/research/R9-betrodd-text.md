@@ -120,7 +120,9 @@ Del av [research för 001-arbetssatt](../research.md).
      det och skriver svaret som JSON på en rad på stdout. Steget lägger raden i `GITHUB_OUTPUT` och
      skriver den inte i loggen. Saknas svaret, eller går filen inte att tolka, ger skriptet
      svarskod 1 och ett felmeddelande utan filens innehåll, och `granska` blir rött. Action:ens
-     egen utdata `structured_output` används inte i något steg eller någon jobbutdata.
+     egen utdata `structured_output` används inte i något steg eller någon jobbutdata. Det maskerade
+     svaret syns i loggen för `publicera`, eftersom runnern skriver ut stegets `env`, också när inget
+     publiceras. Därför maskeras nycklarna redan i `granska`.
    - `scripts/publicera_granskning.py <pr> <commit-sha>` från `main` läser svaret i
      miljövariabeln `GRANSKNING` och publicerar det. Jobbet `publicera` checkar bara ut `main`, i
      `main-skript/`, och kör ingen kod från PR:en.
