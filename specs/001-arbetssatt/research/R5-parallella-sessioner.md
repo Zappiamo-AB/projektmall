@@ -69,6 +69,11 @@ i webben i en fork är också den commiten signerad. Pushas den direkt är den P
 commit, och därför prövas `head.sha`. Commitar från *Rebase and merge* signeras inte av GitHub
 (docs.github.com, *About commit signature verification*) och ger rött.
 
+En känd begränsning är GitHubs provmerge för en öppen PR (`refs/pull/<n>/merge`). Den är också
+signerad av GitHub och är en annan commit än PR:ens senaste. Pushas den direkt till `main`, och
+GitHub då räknar PR:en som mergad med den commiten, blir kontrollen grön fast rulesetets krav inte
+har prövats. Hur GitHub sätter fälten i det läget är inte prövat.
+
 Startpunkten finns eftersom ett nytt repos första commits pushas direkt, innan rulesetet finns. Den
 står i en variabel och inte i en fil, eftersom den som pushar med nyckeln annars kunde flytta den.
 Ägaren flyttar fram den efter att ha granskat en avvikelse, och då blir kontrollen grön igen.
