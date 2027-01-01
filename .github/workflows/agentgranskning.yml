@@ -1,12 +1,16 @@
 # Agentgranskning med frisk kontext (constitution: Arbetsflöde, beslut R4).
-# En ny Claude Code-session granskar PR:en enligt .claude/skills/granska-pr/SKILL.md och skriver
-# fynden som kommentarer. Granskningen startar direkt och körs parallellt med CI.
-# Granskaren läser kontrollernas läge sist och skriver det i kommentaren. Granskningen körs när
+# En ny Claude Code-session granskar PR:en enligt .claude/skills/granska-pr/SKILL.md, och fynden
+# blir kommentarer på PR:en. Granskningen startar direkt och körs parallellt med CI. Granskaren
+# läser kontrollernas läge sist och skriver det i sammanfattningen. Granskningen körs när
 # PR:en öppnas eller blir klar för granskning, inte vid varje push. Ny granskning begärs
 # med etiketten `granska-igen`, som tas bort när granskningen har körts. Rådgivande: inget krav i
 # grenskyddet. Ägarens Claude-abonnemang via hemligheten CLAUDE_CODE_OAUTH_TOKEN
 # (`claude setup-token`). Granskaren arbetar med jobbets token, inte med Claude GitHub App:
-# blocket permissions nedan avgör vad dess gh får göra, och granskningen postas av
+# jobbets permissions nedan avgör vad dess gh får göra.
+#
+# Arbetsflödet är två jobb (beslut R9 punkt 7). `granska` läser PR:en och lämnar granskningen som
+# utdata, enligt ett JSON-schema. `publicera` har ingen AI och checkar bara ut main. Det skriver
+# sammanfattningen och radkommentarerna med scripts/publicera_granskning.py, som
 # github-actions[bot].
 #
 # Har någon som inte är betrodd skrivit i PR:en hoppas granskningen över (beslut R9 punkt 7). PR:en
@@ -26,13 +30,8 @@ on:
   pull_request:
     types: [opened, reopened, ready_for_review, labeled]
 
-# Läsning, och skrivrätt bara till PR:ens kommentarer. Ingen id-token: med den byter action:en
-# jobbets OIDC-token mot Claude-appens token, som har appens rätter i repot.
-permissions:
-  contents: read
-  pull-requests: write
-  checks: read
-  statuses: read
+# Varje jobb anger sina egna rättigheter.
+permissions: {}
 
 concurrency:
   group: agentgranskning-${{ github.event.pull_request.number }}
@@ -48,10 +47,24 @@ jobs:
       (github.event.action != 'labeled' || github.event.label.name == 'granska-igen')
     runs-on: ubuntu-latest
     timeout-minutes: 20  # bara granskningen, ingen väntan på CI
+    # Bara läsning. Ingen id-token: med den byter action:en jobbets OIDC-token mot Claude-appens
+    # token, som har appens rätter i repot.
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      statuses: read
+    outputs:
+      # ja eller nej från kontrollen av avsändarna, och skälet när det är nej.
+      granskas: ${{ steps.betrodd.outputs.granska }}
+      skalet: ${{ steps.betrodd.outputs.skalet }}
+      # success när granskaren har körts, och skipped när steget hoppades över.
+      granskaren: ${{ steps.granskaren.outcome }}
+      granskning: ${{ steps.granskaren.outputs.structured_output }}
     env:
       HAR_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
       # Granskarens underprocesser (gh och git) får en miljö utan inloggningen till Claude.
-      # Jobbets token (github_token nedan) är kvar, så att gh pr comment fungerar, med de
+      # Jobbets token (github_token nedan) är kvar, så att gh pr diff fungerar, med de
       # rätter som står i permissions ovan. Action:en sätter bara variabeln
       # själv för allowed_non_write_users, inte för allowed_bots.
       CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: 1
@@ -81,7 +94,8 @@ jobs:
       # Svarskoden 0 betyder att PR:en ska granskas och 3 att granskningen hoppas över. Andra
       # svarskoder är fel: de fäller steget, och då körs ingen granskning. Med -E och -s läser
       # Python varken miljövariabler eller användarens moduler, och PR:ens katalog är inte med i
-      # sökvägen.
+      # sökvägen. Jobbet publicera skriver skälet på PR:en. Det kan ha flera rader, så det står
+      # mellan slumpade markörer i utdatan.
       - name: Hoppa över om någon som inte är betrodd har skrivit i PR:en
         id: betrodd
         if: env.HAR_TOKEN == 'true'
@@ -101,13 +115,13 @@ jobs:
             exit "$koden"
           fi
           echo "::warning::Ingen agentgranskning. $skalet"
+          markoren=$(openssl rand -hex 16)
           {
-            echo "## Agentgranskning hoppades över"
-            echo
+            echo "granska=nej"
+            echo "skalet<<$markoren"
             echo "$skalet"
-            echo
-            echo "Granska PR:en med \`/granska-pr $PR\` i en ny lokal session (beslut R9 punkt 7)."
-          } | gh pr comment "$PR" --body-file -
+            echo "$markoren"
+          } >> "$GITHUB_OUTPUT"
 
       # Med bubblewrap kör Claude Code underprocesserna i ett eget PID-namnrum, så att de inte
       # kan läsa granskarens miljö genom /proc. Stegen är desamma som action:en kör själv
@@ -154,13 +168,11 @@ jobs:
           # .claude/ läses från main. Action:ens spärrlista (restrict_untrusted_prs) gäller
           # kommandon som ändå inte är tillåtna här.
           allowed_bots: ${{ vars.AGENT_APP }}
-          # Klassningen av radkommentarer kräver en API-nyckel. Granskaren bekräftar sina egna.
-          classify_inline_comments: false
           prompt: |
             Du granskar PR #${{ github.event.pull_request.number }} i ${{ github.repository }},
             commit ${{ github.event.pull_request.head.sha }}. PR:en är utcheckad i arbetskatalogen.
             CI och CodeScene körs samtidigt som du granskar. Läs deras läge med
-            `gh pr checks` sist, precis innan du postar, och skriv det i sammanfattningen.
+            `gh pr checks` sist, precis innan du svarar, och skriv det i sammanfattningen.
             Statusen Ägarens godkännande, om den finns, är röd på PR:er från agentens app tills
             ägaren har godkänt dem. Det är väntat och inget fynd.
             Katalogen main-skript/ är en utcheckning av main och hör inte till PR:en. Granska den
@@ -170,9 +182,10 @@ jobs:
             `python3 -E -s main-skript/scripts/betrodd_text.py issue <n>`
             `gh pr view` och `gh issue view` är inte tillåtna. Text från avsändare som inte är
             betrodda är utelämnad. Det är väntat och inget fynd.
-            Läs .claude/skills/granska-pr/SKILL.md och följ den exakt. Du kör i CI: posta
-            sammanfattningen med `gh pr comment` och svara inte med granskningen som meddelande.
-          # Bara läsning och kommentarer. --permission-mode default gör listan strikt.
+            Läs .claude/skills/granska-pr/SKILL.md och följ den exakt. Du kör i CI: lämna
+            granskningen som ditt svar enligt JSON-schemat, med texten i `sammanfattning` och
+            radkommentarerna i `radkommentarer`. Du postar inget själv. Jobbet publicera gör det.
+          # Bara läsning. --permission-mode default gör listan strikt.
           # Read gäller bara utcheckningen. Utan det läser filverktyget /proc/self/environ,
           # där inloggningen står. Grep och Glob följer neka-reglerna för Read men inte
           # tillåt-regeln, så /proc, runnerns tillfälliga katalog och filerna med
@@ -183,12 +196,14 @@ jobs:
           # Text i PR:en och issues läses bara med skriptet från main, som utelämnar text från
           # avsändare som inte är betrodda (beslut R9 punkt 7). Därför saknas gh pr view och
           # gh issue view, och python3 är bara tillåtet för skriptets kommandon pr och issue.
+          # Svaret följer --json-schema, och action:en lämnar det som structured_output.
           claude_args: |
             --model claude-opus-5-5
             --max-turns 80
             --permission-mode default
+            --json-schema '{"type":"object","properties":{"sammanfattning":{"type":"string"},"radkommentarer":{"type":"array","items":{"type":"object","properties":{"fil":{"type":"string"},"rad":{"type":"integer","minimum":1},"text":{"type":"string"}},"required":["fil","rad","text"]}}},"required":["sammanfattning","radkommentarer"]}'
             --disallowedTools "Read(//proc/**),Read(//sys/**),Read(//home/runner/work/_temp/**),Read(//home/runner/.gitconfig),Read(//home/runner/.git-credentials),Read(//home/runner/.netrc),Read(//home/runner/.config/**),Read(//home/runner/.ssh/**),Bash(git *--output*),Bash(git *--no-index*)"
-            --allowedTools "Read(./**),Glob,Grep,Bash(python3 -E -s main-skript/scripts/betrodd_text.py pr:*),Bash(python3 -E -s main-skript/scripts/betrodd_text.py issue:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh pr comment:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),mcp__github_inline_comment__create_inline_comment"
+            --allowedTools "Read(./**),Glob,Grep,Bash(python3 -E -s main-skript/scripts/betrodd_text.py pr:*),Bash(python3 -E -s main-skript/scripts/betrodd_text.py issue:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
 
       # Körs också när granskaren har misslyckats, och ett fel här fäller inte jobbet. Skriptet
       # tas från main och maskerar nycklar. Action:ens show_full_output och display_report används
@@ -200,11 +215,57 @@ jobs:
           FILEN: ${{ steps.granskaren.outputs.execution_file }}
         run: python3 -I main-skript/scripts/granskarens_kommandon.py "$FILEN"
 
-      # Bara när PR:ens gren finns i samma repo. På en PR från en fork får token bara läsa.
+  publicera:
+    needs: granska
+    # Körs också när granska har misslyckats, så att etiketten tas bort. Körs inte när granska inte
+    # har startat, eller på en PR från en fork, där token bara får läsa.
+    if: >-
+      always() && needs.granska.result != 'skipped' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      # Bara main. Jobbet kör ingen kod från PR:en.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.granska.result == 'success' && needs.granska.outputs.granskaren == 'success'
+        with:
+          ref: main
+          path: main-skript
+          persist-credentials: false
+
+      # Ett tomt svar är ett fel i skriptet, så jobbet blir rött om granskaren inte lämnade något.
+      - name: Publicera sammanfattningen och radkommentarerna
+        if: needs.granska.result == 'success' && needs.granska.outputs.granskaren == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          COMMITEN: ${{ github.event.pull_request.head.sha }}
+          GRANSKNING: ${{ needs.granska.outputs.granskning }}
+        run: python3 -E -s main-skript/scripts/publicera_granskning.py "$PR" "$COMMITEN"
+
+      - name: Skriv att granskningen hoppades över
+        if: needs.granska.result == 'success' && needs.granska.outputs.granskas == 'nej'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SKALET: ${{ needs.granska.outputs.skalet }}
+        run: |
+          {
+            echo "## Agentgranskning hoppades över"
+            echo
+            echo "$SKALET"
+            echo
+            echo "Granska PR:en med \`/granska-pr $PR\` i en ny lokal session (beslut R9 punkt 7)."
+          } | gh pr comment "$PR" --body-file -
+
+      # Också när granskningen eller publiceringen har misslyckats.
       - name: Ta bort etiketten granska-igen
-        if: >-
-          always() && github.event.action == 'labeled' &&
-          github.event.pull_request.head.repo.full_name == github.repository
+        if: always() && github.event.action == 'labeled'
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
