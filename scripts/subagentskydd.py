@@ -57,10 +57,12 @@ filer utanför repot, fast `Read` inte kan det. Dessutom finns de här:
 - Kommandon som ändrar något men inte står på spärrlistan tillåts, till exempel `git rm`,
   `git restore`, `git clean`, `git pull`, `git add`, `git cherry-pick`, `git branch -D`,
   `git worktree remove`, `git config` med ett värde, `touch`, `mkdir`, `ln` och `chmod`.
-- Ett kommandonamn i en variabel (`$x push`) prövas inte, och inte heller text som ett skal
-  läser på andra sätt än ovan: `bash <<< '…'`, `env -S '…'` och en heredoc till en grupp eller
-  loop där skalet står, som `{ bash; } <<'SLUT'`.
+- Ett kommandonamn med en variabel i (`$x push`, `git push$x`) prövas inte, och inte heller text
+  som ett skal läser på andra sätt än ovan: `bash <<< '…'`, `env -S '…'` och en heredoc till en
+  grupp eller loop där skalet står, som `{ bash; } <<'SLUT'`.
 - Nästlade backtick med omvänt snedstreck (`` `echo \\`…\\`` ``) läses som text.
+- `${x:-{a} #}` slutar vid den första `}`, som i bash. I zsh slutar det vid den sista, så där
+  döljer `#` resten av raden.
 - Omslag som inte står i listorna prövas inte, till exempel `npx` och `parallel`.
 
 Claude Code nekar bara när hooken svarar 2, så skyddet nekar när det inte kan avgöra: ett anrop

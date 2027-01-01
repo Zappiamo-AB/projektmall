@@ -44,6 +44,17 @@ VILLKORETS_SLUT = re.compile(r"\]\](?![^\s;&|<>()`])")
 SKYDDAS_I_DUBBELT_CITAT = '$`"\\\n'
 BACKTICK = "`"
 SUBSTITUTION = "$("
+EXPANSION = "${"
+# Delar av ett ord som får ha blanksteg och `#` i sig, med sitt slut. `$[…]` är äldre aritmetik.
+EXPANSIONER = {EXPANSION: "}", "$[": "]"}
+# Skalets processnummer. Det andra `$` börjar ingen substitution.
+PROCESSNUMMER = "$$"
+# `${ …; }` och `${| …; }` kör ett kommando i nya versioner av skalen, till skillnad från `${x}`.
+EXPANSION_MED_KOMMANDO = re.compile(r"\$\{[\s|]")
+# `:-`, `-`, `:=`, `=`, `:+`, `+`, `:?` eller `?` efter namnet, som i `${x:-värde}`.
+EXPANSION_MED_VARDE = re.compile(r"\$\{[#!]?(?:\w+|[@*#?$!-])(?:\[[^]]*\])?:?[-=+?]")
+# `$'…'`, där omvänt snedstreck skyddar ett citattecken.
+ANSI_CITAT = re.compile(r"\$'((?:[^'\\]|\\.)*)'", re.DOTALL)
 PROCESSUBSTITUTION = "<("
 
 # --- Det som kan stå före ett kommando eller köra det ---
@@ -122,12 +133,13 @@ class Niva:
     """Det som läses just nu: kommandoraden, eller det som står inne i en `$(…)` eller backtick.
 
     `slut` är tecknet som avslutar nivån, tomt för kommandoraden. `ar_lista` är sant i en array,
-    där orden är värden och inte kommandon. `i_monster` är sant där ett mönster i `case` står,
-    och `i_villkor` mellan `[[` och `]]`.
+    där orden är värden och inte kommandon. `i_citat` är sant inom dubbla citattecken,
+    `i_monster` där ett mönster i `case` står och `i_villkor` mellan `[[` och `]]`.
     """
 
     slut: str = ""
     ar_lista: bool = False
+    i_citat: bool = False
     tecken: list[str] = field(default_factory=list)
     har_ord: bool = False
     kommando: Kommando = field(default_factory=Kommando)
@@ -140,6 +152,16 @@ class Niva:
     def glom_ordet(self) -> None:
         self.tecken, self.har_ord = [], False
 
+    def saknat_slut(self) -> str:
+        """Det som skulle ha avslutat något som fortfarande är öppet, eller en tom sträng."""
+        oppna = {
+            self.slut: self.slut != "",
+            "]]": self.i_villkor,
+            "esac": self.oppna_case > 0,
+            ")": self.djup > 0 or self.slut == ")",
+        }
+        return next((slut for slut, ar_oppet in oppna.items() if ar_oppet), "")
+
 
 class Tolk:
     """Delar en kommandorad i kommandon och ord, ungefär som skalet gör.
@@ -147,8 +169,9 @@ class Tolk:
     Ett kommando inne i `$(…)`, `<(…)` eller backtick blir ett eget kommando, också inom dubbla
     citattecken. Inom enkla citattecken är allt text, och en kommentar med `#` hoppas över fram
     till radbrytningen. Texten i en heredoc hör till kommandot som läser den. Skalet kör `$(…)`
-    och backtick i den om avgränsaren saknar citattecken. Ett citattecken som inte stängs ger
-    `ValueError`. `las_till_slutet` läser texten till `kommandon` och `omdirigeringar`.
+    och backtick i den om avgränsaren saknar citattecken. `${…}` är en del av ordet, också med
+    blanksteg och `#` i. Ett citattecken eller en klammer som inte stängs ger `ValueError`.
+    `las_till_slutet` läser texten till `kommandon` och `omdirigeringar`.
     """
 
     def __init__(self, text: str) -> None:
@@ -171,11 +194,9 @@ class Tolk:
                 self.avsluta_kommando()
                 return
             self.las_tecken()
-        if self.niva.slut:
-            raise ValueError(f"{self.niva.slut} saknas")
-        if self.niva.i_villkor:
-            raise ValueError("]] saknas")
         self.avsluta_kommando()
+        if self.niva.saknat_slut():
+            raise ValueError(f"{self.niva.saknat_slut()} saknas")
 
     def ar_vid_slutet(self) -> bool:
         """Sant på nivåns slut, men inte i en parentes, ett mönster eller ett villkor i den."""
@@ -186,7 +207,7 @@ class Tolk:
         tecken = self.aktuellt_tecken()
         if self.niva.i_villkor:
             self.las_villkorstecken(tecken)
-        elif tecken == "#" and not self.niva.har_ord:
+        elif tecken == "#" and self.borjar_kommentar():
             self.las_kommentar()
         elif self.niva.i_monster:
             self.las_monstertecken(tecken)
@@ -204,6 +225,10 @@ class Tolk:
         else:
             self.las_ordtecken(tecken)
 
+    def borjar_kommentar(self) -> bool:
+        """Sant om `#` står först i ett ord. Efter `(` kan det vara ett mönster i zsh, `(#i)a*`."""
+        return not self.niva.har_ord and not self.text.endswith("(", 0, self.pos)
+
     def las_kommentar(self) -> None:
         """Hoppar över kommentaren. I backtick slutar den också vid det avslutande backticken."""
         stopp = "\n" + (BACKTICK if self.niva.slut == BACKTICK else "")
@@ -217,6 +242,8 @@ class Tolk:
             self.las_dubbelt_citat()
         elif tecken == "\\":
             self.las_skyddat_tecken()
+        elif self.text.startswith("$'", self.pos):
+            self.las_ansi_citat()
         elif self.borjar_substitution():
             self.las_substitution()
         else:
@@ -326,6 +353,7 @@ class Tolk:
     def las_expanderad_text(self, text: str) -> None:
         """Läser texten som inom dubbla citattecken: bara `$(…)` och backtick är kommandon."""
         inre = Tolk(text)
+        inre.niva.i_citat = True
         while inre.aktuellt_tecken():
             inre.las_tecken_i_dubbelt_citat()
         self.kommandon += inre.kommandon
@@ -337,7 +365,7 @@ class Tolk:
         if ARRAY.fullmatch("".join(self.niva.tecken)) and tecken == "(":
             self.las_inre("(", ")", ar_lista=True)
             return
-        if self.las_aritmetik(self.pos):
+        if not self.niva.har_ord and self.las_aritmetik(self.pos):
             return
         funktion = FUNKTIONENS_PARENTESER.match(self.text, self.pos)
         if funktion:
@@ -434,11 +462,20 @@ class Tolk:
         self.lagg_till(self.text[self.pos + 1 : slut])
         self.pos = slut + 1
 
+    def las_ansi_citat(self) -> None:
+        citat = ANSI_CITAT.match(self.text, self.pos)
+        if citat is None:
+            raise ValueError("' saknas")
+        self.lagg_till(citat.group(1))
+        self.pos = citat.end()
+
     def las_dubbelt_citat(self) -> None:
         self.pos += 1
         self.niva.har_ord = True
+        utanfor, self.niva.i_citat = self.niva.i_citat, True
         while self.aktuellt_tecken() != '"':
             self.las_tecken_i_dubbelt_citat()
+        self.niva.i_citat = utanfor
         self.pos += 1
 
     def las_tecken_i_dubbelt_citat(self) -> None:
@@ -470,14 +507,48 @@ class Tolk:
         self.pos += 1
 
     def borjar_substitution(self) -> bool:
-        return self.aktuellt_tecken() == BACKTICK or self.text.startswith(SUBSTITUTION, self.pos)
+        borjan = (BACKTICK, SUBSTITUTION, PROCESSNUMMER, *EXPANSIONER)
+        return self.text.startswith(borjan, self.pos)
 
     def las_substitution(self) -> None:
-        """Läser det som står i `$(…)` eller backtick som egna kommandon."""
+        """Läser `$(…)` och backtick som egna kommandon, och `${…}` som en del av ordet."""
         if self.aktuellt_tecken() == BACKTICK:
             self.las_inre(BACKTICK, BACKTICK)
+        elif EXPANSION_MED_KOMMANDO.match(self.text, self.pos):
+            self.las_inre(EXPANSION, EXPANSIONER[EXPANSION])
+        elif self.text.startswith(tuple(EXPANSIONER), self.pos):
+            self.las_expansion()
+        elif self.text.startswith(PROCESSNUMMER, self.pos):
+            self.lagg_till(PROCESSNUMMER)
+            self.pos += len(PROCESSNUMMER)
         elif not self.las_aritmetik(self.pos + 1):
             self.las_inre(SUBSTITUTION, ")")
+
+    def las_expansion(self) -> None:
+        """Läser `${…}` eller `$[…]` till sitt slut. Bara `$(…)` och backtick i den är kommandon.
+
+        I `"${x:-it's}"` är det enkla citattecknet text. I `"${x#'}'}"` skyddar det tecknen.
+        """
+        med_varde = EXPANSION_MED_VARDE.match(self.text, self.pos) is not None
+        apostrof_ar_text = self.niva.i_citat and med_varde
+        oppning = self.text[self.pos : self.pos + 2]
+        slut = EXPANSIONER[oppning]
+        self.lagg_till(oppning)
+        self.pos += len(oppning)
+        while self.aktuellt_tecken() != slut:
+            self.las_tecken_i_expansion(apostrof_ar_text)
+        self.lagg_till(slut)
+        self.pos += 1
+
+    def las_tecken_i_expansion(self, apostrof_ar_text: bool) -> None:
+        tecken = self.aktuellt_tecken()
+        if not tecken:
+            raise ValueError("} eller ] saknas")
+        if tecken == "'" and apostrof_ar_text:
+            self.lagg_till(tecken)
+            self.pos += 1
+        else:
+            self.las_ordtecken(tecken)
 
     def las_inre(self, oppning: str, slut: str, ar_lista: bool = False) -> None:
         """Läser en egen nivå från `oppning` till `slut`. Den blir en del av det yttre ordet."""
