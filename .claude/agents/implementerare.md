@@ -122,3 +122,7 @@ Skäl: <en mening, med testets namn eller kommandot och felet>
 ## Läget
 - <vad som är ändrat i arbetskopian och vad som återstår>
 ```
+
+Är koden klar och återstår bara en ändring bland testfilerna, eller ett test för en gren, tar du
+också med *Ändrade filer*, *Körning* och *Kodhälsa* från den första mallen. Huvudagenten
+behåller då arbetet och behöver dem före commit.
