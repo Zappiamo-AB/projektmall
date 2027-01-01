@@ -788,6 +788,60 @@ def test_sparrlistans_namn_tillats_i_texten_i_en_expansion(
     assert kor_hooken(monkeypatch, bash(kommando)) == TILLAT
 
 
+@pytest.mark.parametrize(
+    ("kommando", "namn"),
+    [
+        ("echo $'a\\'b #'; git push", "git push"),
+        ("echo (#i)a*; rm -rf src", "rm"),
+        ("echo $[ 1 #]; git push", "git push"),
+        ("echo $${x; rm -rf src", "rm"),
+        ("echo a((b|'))')); git push; echo it\\'s", "git push"),
+        ("${ git push; }", "git push"),
+        ("${| rm -rf src; }", "rm"),
+    ],
+)
+def test_sparrlistan_nekas_och_namnges_efter_tecken_som_kan_dolja_resten_av_raden(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    kommando: str,
+    namn: str,
+) -> None:
+    """Mönster som `(#i)a*` och `a((b|c))` är zsh, och `${ …; }` är nya versioner av bash."""
+    assert namnges(namn, nekas_med_namnet(monkeypatch, capsys, kommando))
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "(ls",
+        "echo x; (ls; pwd",
+        "case a in",
+        "case a in a) ls",
+        "case a in a) ls;;",
+        "echo $[1 + 2",
+    ],
+)
+def test_en_parentes_och_ett_case_som_inte_stangs_nekas(
+    monkeypatch: pytest.MonkeyPatch, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, bash(kommando)) == NEKA
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "echo $'it\\'s rm'",
+        'echo "${x:-it\'s}"',
+        'echo "${x#\'"\'}"',
+        "echo $((1 + 2)) # rm",
+    ],
+)
+def test_citattecken_i_ansi_citat_och_expansioner_tillats(
+    monkeypatch: pytest.MonkeyPatch, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, bash(kommando)) == TILLAT
+
+
 def test_ett_kommando_med_mycket_djup_nastling_nekas() -> None:
     """Hooken får krascha. Hookkommandot i agentdefinitionerna svarar då 2 (`|| exit 2`)."""
     djup = 5000

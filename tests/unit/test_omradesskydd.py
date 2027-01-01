@@ -1201,6 +1201,58 @@ def test_skrivande_roller_far_namna_kommandona_i_texten_i_en_expansion(
     assert kor_hooken(monkeypatch, roll, bash(kommando)) == TILLAT
 
 
+NEKAS_EFTER_TECKEN_SOM_KAN_DOLJA_RADEN = [
+    "echo $'a\\'b #'; git push",
+    "echo (#i)a*; git push",
+    "echo $[ 1 #]; git push",
+    "echo $${x; git push",
+    "echo a((b|'))')); git push; echo it\\'s",
+    "${ git push; }",
+    "${| git push; }",
+]
+
+NEKAS_UTAN_SLUT = [
+    "(ls",
+    "echo x; (ls; pwd",
+    "case a in",
+    "case a in a) ls",
+    "case a in a) ls;;",
+    "echo $[1 + 2",
+]
+
+TILLATS_MED_TECKEN_SOM_KAN_DOLJA_RADEN = [
+    "echo $'it\\'s gh'",
+    'echo "${x:-it\'s}"',
+    'echo "${x#\'"\'}"',
+    "echo $((1 + 2)) # gh",
+]
+
+
+@pytest.mark.parametrize("roll", SKRIVANDE_ROLLER)
+@pytest.mark.parametrize("kommando", NEKAS_EFTER_TECKEN_SOM_KAN_DOLJA_RADEN)
+def test_skrivande_roller_nekas_kommandona_efter_tecken_som_kan_dolja_resten_av_raden(
+    monkeypatch: pytest.MonkeyPatch, roll: str, kommando: str
+) -> None:
+    """Mönster som `(#i)a*` och `a((b|c))` är zsh, och `${ …; }` är nya versioner av bash."""
+    assert kor_hooken(monkeypatch, roll, bash(kommando)) == NEKA
+
+
+@pytest.mark.parametrize("roll", SKRIVANDE_ROLLER)
+@pytest.mark.parametrize("kommando", NEKAS_UTAN_SLUT)
+def test_skrivande_roller_nekas_en_parentes_och_ett_case_som_inte_stangs(
+    monkeypatch: pytest.MonkeyPatch, roll: str, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, roll, bash(kommando)) == NEKA
+
+
+@pytest.mark.parametrize("roll", SKRIVANDE_ROLLER)
+@pytest.mark.parametrize("kommando", TILLATS_MED_TECKEN_SOM_KAN_DOLJA_RADEN)
+def test_skrivande_roller_far_ha_citattecken_i_ansi_citat_och_expansioner(
+    monkeypatch: pytest.MonkeyPatch, roll: str, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, roll, bash(kommando)) == TILLAT
+
+
 @pytest.mark.parametrize("roll", ALLA_ROLLER)
 def test_ett_kommando_med_mycket_djup_nastling_nekas(roll: str) -> None:
     """Hooken får krascha. Hookkommandot i agentdefinitionen svarar då 2 (`|| exit 2`)."""
