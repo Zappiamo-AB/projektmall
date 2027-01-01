@@ -19,6 +19,8 @@ Del av [research för 001-arbetssatt](../research.md).
    PR:en kan mergas.
 5. En PR som ändrar granskningsflödet räknas inte som granskad av CI, också när granskaren har
    körts, eftersom arbetsflödet tas från PR:en. Den görs liten och granskas manuellt.
+6. Granskaren i CI publicerar inget själv. Den lämnar sin granskning till ett eget jobb utan AI, som
+   publicerar den med ett skript från `main` (R9 punkt 7, #78).
 
 **Motivering**: En granskare som inte skrev koden läser den som den är. Förgranskningen gör att
 granskningen i CI sällan hittar något nytt, och en kommentar per runda gör att ägaren ser vad
@@ -27,4 +29,6 @@ som hände med varje fynd.
 **Alternativ som övervägdes**:
 
 - *Formuleringsförslag samlas till en senare PR*: den senare PR:en blev sällan av.
+- *Publiceringen som ett steg i granskarens jobb*: rättigheterna gäller hela jobbet, så granskaren
+  hade haft kvar skrivrätten. Med två jobb räcker läsrätt.
 - *Granskning i samma session*: sessionen granskar sin egen tolkning.

@@ -86,6 +86,7 @@ Skripten som CI kör hör till kärnan eftersom de tas från `main` och körs me
 hemligheter som en session inte har (ägarens beslut 2026-12-31, #72).
 `scripts/agarens_godkannande.py` avgör om appens PR kräver ägarens godkännande,
 `scripts/granskarens_kommandon.py` maskerar nycklar i agentgranskningens logg (R9 punkt 7),
+`scripts/publicera_granskning.py` publicerar granskningen med skrivrätt i PR:en (R9 punkt 7),
 `scripts/uppgifter.py` körs med deploy-nyckeln och boardens token, och `scripts/konflikter.py`
 skriver i issues och PR:er. `scripts/kontrollera_main.py` avgör om en commit på `main` är otillåten
 (R5 punkt 6). En ändring gäller först efter ägarens merge, så skyddet är ett extra

@@ -98,6 +98,42 @@ Del av [research för 001-arbetssatt](../research.md).
    bara bort när PR:ens gren finns i samma repo. På en PR från en fork ligger den kvar, eftersom
    token inte får ta bort den, och jobbet blir grönt (#67).
 
+   **Granskningen och publiceringen är två jobb** (ägarens beslut 2027-01-01, #78). Granskaren
+   publicerar inget själv.
+
+   | | Jobbet `granska` | Jobbet `publicera` |
+   |---|---|---|
+   | AI | ja | nej |
+   | `pull-requests` | `read` | `write` |
+   | Övriga rättigheter | `contents`, `checks` och `statuses`: `read` | `contents: read` |
+   | Gör | kontrollen av avsändarna, granskningen och loggen över kommandon | sammanfattningen, radkommentarerna, kommentaren om att granskningen hoppades över och borttagningen av `granska-igen` |
+
+   - Granskaren läser PR:en, diffen, kontrollerna och issues som förut. `gh pr comment` och
+     verktyget för radkommentarer är inte tillåtna för den.
+   - Granskaren svarar enligt ett JSON-schema (`--json-schema`): `sammanfattning` är en text, och
+     `radkommentarer` är en lista där varje post har `fil`, `rad` och `text`. Svaret är jobbets
+     utdata `granskning`. Det skrivs inte i en fil, så granskaren behöver ingen skrivrätt.
+   - `scripts/publicera_granskning.py <pr> <commit-sha>` från `main` läser svaret i
+     miljövariabeln `GRANSKNING` och publicerar det. Jobbet `publicera` checkar bara ut `main`, i
+     `main-skript/`, och kör ingen kod från PR:en.
+   - Skriptet maskerar nycklar i samma format som i loggen (nedan), i all text, innan den skickas.
+   - Radkommentarerna skickas först, en i taget, på PR:ens commit och den nya sidan av diffen.
+     Varje radkommentar börjar med raden `## Agentgranskning`. Skriptet sätter dit den om den saknas.
+   - En radkommentar som GitHub avvisar, till exempel för att raden inte finns i diffen, läggs sist i
+     sammanfattningen under rubriken `### Radkommentarer utan rad i diffen`, med `fil:rad` och
+     texten. Den fäller inte jobbet.
+   - Sammanfattningen skickas sist, som en kommentar. Den börjar med
+     `## Agentgranskning av <de sju första tecknen i commiten>`. Skriptet sätter dit rubriken om
+     texten inte börjar med `## Agentgranskning av `.
+   - GitHub tar emot högst 65 536 tecken i en kommentar. En längre text kortas och slutar med
+     `*Texten är avkortad.*`.
+   - Ett svar som inte går att tolka, inte följer schemat eller har en tom sammanfattning ger
+     svarskod 1. Inget publiceras då. Går sammanfattningen inte att skicka blir svarskoden också 1.
+     Felmeddelandet citerar inte svaret, eftersom loggen är publik.
+   - Har granskaren misslyckats är `granska` rött och inget publiceras. Etiketten `granska-igen`
+     tas ändå bort.
+   - `publicera` körs inte för en PR från en fork, eller när `granska` inte har startat.
+
    Körningens logg visar vilka kommandon granskaren använde och vilka som nekades (#70).
    `scripts/granskarens_kommandon.py <fil>`, också det från `main-skript/`, läser filen som
    action:en lämnar som `execution_file` och skriver en rad per anrop:

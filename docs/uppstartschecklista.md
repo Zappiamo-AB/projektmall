@@ -70,8 +70,8 @@ skapas samtidigt med `/speckit-specify` så att boarden visar vad som ska byggas
       markörerna, verktygsbotarna som kommenterar PR:er (till exempel CodeScenes och CodeQL:s) och
       boardens ägare och nummer. `python3 scripts/betrodd_text.py lista` visar titlarna, och
       `gh issue list` nekas i en ny session
-- [ ] Är repot privat: `issues: read` under `permissions` i `agentgranskning.yml`, så att
-      granskaren kan läsa issuen (R9 punkt 7)
+- [ ] Är repot privat: `issues: read` under `permissions` i jobbet `granska` i
+      `agentgranskning.yml`, så att granskaren kan läsa issuen (R9 punkt 7)
 - [ ] Automatisk borttagning av grenar efter merge
 - [ ] CodeScene kopplat, MCP installerad och sessionen omstartad. Kontrollera att CodeScene stöder projektets språk
 - [ ] `Makefile` med `install`, `check`, `test` och `e2e`, oavsett språk
