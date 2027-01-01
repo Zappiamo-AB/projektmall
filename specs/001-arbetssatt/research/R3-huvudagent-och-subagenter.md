@@ -15,6 +15,9 @@ Del av [research för 001-arbetssatt](../research.md).
 4. Uppdragen pekar (task-id, `fil:rad`, ägarens beslut ordagrant) och återberättar inte specen.
    Svaren börjar med `Status:`. Ett svar som inte gör det, eller som säger `kunde inte …`, visas
    för ägaren och används inte.
+   Undantag: återstår bara en ändring bland testfilerna, eller ett test för en gren, behålls
+   arbetet och ändringen går till `testskrivare` (punkt 10). Svaret visas för ägaren, men
+   huvudagenten väntar inte på ett nytt ja.
 5. Rollernas områden hålls av hookarna `scripts/omradesskydd.py` och `scripts/subagentskydd.py`.
    Testfilerna är de som matchar mönstren i `.claude/omraden.json`, så att rollerna fungerar
    oavsett språk (testerna bredvid koden i Go, i egna filer i Rust, i `tests/` i Python).

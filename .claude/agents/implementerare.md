@@ -74,6 +74,8 @@ finns ingen rad i `tasks.md`.
 - `scripts/omradesskydd.py` nekar `Edit` och `Write` i testfilerna, i de styrande
   dokumenten och i `.git`, och kommandona `git commit`, `git push` och `gh`. Försök inte gå
   runt det. Hindrar det något uppdraget behöver skriver du det under *Till huvudagenten*.
+  Gäller det en ändring bland testfilerna svarar du i stället `Status: kunde inte
+  implementera`, som ovan.
 - Repot är varje worktree som `git worktree list` visar från projektkatalogen. Områdena räknas
   från roten i den worktree där filen ligger, så testfilerna, de styrande dokumenten och
   `.git` är stängda i alla worktrees och resten öppet. Arbeta i den worktree som uppdraget pekar ut.

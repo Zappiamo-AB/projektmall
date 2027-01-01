@@ -141,6 +141,9 @@ Sessionen som tar sig an en issue är huvudagent, i sessioner där ägaren godk�
   `Status: kunde inte implementera`, och huvudagenten ger ändringen till `testskrivare`.
 - Subagenternas svar börjar med `Status:`. Ett svar med `Status: kunde inte …`, eller utan
   statusrad, visas för ägaren och används inte.
+  Undantag: återstår bara en ändring bland testfilerna, eller ett test för en gren, behålls
+  arbetet. Huvudagenten visar svaret för ägaren och ger ändringen till `testskrivare` utan att
+  vänta på ett nytt ja.
 - Rollernas gränser hålls av hookarna `scripts/omradesskydd.py` och `scripts/subagentskydd.py`.
   De är skyddsräcken mot misstag, inte en säkerhetsgräns. Peka bara subagenterna mot en
   worktree som huvudagenten själv har skapat eller tagit över. En ändring i `.claude/agents/`
