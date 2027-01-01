@@ -1165,6 +1165,7 @@ KARNANS_HANDLISTA = (
     "scripts/agentprofil.py",
     "scripts/subagentskydd.py",
     "scripts/omradesskydd.py",
+    "scripts/kommandotolk.py",
     "config/betrodda.toml",
     "scripts/betrodd_text.py",
     "scripts/betrodda_avsandare.py",

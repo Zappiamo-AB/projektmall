@@ -27,15 +27,17 @@ tillåta och 2 för att neka, med skälet på standard fel.
 - Sökvägen jämförs utan hänsyn till stora och små bokstäver för båda, så `Tests/` matchar
   `tests/**`, `Regler_TEST.go` matchar `**/*_test.go` och `.GIT/` är stängt.
   `~`, `..` och symboliska länkar löses upp innan ledet räknas.
-- Ingen av dem får köra `git commit`, `git push` eller `gh` i `Bash`, inte heller som en del
-  av en kedja med `;`, `&&`, `||` eller `|`, eller på en egen rad. En radbrytning utanför
-  citattecken skiljer kommandon. En radbrytning inom citattecken gör det inte. En kommentar
-  med `#` döljer ingenting: radbrytningen efter den skiljer fortfarande kommandon, och ett
-  nekat kommando efter `#` på samma rad nekas också.
+- Ingen av dem får köra `git commit`, `git push` eller `gh` i `Bash`, oavsett hur kommandot är
+  skrivet. `dela_upp` i `scripts/kommandotolk.py` delar upp kommandot för alla roller. Den
+  hittar kommandot i en kedja, på en egen rad, i en parentes, i `$(…)` och backtick, efter
+  skalord, omslag och tilldelningar, i `bash -c`, `eval` och en heredoc till ett skal, och efter
+  `find -exec`. Flaggor till git själv (`git -C … push`) och en sökväg (`/usr/bin/git`) döljer
+  det inte. Text inom citattecken, i en kommentar och i en heredoc med citerad avgränsare är
+  text, så `grep "git push"` tillåts. Det gör också `command -v gh`.
 - `efterarbetare` ändrar inga filer. Dess `Bash` har samma spärrlista som förgranskaren och
   utforskaren (beslut R3, `skal_att_neka_kommando` i `scripts/subagentskydd.py`):
   läsande kommandon tillåts med valfria flaggor, pipes, kedjor och citattecken, och
-  kommandona på spärrlistan nekas när de står först i ett led eller i `$(…)` och backtick.
+  kommandona på spärrlistan nekas oavsett hur de är skrivna, på samma sätt som ovan.
   Spärrlistan är exempel på det som ändrar repot, GitHub eller filer, inte allt. Den nekar
   till exempel `gh pr merge`, `gh pr close`, `gh issue close`, skrivande `git`, `rm` och
   omdirigering till en fil. Utöver de läsande `gh`-kommandona får efterarbetaren
@@ -51,13 +53,12 @@ tillåta och 2 för att neka, med skälet på standard fel.
 Känd begränsning: för `testskrivare` och `implementerare` nekas bara de namngivna kommandona.
 `Bash` kan skriva filer på andra sätt, till exempel med omdirigering eller ett eget skript, och
 det stoppar inte hooken. Sökvägsreglerna gäller alltså `Edit` och `Write`, inte `Bash`.
-Efterarbetarens spärrlista går också att komma runt, till exempel med `| sh`. Det är
-avsiktligt: hooken är ett skyddsräcke mot misstag, inte en gräns (beslut R3).
-Spärrlistan har också de två resterna från en förgranskning i DJ Piggvar, som står i
-`scripts/subagentskydd.py`: kommandon som ändrar något men inte står på listan tillåts (till
-exempel `git rm` och `touch`), och ett kommando efter ett skalord eller ett omslagskommando
-prövas inte (till exempel `… | xargs rm` och `env git push`). Hooken vet inte heller om en
-annan session arbetar i en worktree. Det är en skriven regel för huvudagenten (beslut R3).
+Kontrollen av kommandot går också att komma runt för alla tre, till exempel med `| sh`, ett eget
+skript eller ett kommandonamn i en variabel. Det är avsiktligt: hooken är ett skyddsräcke mot
+misstag, inte en gräns (beslut R3). Resterna står i `scripts/subagentskydd.py`. Där står också
+att kommandon som ändrar något men inte står på efterarbetarens spärrlista tillåts, till exempel
+`git rm` och `touch`. Hooken vet inte heller om en annan session arbetar i en worktree. Det är
+en skriven regel för huvudagenten (beslut R3).
 Hooken litar dessutom på `git worktree list`, och `git worktree add` är inte
 spärrad, så en testskrivare eller implementerare kan lägga till en worktree och sedan skriva
 där med `Edit` och `Write`. Det är inte mer än vad som redan går
@@ -65,8 +66,8 @@ via `Bash`.
 
 Claude Code nekar bara när hooken svarar 2, så skyddet nekar när det inte kan avgöra: en okänd
 roll, ett anrop som inte går att läsa, ett okänt verktyg eller en saknad projektkatalog.
-Skriptet använder bara standardbiblioteket och `scripts/subagentskydd.py`, så att hooken kan
-köras utan `uv`.
+Skriptet använder bara standardbiblioteket, `scripts/subagentskydd.py` och
+`scripts/kommandotolk.py`, så att hooken kan köras utan `uv`.
 """
 
 # Hookarna kräver lägst Pythonversionen i .python-version (beslut R1).
@@ -75,11 +76,11 @@ from __future__ import annotations
 import json
 import os
 import re
-import shlex
 import sys
 from pathlib import Path
 
-from subagentskydd import repots_rotter, skal_att_neka_kommando
+from kommandotolk import dela_upp, programnamn
+from subagentskydd import git_underkommando, repots_rotter, skal_att_neka_kommando
 
 TESTSKRIVARE = "testskrivare"
 IMPLEMENTERARE = "implementerare"
@@ -109,12 +110,8 @@ OMRADEN_FIL = (".claude", "omraden.json")
 STANDARD_TESTMONSTER = ("tests/**",)
 JOKERTECKEN = {"**/": "(?:.*/)?", "**": ".*", "*": "[^/]*", "?": "[^/]"}
 
-# Det testskrivaren och implementeraren inte får börja ett kommando med.
+# Det testskrivaren och implementeraren inte får köra.
 FORBJUDNA_KOMMANDON = (("git", "commit"), ("git", "push"), ("gh",))
-# Tecknen som skiljer kommandona i en kedja, till exempel `;`, `&&`, `||`, `|` och radbrytning.
-KEDJETECKEN = ";&|\n"
-# Det som skiljer orden i ett kommando. Radbrytningen är inte med, den är ett kedjetecken.
-MELLANRUM = " \t\r"
 
 # Det efterarbetaren får göra på GitHub utöver att läsa, med flaggorna kommandot får ha.
 # None betyder alla flaggor (beslut R3 punkt 6).
@@ -215,50 +212,23 @@ def skal_att_neka_skrivning(roll: str, sokvag: str, projekt: Path) -> str | None
     return skal_att_neka_omradet(roll, ar_testfil(led, monster))
 
 
-def ord_i_kedjan(kommando: str) -> list[str]:
-    """Orden i kommandot med kedjetecknen som egna ord, eller en tom lista om det inte går.
-
-    Ett kedjetecken inom citattecken hör till ordet och blir inget eget ord. `#` läses som ett
-    vanligt tecken. Annars skulle tolken hoppa över kommentaren och radbrytningen efter den,
-    så att kommandot på nästa rad inte blev ett eget kommando.
-    """
-    tolk = shlex.shlex(kommando, posix=True, punctuation_chars=KEDJETECKEN)
-    tolk.commenters = ""
-    tolk.whitespace = MELLANRUM
-    tolk.whitespace_split = True
-    try:
-        return list(tolk)
-    except ValueError:
-        return []
-
-
-def ar_kedjetecken(ordet: str) -> bool:
-    """Sant om ordet bara består av kedjetecken, till exempel `&&`."""
-    return all(tecken in KEDJETECKEN for tecken in ordet)
-
-
-def delkommandon(kommando: str) -> list[list[str]]:
-    """Kommandona i kedjan, vart och ett som en lista av ord. Tom om inget går att tolka."""
-    delar: list[list[str]] = [[]]
-    for ordet in ord_i_kedjan(kommando):
-        if ar_kedjetecken(ordet):
-            delar.append([])
-        else:
-            delar[-1].append(ordet)
-    return [del_ for del_ in delar if del_]
-
-
 def ar_forbjudet(ord_: list[str]) -> bool:
-    """Sant om kommandot börjar med `git commit`, `git push` eller `gh`."""
-    return any(tuple(ord_[: len(borjan)]) == borjan for borjan in FORBJUDNA_KOMMANDON)
+    """Sant om kommandot är `git commit`, `git push` eller `gh`, också med flaggor och sökväg."""
+    if not ord_:
+        return False
+    namn = (programnamn(ord_[0]), *git_underkommando(ord_))
+    return any(namn[: len(borjan)] == borjan for borjan in FORBJUDNA_KOMMANDON)
 
 
 def skal_att_neka_skrivande_roll(kommando: str) -> str | None:
     """Skälet att neka testskrivarens eller implementerarens Bash-kommando, eller None."""
-    delar = delkommandon(kommando)
-    if not delar:
-        return "kommandot är tomt eller går inte att tolka"
-    if any(ar_forbjudet(del_) for del_ in delar):
+    if not kommando.strip():
+        return "kommandot är tomt"
+    try:
+        uppdelning = dela_upp(kommando)
+    except ValueError:
+        return "kommandot går inte att tolka"
+    if any(ar_forbjudet(ord_) for ord_ in uppdelning.kommandon):
         return "inte git commit, git push eller gh, det gör huvudagenten"
     return None
 

@@ -20,6 +20,13 @@ Del av [research för 001-arbetssatt](../research.md).
    oavsett språk (testerna bredvid koden i Go, i egna filer i Rust, i `tests/` i Python).
    De är skyddsräcken mot misstag, inte en säkerhetsgräns. Varje hook har ett prov som försöker
    göra det förbjudna (`tests/unit/test_*skydd*.py`).
+   Alla fem rollerna delar en tolk för kommandon i `Bash`, `dela_upp` i
+   `scripts/kommandotolk.py`, så att gränsen gäller oavsett hur kommandot är skrivet: också
+   efter skalord (`do`, `then`, `{`) och omslag (`env`, `xargs`, `timeout`), i `bash -c`, `eval`
+   och `find -exec`. Förbuden är olika per roll. En heredoc med citerad avgränsare är text, om
+   den inte går till ett skal. `| sh`, egna skript och kommandonamn i variabler är kända rester,
+   och resten av dem står i docstringen i `scripts/subagentskydd.py` (ägarens beslut 2027-01-01,
+   #79).
 6. Korten på projektboarden skapas av `efterarbetare` efter skillen `boardkort`, som
    huvudagenten läser. Efterarbetaren får utöver de läsande `gh`-kommandona köra
    `gh issue create` (också med `--parent`), `gh project item-edit` och `gh issue edit`,

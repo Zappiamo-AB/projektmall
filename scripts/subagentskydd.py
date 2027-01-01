@@ -7,9 +7,17 @@ Skriptet svarar 0 för att tillåta och 2 för att neka, med skälet på standar
 
 `Bash` har en spärrlista, inte en tillåtlista (beslut R3). Läsande kommandon
 tillåts med valfria flaggor, pipes, `&&`, `;`, `$(…)` och citattecken, och sökvägar prövas
-inte. Kommandona på spärrlistan nekas, med ett skäl som namnger kommandot. Hooken prövar det
-första ordet i varje led i en kedja eller pipe och i `$(…)` och backtick. Spärrlistan är
-exempel på det som ändrar repot, GitHub eller filer, inte allt som gör det:
+inte. Kommandona på spärrlistan nekas, med ett skäl som namnger kommandot. Hooken prövar
+kommandot i varje led i en kedja eller pipe, i en parentes, i `$(…)`, `<(…)` och backtick, och
+efter tilldelningar som `FOO=1`. Uppdelningen gör `dela_upp` i `scripts/kommandotolk.py`. Den
+hittar också kommandot
+
+- efter ett skalord (`SKALORD`), i en funktion och i grenarna i `case`,
+- efter ett omslag (`OMSLAG` och `EGNA_OMSLAG`), till exempel `… | xargs rm` och `env git push`,
+- i ett annat skal: `bash -c '…'`, `eval '…'` och en heredoc som går till ett skal,
+- efter `find -exec` och liknande flaggor.
+
+Spärrlistan är exempel på det som ändrar repot, GitHub eller filer, inte allt som gör det:
 
 - skrivande `git` (`GITS_SKRIVANDE_UNDERKOMMANDON`) och `git fetch` till en lokal gren,
 - `gh` med andra underkommandon än de läsande (`GHS_LASANDE_UNDERKOMMANDON`), och `gh api`
@@ -22,6 +30,10 @@ exempel på det som ändrar repot, GitHub eller filer, inte allt som gör det:
 Ett ord inom citattecken är bara text: `grep -n "git push" CLAUDE.md` tillåts. Inom dubbla
 citattecken kör skalet ändå det som står i `$(…)` och backtick, så det prövas som ett eget
 kommando. Klamrar som `{a,--filter=sh}` delas vid `{`, `,` och `}` när flaggorna prövas.
+Också en kommentar, orden i en array, mönstren i `case` och villkoret i `[[ … ]]` är text. En
+heredoc är text när den inte går till ett skal, men utan citattecken runt avgränsaren kör skalet
+`$(…)` och backtick i den, och då prövas de. `command -v gh` tillåts, eftersom det inte kör
+programmet.
 
 `Read`, `Grep` och `Glob` får läsa i repot, i sessionens `tool-results/` och i sessionens
 scratchpad. Repot är varje worktree som `git worktree list` visar från projektkatalogen
@@ -40,21 +52,28 @@ startade den. Det läser och skriver inga filer.
 Kända rester (beslut R3): spärrlistan går att komma runt, till exempel med `| sh`,
 ett skript i ett annat språk eller ett kommandonamn som byggs ihop med `$(…)`. Det är
 avsiktligt, eftersom hooken är ett skyddsräcke mot misstag och inte en gräns. `Bash` kan läsa
-filer utanför repot, fast `Read` inte kan det. Efter en förgranskning i DJ Piggvar finns två till:
+filer utanför repot, fast `Read` inte kan det. Dessutom finns de här:
 
 - Kommandon som ändrar något men inte står på spärrlistan tillåts, till exempel `git rm`,
   `git restore`, `git clean`, `git pull`, `git add`, `git cherry-pick`, `git branch -D`,
   `git worktree remove`, `git config` med ett värde, `touch`, `mkdir`, `ln` och `chmod`.
-- Ett kommando efter ett skalord (`do`, `then`, `else`, `{`, `!`, `time`) eller ett
-  omslagskommando (`xargs`, `env`, `command`, `nohup`, `nice`, `exec`, `sudo`) prövas inte,
-  eftersom hooken bara prövar det första ordet i ledet. Till exempel tillåts `… | xargs rm`
-  och `env git push`.
+- Ett kommandonamn med en variabel i (`$x push`, `git push$x`) prövas inte, och inte heller text
+  som ett skal läser på andra sätt än ovan: `bash <<< '…'`, `env -S '…'` och en heredoc till en
+  grupp eller loop där skalet står, som `{ bash; } <<'SLUT'`.
+- Nästlade backtick med omvänt snedstreck (`` `echo \\`…\\`` ``) läses som text.
+- `${x:-{a} #}` slutar vid den första `}`, som i bash. I zsh slutar det vid den sista, så där
+  döljer `#` resten av raden.
+- Ett `[[` eller `case` med citattecken eller omvänt snedstreck, eller efter en omdirigering
+  (`>x [[ a; …`), läses som ett villkor eller mönster, fast skalet ser ett vanligt argument.
+  Kommandot efter `;` prövas då inte.
+- Omslag som inte står i listorna prövas inte, till exempel `npx` och `parallel`.
 
 Claude Code nekar bara när hooken svarar 2, så skyddet nekar när det inte kan avgöra: ett anrop
 som inte går att läsa, ett kommando som inte går att tolka, ett okänt verktyg eller en saknad
 projektkatalog. Hookkommandot i agentdefinitionerna svarar 2 om skriptet kraschar eller inte
-startar (`|| exit 2`). Skriptet använder bara standardbiblioteket, så att hooken kan köras utan
-`uv`. Efterarbetarens hook (`scripts/omradesskydd.py`) använder samma spärrlista.
+startar (`|| exit 2`). Skriptet använder bara standardbiblioteket och `scripts/kommandotolk.py`,
+så att hooken kan köras utan `uv`. Efterarbetarens hook (`scripts/omradesskydd.py`) använder
+samma spärrlista.
 """
 
 # Hookarna kräver lägst Pythonversionen i .python-version (beslut R1).
@@ -66,21 +85,10 @@ import re
 import subprocess
 import sys
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
-# --- Så delas ett kommando i ord och kommandon ---
-
-# Det som skiljer orden i ett kommando utanför citattecken.
-MELLANRUM = " \t\r"
-# Tecken som skiljer kommandon (`;`, `&&`, `||`, `|`, radbrytning) eller styr om in- och utdata
-# (`<`, `>`). Flera i rad läses som en operator, till exempel `&&` eller `>&`.
-OPERATORTECKEN = ";&|<>\n"
-PARENTESER = "()"
-# Tecknen som omvänt snedstreck skyddar inom dubbla citattecken. Före andra tecken står det kvar.
-SKYDDAS_I_DUBBELT_CITAT = '$`"\\\n'
-BACKTICK = "`"
-SUBSTITUTION = "$("
+from kommandotolk import FIND_KOR, dela_upp, efter_flaggorna, programnamn
 
 # --- Spärrlistan (beslut R3) ---
 
@@ -97,9 +105,7 @@ GHS_LASANDE_UNDERKOMMANDON = frozenset(
 GHS_LASANDE_KOMMANDON = frozenset({"search", "status"})
 # Flaggor som skickar fält till `gh api`. Utan `-X GET` gör de anropet till en POST.
 GH_API_FALT = ("-f", "-F", "--field", "--raw-field", "--input")
-FINDS_FARLIGA_FLAGGOR = frozenset(
-    {"-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprint0", "-fprintf", "-fls"}
-)
+FINDS_FARLIGA_FLAGGOR = FIND_KOR | {"-delete", "-fprint", "-fprint0", "-fprintf", "-fls"}
 # Flaggor som kör ett kommando eller skriver en fil, oavsett kommando: `--filter` och
 # `--save-config` i ugrep, `--pre` i rg, `--in-place` i sed, `--output` i git och
 # `--upload-pack` i git fetch och ls-remote.
@@ -113,7 +119,6 @@ FARLIGA_FLAGGOR = (
 )
 # Omdirigeringar som inte skriver en fil: till /dev/null, och till en annan ström som `2>&1`.
 OFARLIGT_MAL = "/dev/null"
-TILLDELNING = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 
 # --- Read, Grep och Glob ---
 
@@ -136,190 +141,7 @@ SVARSVERKTYG = "SubagentHandback"
 NEKA = 2
 
 
-@dataclass
-class Niva:
-    """Det som läses just nu: kommandoraden, eller det som står inne i en `$(…)` eller backtick."""
-
-    tecken: list[str] = field(default_factory=list)
-    har_ord: bool = False
-    ord_: list[str] = field(default_factory=list)
-    vantar_pa_mal: str | None = None
-    djup: int = 0
-
-
-@dataclass
-class Uppdelning:
-    """Kommandona i en kommandorad, med orden utan citattecken, och omdirigeringarna."""
-
-    kommandon: list[list[str]]
-    omdirigeringar: list[tuple[str, str]]
-
-
-class Tolk:
-    """Delar en kommandorad i kommandon och ord, ungefär som skalet gör.
-
-    Ett kommando inne i `$(…)` eller backtick blir ett eget kommando, också inom dubbla
-    citattecken. Inom enkla citattecken är allt text. Ett citattecken som inte stängs ger
-    `ValueError`.
-    """
-
-    def __init__(self, text: str) -> None:
-        self.text = text
-        self.pos = 0
-        self.niva = Niva()
-        self.kommandon: list[list[str]] = []
-        self.omdirigeringar: list[tuple[str, str]] = []
-
-    def dela(self) -> Uppdelning:
-        self.las_till("")
-        return Uppdelning(self.kommandon, self.omdirigeringar)
-
-    def aktuellt_tecken(self) -> str:
-        """Tecknet där tolken står, eller en tom sträng i slutet av texten."""
-        return self.text[self.pos : self.pos + 1]
-
-    def las_till(self, slut: str) -> None:
-        """Läser utanför citattecken till `slut`, eller till textens slut om `slut` är tomt."""
-        while self.pos < len(self.text):
-            if self.ar_vid_slutet(slut):
-                self.pos += 1
-                self.avsluta_kommando()
-                return
-            self.las_tecken()
-        if slut:
-            raise ValueError(f"{slut} saknas")
-        self.avsluta_kommando()
-
-    def ar_vid_slutet(self, slut: str) -> bool:
-        """Sant om tolken står på `slut`, och inte inne i en parentes som öppnades efter den."""
-        return bool(slut) and self.aktuellt_tecken() == slut and self.niva.djup == 0
-
-    def las_tecken(self) -> None:
-        tecken = self.aktuellt_tecken()
-        if tecken in MELLANRUM:
-            self.avsluta_ord()
-            self.pos += 1
-        elif tecken in OPERATORTECKEN:
-            self.las_operator()
-        elif tecken in PARENTESER:
-            self.las_parentes(tecken)
-        else:
-            self.las_ordtecken(tecken)
-
-    def las_ordtecken(self, tecken: str) -> None:
-        if tecken == "'":
-            self.las_enkelt_citat()
-        elif tecken == '"':
-            self.las_dubbelt_citat()
-        elif tecken == "\\":
-            self.las_skyddat_tecken()
-        elif self.borjar_substitution():
-            self.las_substitution()
-        else:
-            self.lagg_till(tecken)
-            self.pos += 1
-
-    def lagg_till(self, text: str) -> None:
-        self.niva.tecken.append(text)
-        self.niva.har_ord = True
-
-    def avsluta_ord(self) -> None:
-        """Lägger ordet till kommandot, eller som mål för en omdirigering som väntar på ett."""
-        if not self.niva.har_ord:
-            return
-        ordet = "".join(self.niva.tecken)
-        self.niva.tecken, self.niva.har_ord = [], False
-        if self.niva.vantar_pa_mal is None:
-            self.niva.ord_.append(ordet)
-            return
-        self.omdirigeringar.append((self.niva.vantar_pa_mal, ordet))
-        self.niva.vantar_pa_mal = None
-
-    def avsluta_kommando(self) -> None:
-        self.avsluta_ord()
-        if self.niva.vantar_pa_mal is not None:
-            self.omdirigeringar.append((self.niva.vantar_pa_mal, ""))
-            self.niva.vantar_pa_mal = None
-        if self.niva.ord_:
-            self.kommandon.append(self.niva.ord_)
-        self.niva.ord_ = []
-
-    def las_operator(self) -> None:
-        borjan = self.pos
-        while self.aktuellt_tecken() and self.aktuellt_tecken() in OPERATORTECKEN:
-            self.pos += 1
-        operator = self.text[borjan : self.pos]
-        if "<" in operator or ">" in operator:
-            self.borja_omdirigering(operator)
-        else:
-            self.avsluta_kommando()
-
-    def borja_omdirigering(self, operator: str) -> None:
-        """Siffrorna direkt före operatorn, som 2 i `2>`, är en ström och inget ord."""
-        if "".join(self.niva.tecken).isdigit():
-            self.niva.tecken, self.niva.har_ord = [], False
-        self.avsluta_ord()
-        self.niva.vantar_pa_mal = operator
-
-    def las_parentes(self, tecken: str) -> None:
-        self.avsluta_kommando()
-        self.niva.djup += 1 if tecken == "(" else -1
-        self.pos += 1
-
-    def las_enkelt_citat(self) -> None:
-        slut = self.text.find("'", self.pos + 1)
-        if slut < 0:
-            raise ValueError("' saknas")
-        self.lagg_till(self.text[self.pos + 1 : slut])
-        self.pos = slut + 1
-
-    def las_dubbelt_citat(self) -> None:
-        self.pos += 1
-        self.niva.har_ord = True
-        while self.aktuellt_tecken() != '"':
-            self.las_tecken_i_dubbelt_citat()
-        self.pos += 1
-
-    def las_tecken_i_dubbelt_citat(self) -> None:
-        tecken = self.aktuellt_tecken()
-        if not tecken:
-            raise ValueError('" saknas')
-        if tecken == "\\":
-            self.las_skyddat_tecken_i_dubbelt_citat()
-        elif self.borjar_substitution():
-            self.las_substitution()
-        else:
-            self.lagg_till(tecken)
-            self.pos += 1
-
-    def las_skyddat_tecken(self) -> None:
-        """Utanför citattecken är tecknet efter `\\` text. `\\` och radbrytning fortsätter raden."""
-        nasta = self.text[self.pos + 1 : self.pos + 2]
-        if nasta != "\n":
-            self.lagg_till(nasta)
-        self.pos += 2
-
-    def las_skyddat_tecken_i_dubbelt_citat(self) -> None:
-        nasta = self.text[self.pos + 1 : self.pos + 2]
-        if nasta and nasta in SKYDDAS_I_DUBBELT_CITAT:
-            self.lagg_till(nasta)
-            self.pos += 2
-            return
-        self.lagg_till("\\")
-        self.pos += 1
-
-    def borjar_substitution(self) -> bool:
-        return self.aktuellt_tecken() == BACKTICK or self.text.startswith(SUBSTITUTION, self.pos)
-
-    def las_substitution(self) -> None:
-        """Läser det som står i `$(…)` eller backtick som egna kommandon."""
-        slut = BACKTICK if self.aktuellt_tecken() == BACKTICK else ")"
-        self.pos += 1 if slut == BACKTICK else len(SUBSTITUTION)
-        yttre = self.niva
-        self.niva = Niva()
-        self.las_till(slut)
-        self.niva = yttre
-        self.niva.har_ord = True
+# --- Reglerna i spärrlistan ---
 
 
 def delar(ordet: str) -> list[str]:
@@ -338,10 +160,7 @@ def farlig_flagga(ord_: list[str]) -> str | None:
 
 def git_underkommando(ord_: list[str]) -> list[str]:
     """Underkommandot och orden efter det, efter flaggorna till git själv."""
-    plats = 1
-    while plats < len(ord_) and ord_[plats].startswith("-"):
-        plats += 2 if ord_[plats] in GITS_FLAGGOR_MED_VARDE else 1
-    return ord_[plats:]
+    return efter_flaggorna(ord_, GITS_FLAGGOR_MED_VARDE)
 
 
 def skal_for_git(ord_: list[str]) -> str | None:
@@ -449,20 +268,11 @@ def skal_for_find(ord_: list[str]) -> str | None:
 REGLER_PER_PROGRAM = {"git": skal_for_git, "sed": skal_for_sed, "find": skal_for_find}
 
 
-def utan_tilldelningar(ord_: list[str]) -> list[str]:
-    """Kommandot utan tilldelningarna före det, som `FOO=1` i `FOO=1 git push`."""
-    plats = 0
-    while plats < len(ord_) and TILLDELNING.match(ord_[plats]):
-        plats += 1
-    return ord_[plats:]
-
-
 def skal_for_kommandot(
     ord_: list[str], fler_tillatna_gh: Mapping[tuple[str, str], frozenset[str] | None]
 ) -> str | None:
     """Skälet att neka ett kommando i kedjan, eller None om det inte står på spärrlistan."""
-    ord_ = utan_tilldelningar(ord_)
-    program = ord_[0].rsplit("/", 1)[-1] if ord_ else ""
+    program = programnamn(ord_[0]) if ord_ else ""
     if program in PROGRAM_SOM_ANDRAR_FILER:
         return f"{program} ändrar filer"
     flagga = farlig_flagga(ord_)
@@ -497,7 +307,7 @@ def skal_att_neka_kommando(
     efterarbetarens `("issue", "create")`, med flaggorna de får ha (None: alla flaggor).
     """
     try:
-        uppdelning = Tolk(kommando).dela()
+        uppdelning = dela_upp(kommando)
     except ValueError:
         return "kommandot går inte att tolka"
     if not uppdelning.kommandon:

@@ -57,6 +57,7 @@ KARNANS_FILER = (
     "scripts/agentprofil.py",
     "scripts/subagentskydd.py",
     "scripts/omradesskydd.py",
+    "scripts/kommandotolk.py",
     # Listan över betrodda avsändare, skriptet som läser deras text och hooken (beslut R9). En
     # session får inte lägga till en avsändare eller öppna en annan väg till texten.
     "config/betrodda.toml",
