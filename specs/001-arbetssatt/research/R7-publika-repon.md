@@ -9,11 +9,18 @@ Del av [research för 001-arbetssatt](../research.md).
 2. Repot innehåller bara kod, specar, dokumentation och påhittade testdata. Riktiga
    personuppgifter, användarnas data, utdrag ur produktionen, loggar och körplaner ligger i
    molnet eller i Drive, aldrig i git, i en issue eller i en PR.
-3. Miljöns identifierare (molnprojekt, tjänstekonton, mapp- och resurs-id) står i repo-variabler
-   eller i molnets konfiguration, inte i koden. De är inga hemligheter, men repot behöver inte
-   visa dem.
+3. Miljöns identifierare (molnprojekt, tjänstekonton, mapp- och resurs-id) står i variabler,
+   i miljöhemligheter eller i molnets konfiguration, inte i koden. De ger ingen åtkomst i
+   sig, men repot behöver inte visa dem. En identifierare som ett arbetsflöde använder är en
+   miljöhemlighet, så att GitHub maskerar den i den publika loggen. GitHub maskerar hemligheter
+   men inte variabler. Är den hemlighet bara för maskeringen och ger ingen åtkomst roteras den
+   inte (ägarens beslut 2027-01-01, #64).
 4. Den federerade identiteten för CI (OIDC) är låst till repot och till `main` för driftsättning.
-   Utan villkoret kan arbetsflöden i andra repon få en token för projektets moln.
+   Utan villkoret kan arbetsflöden i andra repon få en token för projektets moln. Ett jobb som
+   läser miljöhemligheter anger sin miljö (`environment`), och då står miljön i stället för grenen
+   i `sub` i GitHubs token. Molnets villkor kräver därför miljön, och också `ref` där molnet kan
+   läsa den, och miljön i GitHub får bara användas av `main` (deployment branches). Källa:
+   docs.github.com/en/actions/reference/security/oidc, läst 2027-01-01.
 5. Inget arbetsflöde kör kod från en PR med hemligheter eller skrivrätt. `pull_request_target`
    används inte, och PR:er från forkar får varken hemligheter eller OIDC-token.
    Agentgranskningen granskar bara PR:er från konton med skrivrätt och från projektets app, så

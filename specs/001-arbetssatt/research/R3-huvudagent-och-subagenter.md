@@ -55,6 +55,12 @@ Del av [research för 001-arbetssatt](../research.md).
    instruktion till agenten, inte en teknisk spärr, och körs bara vid `/speckit-specify`. Regeln
    *Från issue till spec* i `CLAUDE.md` täcker resten. Ett prov fäller om hooken tas bort, stängs
    av, blir valfri eller får ett `condition` (ägarens beslut 2026-12-29, #41).
+9. Innan huvudagenten föreslår en tolkning för ägaren kontrollerar den i koden att
+   förutsättningen stämmer, eller väntar på `utforskare`. I DJ Piggvar fick ägaren bekräfta en
+   rättelse i en innehållskälla som sajten inte läste från än, så frågan behövdes inte
+   (Zappiamo-AB/dj-piggvar#171). Arbete som ägaren och sessionen kommer överens om utan task-id
+   blir en uppgift eller issue innan sessionen slutar, så att nästa session hittar det (ägarens
+   beslut 2027-01-01, #64).
 
 **Motivering**: Dialogen och samordningen behöver en kontext som inte fylls av filer och
 testkörningar. Ett test som skrivs av en agent och uppfylls av en annan prövar tolkningen av
