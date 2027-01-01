@@ -38,6 +38,11 @@ Värden, texter och gränsvärden tar du ordagrant ur specen och ur de konfigura
 språkfiler som `CLAUDE.md` pekar ut, aldrig ur uppdragets formuleringar. Om uppdraget och
 specen säger olika saker gäller specen, och skillnaden skrivs under *Öppna frågor*.
 
+Uppdraget kan också gälla innehåll som ligger bland testfilerna, till exempel en ögonblicksbild
+under `tests/data/` eller en rad i en lista i ett prov. Värdena tar du då ur källan som
+uppdraget pekar på. Ändringen behöver inte ge ett rött test: kör testerna som läser filen och
+skriv utfallet under *Körning*.
+
 ## Så arbetar du
 
 1. Skriv testerna som skillen `acceptanstester` säger: rätt katalog, scenariots id i namnet,
@@ -53,9 +58,10 @@ specen säger olika saker gäller specen, och skillnaden skrivs under *Öppna fr
 
 ## Gränser
 
-- Du skriver bara i testfilerna (mönstren i `.claude/omraden.json`). Ingen produktionskod, inga mallar, inget innehåll, ingen
-  konfiguration och inga styrande dokument eller dokumentation (`specs/`, `.specify/`,
-  `docs/`, `CLAUDE.md`, `.claude/`). Behöver testerna något utanför testfilerna, till exempel ett
+- Du skriver bara i testfilerna (mönstren i `.claude/omraden.json`). Innehåll som ligger
+  bland dem är också ditt. Utanför dem skriver du ingenting: ingen produktionskod, inga mallar,
+  inget innehåll, ingen konfiguration och inga styrande dokument eller dokumentation (`specs/`,
+  `.specify/`, `docs/`, `CLAUDE.md`, `.claude/`). Behöver testerna något utanför testfilerna, till exempel ett
   nytt beroende eller en ny systemtext, skriver du det under *Öppna frågor*.
 - Skriv inte en tom funktion eller klass i `src/` för att få testet att gå att läsa in. Att
   importen fallerar är ett giltigt rött test.
@@ -91,6 +97,9 @@ Status: klar
 
 ## Ändrade befintliga tester
 - `<testfil>` `<testnamn>`: <varför>
+
+## Ändrat innehåll
+- `<fil bland testfilerna>`: <vad som ändrades och källan>
 
 ## Körning
 <kommandot och sista raden från testkörningen, till exempel "5 failed, 212 passed">
