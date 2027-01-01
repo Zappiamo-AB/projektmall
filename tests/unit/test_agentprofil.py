@@ -104,6 +104,7 @@ def test_skripten_som_skyddar_sessionen_ar_skrivskyddade() -> None:
         "granskarens_kommandon.py",
         "konflikter.py",
         "kontrollera_main.py",
+        "publicera_granskning.py",
         "uppgifter.py",
     ],
 )

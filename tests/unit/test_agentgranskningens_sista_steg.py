@@ -1,7 +1,7 @@
 """Stegen efter granskaren i agentgranskningen (beslut R9 punkt 7, #70 och #67).
 
 Granskarens kommandon visas i loggen med skriptet från `main`, och etiketten `granska-igen` tas
-bort när PR:ens gren finns i samma repo. Jobbet körs på låtsas (`granskningsflodet.py`), och
+bort när PR:ens gren finns i samma repo. Jobben körs på låtsas (`granskningsflodet.py`), och
 kontrollen av avsändarna svarar alltid att PR:en ska granskas. Skriptets utskrift prövas i
 `test_granskarens_kommandon.py`.
 """
@@ -10,11 +10,13 @@ import shutil
 from pathlib import Path
 
 import pytest
-from granskningsflodet import ROT, Jobbet, Laget, granskarens_steg, kor_laget
+from arbetsflodet import ROT, granskarens_steg
+from granskningsflodet import Korningen, Laget, kor_laget
 from lasgh import skriv_gh
 
 SKRIPTET = "scripts/granskarens_kommandon.py"
 KONTROLLEN = "scripts/betrodd_text.py"
+PUBLICERINGEN = "scripts/publicera_granskning.py"
 ETIKETTEN = "granska-igen"
 BORTTAGEN = [{"pr": "21", "etiketten": ETIKETTEN}]
 UTSKRIFTEN = """\
@@ -44,9 +46,10 @@ def _skriv(fil: Path, texten: str) -> None:
     fil.write_text(texten, encoding="utf-8")
 
 
-def _kor(katalog: Path, gh: Path, laget: Laget, koden: int = 0) -> Jobbet:
-    """Jobbet med låtsasskript på `main`. Det som visar kommandona slutar med koden."""
+def _kor(katalog: Path, gh: Path, laget: Laget, koden: int = 0) -> Korningen:
+    """Körningen med låtsasskript på `main`. Det som visar kommandona slutar med koden."""
     _skriv(katalog / "main" / KONTROLLEN, "")
+    _skriv(katalog / "main" / PUBLICERINGEN, "")
     _skriv(katalog / "main" / SKRIPTET, LATSASSKRIPTET.format(vem="main", koden=koden))
     return kor_laget(katalog, gh, {"api": {}}, laget)
 
@@ -117,8 +120,10 @@ def test_en_modul_i_skriptets_katalog_lases_inte_in(tmp_path: Path, gh_katalogen
 
     jobbet = kor_laget(tmp_path, gh_katalogen, {"api": {}}, Laget(utskriften=UTSKRIFTEN))
 
-    assert "den inlagda modulen lästes in" not in jobbet.loggen, jobbet.loggen
-    assert "använt: Bash gh pr diff 21" in jobbet.loggen.splitlines(), jobbet.loggen
+    # Bara granskarens jobb: nästa jobb checkar ut `main` på nytt, utan filen.
+    loggen = jobbet.jobben["granska"].loggen
+    assert "den inlagda modulen lästes in" not in loggen, loggen
+    assert "använt: Bash gh pr diff 21" in loggen.splitlines(), loggen
 
 
 def test_actionens_egna_utskrifter_anvands_inte() -> None:

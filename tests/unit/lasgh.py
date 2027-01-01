@@ -9,13 +9,18 @@ med den här filen som `gh` först i PATH. Låtsas-`gh` svarar ur `svar.json` oc
 - `gh project item-list <nummer> --owner <ägare> --format json`, med högst 30 kort utan
   `--limit`, som i det riktiga kommandot.
 - `gh pr comment <nummer>` med `--body` eller `--body-file`. Kommentaren sparas bredvid
-  `svar.json`, där `kommentarerna` läser den.
+  `svar.json`, där `kommentarerna` läser den. En text som är längre än `LANGSTA_KOMMENTAREN`
+  avvisas, som hos GitHub.
+- `gh api --method POST repos/<ägare>/<repo>/pulls/<nummer>/comments --input -`, med
+  radkommentaren som JSON på standard in. `radkommentarerna` läser dem som togs emot. En rad i
+  `avvisade_rader` i svaren ger 422, som en rad som inte finns i diffen hos GitHub.
 - `gh pr edit <nummer> --remove-label <etikett>`. `borttagna_etiketter` läser vad som togs bort.
 
 Argumenten i varje anrop sparas bredvid `svar.json`, där `anropen` läser dem.
 
-Med `BARA_LASNING` i svaren får token bara läsa, som för en PR från en fork. Då misslyckas de två
-kommandona som skriver.
+Med `BARA_LASNING` i svaren får token bara läsa, som för en PR från en fork. Då misslyckas
+kommandona som skriver. Med `INGEN_KOMMENTAR` misslyckas bara `gh pr comment`. Med `SOM_I_CI`
+kräver varje kommando `GH_TOKEN`, och `gh pr` och platshållarna i `gh api` kräver ett repo.
 
 Allt annat nekas, också GraphQL, som är stängt i en autonom session (docs/autonomt.md).
 """
@@ -75,12 +80,21 @@ def fel(status: int) -> dict[str, Any]:
 KOMMENTARERNA = "kommentarer.jsonl"
 ETIKETTERNA = "etiketter.jsonl"
 ANROPEN = "anrop.jsonl"
+RADKOMMENTARERNA = "radkommentarer.jsonl"
 BARA_LASNING = {"bara_lasning": True}
+INGEN_KOMMENTAR = {"ingen_kommentar": True}
+SOM_I_CI = {"som_i_ci": True}
+LANGSTA_KOMMENTAREN = 65_536
 
 
 def kommentarerna(katalog: Path) -> list[dict[str, str]]:
     """Kommentarerna som har skrivits med `gh pr comment`, med PR:ens nummer och texten."""
     return _sparade(katalog / KOMMENTARERNA)
+
+
+def radkommentarerna(katalog: Path) -> list[dict[str, Any]]:
+    """Radkommentarerna som GitHub har tagit emot: PR:ens nummer och fälten i anropet."""
+    return _sparade(katalog / RADKOMMENTARERNA)
 
 
 def borttagna_etiketter(katalog: Path) -> list[dict[str, str]]:
@@ -93,7 +107,7 @@ def anropen(katalog: Path) -> list[str]:
     return [anropet["argumenten"] for anropet in _sparade(katalog / ANROPEN)]
 
 
-def _sparade(fil: Path) -> list[dict[str, str]]:
+def _sparade(fil: Path) -> list[dict[str, Any]]:
     if not fil.exists():
         return []
     return [json.loads(rad) for rad in fil.read_text(encoding="utf-8").splitlines()]
@@ -203,7 +217,42 @@ def _svara_med_fel(status: int) -> int:
     return _avsluta(f"Fel från GitHub (HTTP {status})")
 
 
+def _avvisas(kommentaren: dict[str, Any], svaren: dict[str, Any]) -> bool:
+    """Om GitHub svarar 422: ett fält saknas, raden är inte ett tal eller finns inte i diffen,
+    eller texten är för lång."""
+    if {"body", "path", "line", "commit_id"} - set(kommentaren):
+        return True
+    raden = kommentaren["line"]
+    for_lang = len(kommentaren["body"]) > LANGSTA_KOMMENTAREN
+    return type(raden) is not int or for_lang or raden in svaren.get("avvisade_rader", [])
+
+
+def _radkommentarens_pr(argument: list[str]) -> str:
+    """PR:ens nummer i adressen, eller tomt om anropet inte skapar en radkommentar."""
+    orden, flaggorna = _dela(argument, {"-X", "--method", "--input", "-H", "--header"})
+    metoden = flaggorna.get("--method") or flaggorna.get("-X")
+    adressen = re.fullmatch(r"/?repos/[^/]+/[^/]+/pulls/(\d+)/comments", orden[0])
+    ratt_form = (metoden, flaggorna["--input"]) == ("POST", "-")
+    return adressen[1] if ratt_form and adressen else ""
+
+
+def _radkommentera(argument: list[str], svaren: dict[str, Any]) -> int:
+    pr = _radkommentarens_pr(argument)
+    if not pr:
+        return _avsluta(f"låtsas-gh kan inte: api {argument}", 2)
+    if svaren.get("bara_lasning"):
+        return _svara_med_fel(403)
+    kommentaren = json.load(sys.stdin)
+    if _avvisas(kommentaren, svaren):
+        return _svara_med_fel(422)
+    if "--silent" not in argument:
+        print(json.dumps(kommentaren))
+    return _spara(RADKOMMENTARERNA, {"pr": pr, **kommentaren})
+
+
 def _api(argument: list[str], svaren: dict[str, Any]) -> int:
+    if "--input" in argument:
+        return _radkommentera(argument, svaren)
     orden, flaggorna = _dela(argument, {"-H", "--header", "-X", "--method"})
     okanda = set(flaggorna) - {"--paginate", "--slurp", "-H", "--header"}
     adressen = re.fullmatch(r"/?repos/[^/]+/[^/?]+/?([^?]*)\??(.*)", orden[0])
@@ -241,7 +290,7 @@ def _kommentarens_text(flaggorna: dict[str, str]) -> str:
     return sys.stdin.read() if filen == "-" else Path(filen).read_text(encoding="utf-8")
 
 
-def _spara(namnet: str, posten: dict[str, str]) -> int:
+def _spara(namnet: str, posten: dict[str, Any]) -> int:
     """Lägger till det som skrevs i en fil bredvid `svar.json`."""
     with Path(os.environ["LASGH_SVAR"]).with_name(namnet).open("a", encoding="utf-8") as filen:
         filen.write(f"{json.dumps(posten)}\n")
@@ -251,7 +300,10 @@ def _spara(namnet: str, posten: dict[str, str]) -> int:
 def _kommentera(argument: list[str]) -> int:
     med_varde = {"--body", "-b", "--body-file", "-F", "--repo", "-R"}
     orden, flaggorna = _dela(argument, med_varde)
-    return _spara(KOMMENTARERNA, {"pr": orden[0], "text": _kommentarens_text(flaggorna)})
+    texten = _kommentarens_text(flaggorna)
+    if len(texten) > LANGSTA_KOMMENTAREN:
+        return _avsluta("Body is too long (maximum is 65536 characters)")
+    return _spara(KOMMENTARERNA, {"pr": orden[0], "text": texten})
 
 
 def _ta_bort_etiketten(argument: list[str]) -> int:
@@ -267,12 +319,25 @@ SKRIVNINGARNA = {"comment": _kommentera, "edit": _ta_bort_etiketten}
 def _skriv_i_pren(argument: list[str], svaren: dict[str, Any]) -> int:
     if svaren.get("bara_lasning"):
         return _avsluta("Resource not accessible by integration (HTTP 403)")
+    if svaren.get("ingen_kommentar") and argument[0] == "comment":
+        return _avsluta("Fel från GitHub (HTTP 502)")
     return SKRIVNINGARNA[argument[0]](argument[1:])
+
+
+def _det_som_saknas(argument: list[str]) -> str:
+    """Det `gh` behöver i CI, där ingen är inloggad och jobbet kan sakna PR:ens utcheckning."""
+    if not os.environ.get("GH_TOKEN"):
+        return "GH_TOKEN"
+    har_repot = bool(os.environ.get("GH_REPO")) or bool({"--repo", "-R"} & set(argument))
+    behover_repot = argument[0] == "pr" or "{owner}" in " ".join(argument)
+    return "GH_REPO" if behover_repot and not har_repot else ""
 
 
 def main(argument: list[str]) -> int:
     svaren = json.loads(Path(os.environ["LASGH_SVAR"]).read_text(encoding="utf-8"))
     _spara(ANROPEN, {"argumenten": " ".join(argument)})
+    if svaren.get("som_i_ci") and (saknas := _det_som_saknas(argument)):
+        return _avsluta(f"{saknas} saknas", 4)
     if argument[:1] == ["api"]:
         return _api(argument[1:], svaren)
     if argument[:2] == ["project", "item-list"]:
