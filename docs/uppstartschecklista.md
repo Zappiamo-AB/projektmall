@@ -96,8 +96,11 @@ skapas samtidigt med `/speckit-specify` så att boarden visar vad som ska byggas
       boarden (skillen `boardkort`)
 - [ ] Budgetlarm skapat
 - [ ] CI-driftsättning och OIDC (låst till repot) provade med en tom ändring
+- [ ] Miljöerna som driftsätter får bara användas av `main` (deployment branches), och molnets
+      villkor för OIDC kräver miljön, eftersom `sub` då har miljön i stället för grenen (R7 punkt 4)
 - [ ] Jobb som kan få en molntoken (`id-token: write`) installerar npm-paket med
-      `npm ci --ignore-scripts`, så att paketens installationsskript inte körs där
+      `npm ci --ignore-scripts`, så att paketens installationsskript inte körs där. Ett
+      paket som behöver sitt skript byggs i ett jobb utan molntoken
 - [ ] Drift utan nyckelfiler: tjänsten kör med en identitet knuten till resursen, och nyckelskapande är avstängt där det går
 - [ ] Testmiljö planerad (senast när riktiga personuppgifter eller mejl kommer in)
 - [ ] Arkitekturkontroll i CI med ett test som visar att den fångar brott
