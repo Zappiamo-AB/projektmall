@@ -842,6 +842,45 @@ def test_citattecken_i_ansi_citat_och_expansioner_tillats(
     assert kor_hooken(monkeypatch, bash(kommando)) == TILLAT
 
 
+@pytest.mark.parametrize(
+    ("kommando", "namn"),
+    [
+        ("command [[ a; rm -rf src; ]]", "rm"),
+        ("env [[ a; git push; ]]", "git push"),
+        ("FOO=1 [[ a; git push; ]]", "git push"),
+        ("command [[ a; rm -rf src; echo ]]", "rm"),
+        ("env [[ a; git push; echo ]]", "git push"),
+        ("FOO=1 [[ a; git push; echo ]]", "git push"),
+        ("! env [[ a; git push; echo ]]", "git push"),
+        ("env time [[ a; git push; echo ]]", "git push"),
+        ("env case a in x; rm -rf src; (true); \\esac", "rm"),
+        ("FOO=1 case a in x; git push; (true); \\esac", "git push"),
+    ],
+)
+def test_sparrlistan_nekas_och_namnges_nar_villkor_och_case_bara_ar_argument(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    kommando: str,
+    namn: str,
+) -> None:
+    """Efter ett omslag eller en tilldelning är `[[` och `case` inga reserverade ord."""
+    assert namnges(namn, nekas_med_namnet(monkeypatch, capsys, kommando))
+
+
+@pytest.mark.parametrize(
+    "kommando",
+    [
+        "! [[ $x =~ (rm|mv) ]]",
+        "time [[ $x =~ (rm|mv) ]]",
+        "if true; then case $x in rm) ls;; esac; fi",
+    ],
+)
+def test_sparrlistans_namn_tillats_i_villkor_och_case_efter_ett_skalord(
+    monkeypatch: pytest.MonkeyPatch, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, bash(kommando)) == TILLAT
+
+
 def test_ett_kommando_med_mycket_djup_nastling_nekas() -> None:
     """Hooken får krascha. Hookkommandot i agentdefinitionerna svarar då 2 (`|| exit 2`)."""
     djup = 5000

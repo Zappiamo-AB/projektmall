@@ -1253,6 +1253,43 @@ def test_skrivande_roller_far_ha_citattecken_i_ansi_citat_och_expansioner(
     assert kor_hooken(monkeypatch, roll, bash(kommando)) == TILLAT
 
 
+NEKAS_NAR_VILLKOR_OCH_CASE_AR_ARGUMENT = [
+    "command [[ a; git push; ]]",
+    "env [[ a; git push; ]]",
+    "FOO=1 [[ a; git push; ]]",
+    "command [[ a; git push; echo ]]",
+    "env [[ a; git push; echo ]]",
+    "FOO=1 [[ a; git push; echo ]]",
+    "! env [[ a; git push; echo ]]",
+    "env time [[ a; git push; echo ]]",
+    "env case a in x; git push; (true); \\esac",
+    "FOO=1 case a in x; git push; (true); \\esac",
+]
+
+TILLATS_NAR_VILLKOR_OCH_CASE_AR_RESERVERADE_ORD = [
+    "! [[ $x =~ (gh|git) ]]",
+    "time [[ $x =~ (gh|git) ]]",
+    "if true; then case $x in gh) ls;; esac; fi",
+]
+
+
+@pytest.mark.parametrize("roll", SKRIVANDE_ROLLER)
+@pytest.mark.parametrize("kommando", NEKAS_NAR_VILLKOR_OCH_CASE_AR_ARGUMENT)
+def test_skrivande_roller_nekas_kommandona_nar_villkor_och_case_bara_ar_argument(
+    monkeypatch: pytest.MonkeyPatch, roll: str, kommando: str
+) -> None:
+    """Efter ett omslag eller en tilldelning är `[[` och `case` inga reserverade ord."""
+    assert kor_hooken(monkeypatch, roll, bash(kommando)) == NEKA
+
+
+@pytest.mark.parametrize("roll", SKRIVANDE_ROLLER)
+@pytest.mark.parametrize("kommando", TILLATS_NAR_VILLKOR_OCH_CASE_AR_RESERVERADE_ORD)
+def test_skrivande_roller_far_namna_kommandona_i_villkor_och_case_efter_ett_skalord(
+    monkeypatch: pytest.MonkeyPatch, roll: str, kommando: str
+) -> None:
+    assert kor_hooken(monkeypatch, roll, bash(kommando)) == TILLAT
+
+
 @pytest.mark.parametrize("roll", ALLA_ROLLER)
 def test_ett_kommando_med_mycket_djup_nastling_nekas(roll: str) -> None:
     """Hooken får krascha. Hookkommandot i agentdefinitionen svarar då 2 (`|| exit 2`)."""
