@@ -1264,12 +1264,15 @@ NEKAS_NAR_VILLKOR_OCH_CASE_AR_ARGUMENT = [
     "env time [[ a; git push; echo ]]",
     "env case a in x; git push; (true); \\esac",
     "FOO=1 case a in x; git push; (true); \\esac",
+    "function f { case $x in a) git push;; esac; }",
 ]
 
 TILLATS_NAR_VILLKOR_OCH_CASE_AR_RESERVERADE_ORD = [
     "! [[ $x =~ (gh|git) ]]",
     "time [[ $x =~ (gh|git) ]]",
     "if true; then case $x in gh) ls;; esac; fi",
+    "function f { case $x in gh) ls;; esac; }",
+    "time -p [[ $x =~ (gh|git) ]]",
 ]
 
 

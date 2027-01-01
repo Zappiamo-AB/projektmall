@@ -63,6 +63,9 @@ filer utanför repot, fast `Read` inte kan det. Dessutom finns de här:
 - Nästlade backtick med omvänt snedstreck (`` `echo \\`…\\`` ``) läses som text.
 - `${x:-{a} #}` slutar vid den första `}`, som i bash. I zsh slutar det vid den sista, så där
   döljer `#` resten av raden.
+- Ett `[[` eller `case` med citattecken eller omvänt snedstreck, eller efter en omdirigering
+  (`>x [[ a; …`), läses som ett villkor eller mönster, fast skalet ser ett vanligt argument.
+  Kommandot efter `;` prövas då inte.
 - Omslag som inte står i listorna prövas inte, till exempel `npx` och `parallel`.
 
 Claude Code nekar bara när hooken svarar 2, så skyddet nekar när det inte kan avgöra: ett anrop

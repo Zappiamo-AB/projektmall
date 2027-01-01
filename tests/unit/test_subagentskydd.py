@@ -855,6 +855,7 @@ def test_citattecken_i_ansi_citat_och_expansioner_tillats(
         ("env time [[ a; git push; echo ]]", "git push"),
         ("env case a in x; rm -rf src; (true); \\esac", "rm"),
         ("FOO=1 case a in x; git push; (true); \\esac", "git push"),
+        ("function f { case $x in a) git push;; esac; }", "git push"),
     ],
 )
 def test_sparrlistan_nekas_och_namnges_nar_villkor_och_case_bara_ar_argument(
@@ -873,6 +874,8 @@ def test_sparrlistan_nekas_och_namnges_nar_villkor_och_case_bara_ar_argument(
         "! [[ $x =~ (rm|mv) ]]",
         "time [[ $x =~ (rm|mv) ]]",
         "if true; then case $x in rm) ls;; esac; fi",
+        "function f { case $x in rm) ls;; esac; }",
+        "time -p [[ $x =~ (rm|mv) ]]",
     ],
 )
 def test_sparrlistans_namn_tillats_i_villkor_och_case_efter_ett_skalord(
