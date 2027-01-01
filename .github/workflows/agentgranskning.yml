@@ -66,7 +66,7 @@ jobs:
         if: env.HAR_TOKEN == 'true'
         with:
           fetch-depth: 0
-          # Jobbets token sparas inte i .git/config, som granskaren kan läsa.
+          # Jobbets token sparas inte på disken, där granskarens kommandon kan nå den.
           persist-credentials: false
 
       # Skriptet och listan tas från main, så att en PR inte kan ändra sin egen kontroll.
