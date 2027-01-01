@@ -76,7 +76,9 @@ har prövats. Hur GitHub sätter fälten i det läget är inte prövat.
 
 Startpunkten finns eftersom ett nytt repos första commits pushas direkt, innan rulesetet finns. Den
 står i en variabel och inte i en fil, eftersom den som pushar med nyckeln annars kunde flytta den.
-Ägaren flyttar fram den efter att ha granskat en avvikelse, och då blir kontrollen grön igen.
+Ägaren flyttar fram den efter att ha granskat en avvikelse, och då blir kontrollen grön igen. Ett rött
+utfall ligger annars kvar så länge commiten är bland de 50 i urvalet. Efter 50 nya PR-merger
+försvinner det, också om ingen har granskat commiten.
 
 Förlagan i DJ Piggvar går igenom de 100 senaste commitarna av alla slag. Där kan commits som bara
 ändrar `tasks.md` skjuta ut en otillåten commit mellan två körningar.

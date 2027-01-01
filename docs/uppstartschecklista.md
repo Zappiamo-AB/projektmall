@@ -57,7 +57,8 @@ skapas samtidigt med `/speckit-specify` så att boarden visar vad som ska byggas
       på `main` (`gh variable set KONTROLLERA_MAIN_FRAN --body <sha, 40 tecken>`), så att
       uppstartens commits inte räknas. Nästa körning är grön. Blir den röd senare: granska
       commiten, återställ den med en PR om den är fel och byt deploy-nyckeln om den kan ha läckt.
-      Flytta sedan fram variabeln. *Rebase and merge* ger rött, så använd squash
+      Flytta sedan fram variabeln. Gör det genast: efter 50 nya PR-merger blir kontrollen grön
+      igen av sig själv. *Rebase and merge* ger rött, så använd squash
 - [ ] Hemligheten `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`) för agentgranskningen, och
       etiketterna `granska-igen` och `konflikt`
 - [ ] Om autonoma sessioner ska användas (`docs/autonomt.md`, *Sätta upp sandlådan*):
