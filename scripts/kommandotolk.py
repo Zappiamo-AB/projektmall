@@ -411,10 +411,10 @@ class Tolk:
         """Efter `case <ord> in` följer ett mönster, och efter `[[` ett villkor, inga kommandon."""
         if self.niva.ar_lista or ordet not in ("in", "[["):
             return
-        karna = karnan(self.niva.kommando.ord_)
-        if karna == ["[["]:
+        ord_ = efter_skalorden(self.niva.kommando.ord_)
+        if ord_ == ["[["]:
             self.niva.i_villkor = True
-        elif karna[:1] == ["case"] and len(karna) == 3:
+        elif ord_[:1] == ["case"] and len(ord_) == 3:
             self.niva.kommando = Kommando()
             self.niva.oppna_case += 1
             self.niva.i_monster = True
@@ -630,6 +630,22 @@ def utan_ett_forled(ord_: list[str]) -> list[str]:
     if namn in OMSLAG:
         return efter_flaggorna(ord_, OMSLAG[namn])
     return ord_
+
+
+def efter_skalorden(ord_: list[str]) -> list[str]:
+    """Orden där `[[` och `case` är reserverade ord om de står först.
+
+    Efter ett omslag eller en tilldelning är de vanliga argument, som i `env [[ a; git push`.
+    Skalordet `time` har bara flaggan `-p`.
+    """
+    while ord_:
+        if ord_[0] == "function" or ord_[:2] == ["time", "-p"]:
+            ord_ = ord_[2:]
+        elif ord_[0] in SKALORD or ord_[0] == "time":
+            ord_ = ord_[1:]
+        else:
+            return ord_
+    return []
 
 
 def karnan(ord_: list[str]) -> list[str]:
