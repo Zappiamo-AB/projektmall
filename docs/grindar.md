@@ -15,7 +15,8 @@ versionen i `.python-version` (R1). Det som beror på domänkodens språk lämna
 kommando som skriver JSON på stdout, och av testverktygets LCOV-fil. Inställningen står i
 `config/grindar.json`. Grindarna, inställningen, baslinjerna och `scripts/adaptrar/` hör till
 kärnans skydd, liksom måtten i varje PR (`scripts/matt.py`, `scripts/matt_insamling.py` och
-`docs/matt/historik.json`), så en autonom session kan inte sänka ribban.
+`docs/matt/historik.json`), `scripts/dokumentandring.py` och `scripts/tidsgrans.py`, så en autonom
+session kan inte sänka ribban.
 
 ## Inställningen
 
@@ -104,6 +105,11 @@ en för gammal `python3` stoppar med ett fel som säger vilken version som kräv
 `make -j` körs målen parallellt, och då kan ett annat fel komma först:
 
 ```make
+# Den totala tidsgränsen i sekunder för varje testkommando (R8 punkt 10)
+TIDSGRANS ?= 600
+# Antalet parallella arbetare i pytest-xdist, som i CI (R1 punkt 8). 0 kör testerna i följd
+ARBETARE ?= 4
+
 pythonversion:  ## Arbetssättets skript och grindarna kräver golvet i .python-version eller nyare (R1)
 	@test -f .python-version || { echo ".python-version saknas (R1)" >&2; exit 1; }
 	@python3 -c 'import sys; golv = tuple(map(int, open(".python-version").read().split(".")[:2])); sys.version_info[:2] >= golv or sys.exit("Python %d.%d eller nyare krävs (.python-version, R1), python3 är " % golv + sys.version.split()[0])'
@@ -119,7 +125,8 @@ lint:  ## ruff med reglerna i ruff.toml och shellcheck, med fasta versioner som 
 test:  ## Testerna med täckning per nivå i .tackning/
 	mkdir -p .tackning
 	for niva in unit integration; do \
-	  COVERAGE_FILE=.tackning/$$niva.coverage uv run pytest tests/$$niva --cov --cov-branch -q && \
+	  COVERAGE_FILE=.tackning/$$niva.coverage python3 scripts/tidsgrans.py $(TIDSGRANS) -- \
+	    uv run --with pytest-xdist==3.9.0 python -m pytest tests/$$niva -n $(ARBETARE) --cov --cov-branch -q && \
 	  COVERAGE_FILE=.tackning/$$niva.coverage uv run coverage lcov -o .tackning/$$niva.lcov || exit 1; \
 	done
 
@@ -133,6 +140,11 @@ kravmatrisgrind:  ## Luckorna och avvikelserna i kravmatrisen mot baslinjen
 	python3 scripts/kravmatrisgrind.py
 
 check: pythonversion lint arkitekturgrind kravmatrisgrind tackningsgrind
+
+check-dok: lint kravmatrisgrind  ## Det som en ändring i bara dokument kan fälla (R8 punkt 9)
+	python3 scripts/tidsgrans.py $(TIDSGRANS) -- uv run python -m pytest -q \
+	  tests/unit/test_uppgifter.py::test_uppgifts_id_ar_unika_i_alla_specar \
+	  tests/unit/test_researchnummer.py::test_researchnummer_ar_unika_i_alla_specar
 
 # Rapporterna och baslinjerna. En ny baslinje motiveras i PR:en.
 arkitekturmatt:
@@ -148,6 +160,24 @@ tackningsbaslinje:
 kravmatrisbaslinje:
 	python3 scripts/kravmatris.py --skriv-baslinjen
 ```
+
+Testerna körs parallellt med `pytest-xdist` (R1 punkt 8). Projektet behöver inte lägga till det i
+`pyproject.toml`: `uv run --with pytest-xdist==3.9.0` lägger det ovanpå projektets miljö, och
+`python -m pytest` gör att pytest hittar det där. pytest och pytest-cov kommer från projektets
+utvecklingsberoenden. Versionen och antalet arbetare är desamma som i steget i jobbet
+*Arbetssättets verktyg*, och ett prov håller `ci.yml` och exemplet lika. Det läser inte projektets
+`Makefile`, så ändra alla tre samtidigt. `make test ARBETARE=2` ändrar antalet för en körning,
+och `ARBETARE=0` kör testerna i följd, till exempel vid felsökning.
+
+Varje testkommando har en total tidsgräns med `scripts/tidsgrans.py`, eftersom macOS saknar GNU
+`timeout` (R8 punkt 10). Överskrids gränsen avbryts kommandot och dess barnprocesser, och
+slutkoden är 124. I exemplet gäller gränsen varje testnivå för sig. Sätt `TIDSGRANS` så att den
+rymmer en normal körning med marginal, men är kortare än jobbets `timeout-minutes` i `ci.yml`.
+Skriv också ett nytt testkommando, till exempel för e2e, efter `tidsgrans.py`.
+
+`make check-dok` är den korta kontrollen för en ändring i bara dokument (R8 punkt 9): `lint`,
+`kravmatrisgrind` och proven att uppgifts-id:na och beslutsnumren är unika. Kör den lokalt när du
+bara har ändrat dokument. CI kör den enligt *Dokumentändringar i CI* nedan.
 
 Målet `lint` kör ruff med `ruff.toml` i roten, som är den enda ruffkonfigurationen för både
 arbetssättets skript och projektets kod. Lägg projektets ruffregler där, inte under
@@ -180,8 +210,24 @@ Jobben *Projektets kontroller* och *Måtten i PR:en* installerar tolken med
 stämmer med .python-version* fäller jobbet om `python3` har en annan `3.NN`. *Måtten i PR:en*
 läser filen från `main`, som skripten. *Projektets kontroller* installerar också uv med samma
 setup-uv och version som *Arbetssättets verktyg*, för `uv sync` och `uv run` i exemplet ovan.
-Där står versionssteget efter setup-uv, närmast före `make check`, så att det kontrollerar samma
-PATH som `make check` får (R1 punkt 4).
+Där står versionssteget efter installationerna och före de första stegen som kör `python3` eller
+`make`, så att det kontrollerar samma PATH som `make check` får (R1 punkt 4).
+
+### Dokumentändringar i CI
+
+Har bara dokument ändrats sedan PR:en senast var grön kör *Projektets kontroller* steget
+`make check-dok` i stället för `make check` (R8 punkt 8). Jobbet körs ändå, så att den krävda
+kontrollen får ett svar. *Arbetssättets verktyg* körs alltid helt, eftersom proven läser dokument.
+
+`scripts/dokumentandring.py` avgör det i ett steg i jobbet. Det jämför PR:ens senaste commit med
+den senaste tidigare commiten i PR:en där jobbet blev grönt och `make check` kördes och blev grönt.
+Vilka filer som är dokument står bara i skriptet. Är något annat ändrat, eller går det inte att
+avgöra, körs hela kontrollen, till exempel efter en ombasering, efter en merge av `main` och när
+`Makefile` saknar målet `check-dok`. Vid push till `main` körs alltid allt. Jobbets sammanfattning
+säger vilken grön commit resultatet bygger på, eller varför allt körs.
+
+Skriptet känner igen jobbet och steget på namnen *Projektets kontroller* och `make check`. Byter de
+namn i `ci.yml` ska de bytas i skriptet också, annars körs alltid hela kontrollen.
 
 ## Tunga jobb i CI
 
@@ -259,8 +305,11 @@ saknas.
 
 - Jobbet *Projektets kontroller* kör `scripts/matt_insamling.py` efter `make check`, också när
   den fallerar, och sparar måtten som artefakten `matt`. Rapporterna för täckningen och
-  kravmatrisen står i jobbets sammanfattning. Jobbet har bara läsrätt, eftersom det kör PR:ens
-  kod.
+  kravmatrisen står i jobbets sammanfattning. Jobbet har bara läsrätt (`contents` och
+  `actions`), eftersom det kör PR:ens kod.
+- Körs `make check-dok` i stället för `make check` räknas måtten inte om. Jobbet hämtar artefakten
+  `matt` från den gröna körningen och sparar den på nytt, så att kommentaren och *Bocka av* hittar
+  den. Saknas den skrivs en notis (R8 punkt 8).
 - Jobbet *Måtten i PR:en* checkar ut `main` (PR:ens bas), läser artefakten och skriver eller
   uppdaterar kommentaren med `scripts/matt.py`. Det har rätt att skriva på PR:er men kör ingen
   kod från PR:en, och `matt.py` tar bara emot tal för de kända måtten. Bara en kommentar från

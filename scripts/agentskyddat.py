@@ -99,6 +99,10 @@ KARNANS_FILER = (
     "scripts/matt.py",
     "scripts/matt_insamling.py",
     "docs/matt/historik.json",
+    # Beslutet att hoppa över `make check` för en dokumentändring, och testkommandonas tidsgräns
+    # (beslut R8 punkt 8 och 10).
+    "scripts/dokumentandring.py",
+    "scripts/tidsgrans.py",
 )
 
 
