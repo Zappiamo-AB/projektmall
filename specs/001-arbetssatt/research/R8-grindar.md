@@ -74,8 +74,13 @@ Del av [research för 001-arbetssatt](../research.md).
      commiten) och `korning` (dess körning), och säger i jobbets sammanfattning vilken grön
      commit resultatet bygger på, eller varför allt körs. Det avslutas med 0 också när
      jämförelsen misslyckas, eftersom svaret då är `nej`.
-   - Måtten följer med: artefakten `matt` hämtas från den gröna körningen och sparas på nytt, så
-     att kommentaren och *Bocka av* (punkt 6) hittar dem. Saknas den skrivs en notis.
+   - Måtten följer med: artefakten `matt` hämtas från den gröna körningen till katalogen
+     `matt-gron/`, och täckningens och arkitekturens mått tas därifrån. Kravmatrisens mått räknas
+     om, eftersom de läser `spec.md`, som är ett dokument (agentgranskningen av PR #87):
+     `python3 scripts/matt_insamling.py --fran matt-gron/matt.json`. Resultatet sparas som en ny
+     artefakt `matt`, så att kommentaren och *Bocka av* (punkt 6) hittar det. Ett mått som saknas
+     i filen blir `null`. Saknas artefakten skrivs en notis, och inga mått sparas. Går filen inte
+     att läsa fallerar insamlingen, och inga mått sparas.
    - Jobbet får `actions: read` utöver `contents: read`, för att läsa körningarna. Det har
      fortfarande ingen skrivrätt.
    - Skriptet hör till kärnans skydd för autonoma sessioner (R6).
