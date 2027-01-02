@@ -11,7 +11,8 @@ här skriptet. Det använder bara standardbiblioteket. Det kommer från Zappiamo
   signal är slutkoden 128 plus signalens nummer.
 - Överskrider kommandot gränsen avbryts hela processgruppen, också barnprocesserna, och
   skriptet svarar med slutkoden 124, som GNU `timeout`.
-- Avbryts skriptet självt (Ctrl-C eller SIGTERM) avbryts processgruppen också.
+- Avbryts skriptet självt med SIGINT (Ctrl-C), SIGTERM eller SIGHUP (en stängd terminal)
+  avbryts processgruppen också. SIGKILL kan skriptet inte fånga, så då körs kommandot vidare.
 - Ett kommando som inte går att starta ger slutkoden 127.
 
 Processer som körs som en annan användare, till exempel med `sudo`, kan skriptet inte avbryta.
@@ -29,7 +30,7 @@ from typing import NoReturn
 
 OVERSKRIDEN = 124
 GAR_INTE_ATT_STARTA = 127
-SIGNALERNA = (signal.SIGINT, signal.SIGTERM)
+SIGNALERNA = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 ANVANDNING = "Användning: python3 scripts/tidsgrans.py <sekunder> -- <kommando> [argument ...]"
 
 
