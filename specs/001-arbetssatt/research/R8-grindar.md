@@ -56,6 +56,9 @@ Del av [research för 001-arbetssatt](../research.md).
    - Jämförelsen görs mellan PR:ens senaste commit och den senaste tidigare commiten i PR:en där
      jobbet *Projektets kontroller* blev grönt och steget `make check` kördes och blev grönt. En
      commit där steget hoppades över räknas alltså inte, utan skriptet letar vidare bakåt.
+   - Har en commit flera körningar gäller den senaste. Är den inte grön räknas inte commiten. En
+     grön körning av PR:ens senaste commit räknas inte, till exempel när PR:en öppnas igen. Efter
+     en force push bakåt räknas bara commitarna som finns kvar i grenen.
    - Hela kontrollen körs när det inte finns någon sådan commit, när den inte är en föregångare
      till den senaste (ombasering eller force push), när det finns en merge-commit mellan dem,
      när inget har ändrats mellan dem, när `Makefile` saknar målet `check-dok`, när jämförelsen
