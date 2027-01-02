@@ -63,6 +63,11 @@ Del av [research för 001-arbetssatt](../research.md).
      till den senaste (ombasering eller force push), när det finns en merge-commit mellan dem,
      när inget har ändrats mellan dem, när `Makefile` saknar målet `check-dok`, när jämförelsen
      eller anropet till GitHub misslyckas, och alltid vid push till `main`.
+   - **Accepterad risk** (ägarens beslut 2027-01-02, förgranskningen av PR #87): jämförelsen ser
+     inte att `main` har fått ny kod sedan den gröna körningen. Krockar den med PR:en utan en
+     textkonflikt syns felet först i den hela kontrollen på `main` efter mergen. Samma risk finns
+     när en grön PR mergas utan en ny push. Valdes bort: att köra allt när `main` har gått vidare,
+     eftersom vinsten då uteblir när flera PR:er mergas samma dag.
    - Beslutet fattas i ett steg i samma jobb, inte i ett eget jobb. Ett jobb vars `needs`
      fallerar hoppas över, och då blockerar det kanske inte en merge (R1 punkt 5).
    - `scripts/dokumentandring.py` skriver utdata `dokument` (`ja` eller `nej`), `gron` (den gröna
@@ -76,7 +81,8 @@ Del av [research för 001-arbetssatt](../research.md).
    - Skriptet hör till kärnans skydd för autonoma sessioner (R6).
 9. **`make check-dok`** i Makefile-exemplet kör målen `lint` och `kravmatrisgrind` och proven att
    uppgifts-id:na och beslutsnumren är unika. Det används lokalt och i CI enligt punkt 8 (ägarens
-   beslut 2027-01-02, issue #63 och #85).
+   beslut 2027-01-02, issue #63 och #85). Ett projekt med egna tester som läser dokument lägger
+   till dem i målet.
 10. **Varje testkommando har en total tidsgräns** med
     `python3 scripts/tidsgrans.py <sekunder> -- <kommando> [argument ...]` (ägarens beslut
     2027-01-02, issue #63), eftersom macOS saknar GNU `timeout`. Skriptet kommer från
@@ -85,7 +91,11 @@ Del av [research för 001-arbetssatt](../research.md).
       kommando som dödades av en signal ger 128 plus signalens nummer.
     - När gränsen överskrids avbryts hela processgruppen, också barnprocesserna, slutkoden är 124
       och stderr säger vilket kommando och vilken gräns det gällde.
-    - Avbryts skriptet med SIGINT eller SIGTERM avbryts processgruppen också.
+    - Avbryts skriptet med SIGINT, SIGTERM eller SIGHUP (en stängd terminal) avbryts
+      processgruppen också.
+    - SIGKILL kan skriptet inte fånga. Stop-hooken i en autonom session (`scripts/agentstopp.py`)
+      skickar därför SIGTERM till gruppen för `make check` när tiden är slut, väntar högst några
+      sekunder och skickar sedan SIGKILL, så att testkommandot inte lämnas kvar.
     - Ett kommando som inte går att starta ger 127. Fel argument, och en gräns som inte är ett
       ändligt tal större än 0, ger ett felmeddelande och en slutkod skild från 0.
     - Skriptet hör till kärnans skydd för autonoma sessioner (R6).

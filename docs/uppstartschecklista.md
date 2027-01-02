@@ -79,7 +79,8 @@ skapas samtidigt med `/speckit-specify` så att boarden visar vad som ska byggas
 - [ ] Automatisk borttagning av grenar efter merge
 - [ ] CodeScene kopplat, MCP installerad och sessionen omstartad. Kontrollera att CodeScene stöder projektets språk
 - [ ] `Makefile` med `install`, `check`, `check-dok`, `test` och `e2e`, oavsett språk. Utan
-      `check-dok` kör CI hela `make check` också för en ändring i bara dokument (R8 punkt 8)
+      `check-dok` kör CI hela `make check` också för en ändring i bara dokument (R8 punkt 8).
+      Projektets egna tester som läser dokument ingår i `check-dok`
 - [ ] `python3` finns för arbetssättets hookar, och `tests/unit/test_*skydd*.py` är gröna
 - [ ] `.claude/omraden.json` har testfilernas mönster för det valda språket
 - [ ] Projektboard med fälten Status, Spec, Prioritet och Framdrift, och platshållarna i `.claude/agents/efterarbetare.md` ifyllda

@@ -177,7 +177,9 @@ Skriv också ett nytt testkommando, till exempel för e2e, efter `tidsgrans.py`.
 
 `make check-dok` är den korta kontrollen för en ändring i bara dokument (R8 punkt 9): `lint`,
 `kravmatrisgrind` och proven att uppgifts-id:na och beslutsnumren är unika. Kör den lokalt när du
-bara har ändrat dokument. CI kör den enligt *Dokumentändringar i CI* nedan.
+bara har ändrat dokument. CI kör den enligt *Dokumentändringar i CI* nedan. Har projektet egna
+tester som läser en `.md`-fil i `specs/` eller `docs/`, till exempel i `tests/integration`, läggs
+de till i målet. Annars hoppas de över vid en dokumentändring.
 
 Målet `lint` kör ruff med `ruff.toml` i roten, som är den enda ruffkonfigurationen för både
 arbetssättets skript och projektets kod. Lägg projektets ruffregler där, inte under
@@ -225,6 +227,10 @@ Vilka filer som är dokument står bara i skriptet. Är något annat ändrat, el
 avgöra, körs hela kontrollen, till exempel efter en ombasering, efter en merge av `main` och när
 `Makefile` saknar målet `check-dok`. Vid push till `main` körs alltid allt. Jobbets sammanfattning
 säger vilken grön commit resultatet bygger på, eller varför allt körs.
+
+Skriptet ser inte att `main` har fått ny kod sedan den gröna körningen. Den risken är accepterad:
+en krock utan textkonflikt syns i den hela kontrollen på `main` efter mergen (R8 punkt 8). Är du
+osäker, ombasera grenen på `main`, så körs allt.
 
 Skriptet känner igen jobbet och steget på namnen *Projektets kontroller* och `make check`. Byter de
 namn i `ci.yml` ska de bytas i skriptet också, annars körs alltid hela kontrollen.
