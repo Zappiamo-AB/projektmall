@@ -13,6 +13,7 @@ import glob
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -237,7 +238,8 @@ def _projektet(rot: Path) -> Path:
     skriv(rot, "specs/001-boka/spec.md", SPECEN)
     adaptern = adapter_som_skriver(rot, "tester", {"tester": [], "fel": []})
     installningen(rot, kravmatris={"tester": adaptern})
-    (rot / "scripts").symlink_to(ROT / "scripts")
+    # En kopia, eftersom skripten räknar ut förvald rot ur sin egen sökväg.
+    shutil.copytree(ROT / "scripts", rot / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
     _skriv_korbar(rot, "bin/gh", LATSAS_GH)
     _skriv_korbar(rot, "bin/python3", f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
     return rot
@@ -249,9 +251,11 @@ def _uppladdningen() -> Steg:
 
 
 def _mattens_steg() -> list[Steg]:
-    """Stegen som kan hämta måtten, räkna om dem eller säga att de saknas."""
-    texterna = (KORNINGEN, INSAMLINGEN, "::notice::")
-    stegen = [steg for steg in _stegen() if any(texten in str(steg) for texten in texterna)]
+    """Stegen före uppladdningen som kan hämta måtten, räkna om eller flytta dem, eller säga att
+    de saknas."""
+    texterna = (KORNINGEN, INSAMLINGEN, "matt.json", "::notice::")
+    fore = _stegen()[: _platsen(_uppladdningen())]
+    stegen = [steg for steg in fore if any(texten in str(steg) for texten in texterna)]
     return [steg for steg in stegen if steg.get("name") != "make check-dok"]
 
 
