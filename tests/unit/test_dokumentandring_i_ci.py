@@ -2,20 +2,25 @@
 
 Proven läser jobbet *Projektets kontroller* och räknar ut stegens villkor för varje svar som
 beslutssteget kan ge, också inget svar alls. Ett av `make check` och `make check-dok` ska alltid
-köras. Stegen som hämtar måtten körs också på riktigt, i en tom katalog med ett låtsas-`gh`.
+köras. Stegen som hämtar måtten och räknar om kravmatrisens mått körs också på riktigt, i ett
+litet projekt med ett låtsas-`gh`.
 
 Villkoren får jämföra `steps.andring.outputs.*` och `github.event_name` med text, använda `&&`,
 `||`, `!` och parenteser, och anropa statusfunktionerna och `hashFiles`.
 """
 
+import glob
+import json
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import pytest
 import yaml
+from grindprojekt import adapter_som_misslyckas, adapter_som_skriver, installningen, skriv
 
 ROT = Path(__file__).resolve().parents[2]
 CI = ROT / ".github" / "workflows" / "ci.yml"
@@ -75,8 +80,19 @@ def _som_python(villkoret: str) -> str:
     return "".join(DELARNA[(delen.lastindex or 1) - 1][1](delen[0]) for delen in delarna).strip()
 
 
-def _kors(steget: Steg, dokument: str, matten_finns: bool = False) -> bool:
-    """Om steget körs när beslutssteget svarade så och inget steg har misslyckats."""
+def _hash_files(katalogen: Path | None, monstren: tuple[str, ...]) -> str:
+    """Som `hashFiles`: tom text när ingen fil i katalogen matchar."""
+    if katalogen is None:
+        return ""
+    traffar = [t for m in monstren for t in glob.glob(m, root_dir=katalogen, recursive=True)]
+    return "abc" if any((katalogen / traff).is_file() for traff in traffar) else ""
+
+
+def _kors(
+    steget: Steg, dokument: str, katalogen: Path | None = None, misslyckat: bool = False
+) -> bool:
+    """Om steget körs när beslutssteget svarade så, med filerna i katalogen. `misslyckat` säger
+    om ett tidigare steg har misslyckats."""
     villkoret = str(steget.get("if", "success()")).strip()
     villkoret = villkoret.removeprefix("${{").removesuffix("}}").strip()
     varden = {
@@ -84,11 +100,11 @@ def _kors(steget: Steg, dokument: str, matten_finns: bool = False) -> bool:
         "steps.andring.outputs.gron": "a" * 40 if dokument == "ja" else "",
         KORNINGEN: "9000" if dokument == "ja" else "",
         "github.event_name": "pull_request",
-        "success": lambda: True,
+        "success": lambda: not misslyckat,
         "always": lambda: True,
-        "failure": lambda: False,
+        "failure": lambda: misslyckat,
         "cancelled": lambda: False,
-        "hashFiles": lambda *_: "abc" if matten_finns else "",
+        "hashFiles": lambda *monstren: _hash_files(katalogen, monstren),
     }
     return bool(eval(_som_python(villkoret), {"__builtins__": {}}, {"varden": varden}))
 
@@ -163,10 +179,13 @@ def test_grenens_namn_skrivs_inte_in_i_kommandona() -> None:
 
 # --- Måtten från den gröna körningen ----------------------------------------------------
 
+INSAMLINGEN = "scripts/matt_insamling.py"
+HAMTADE = "matt-gron/matt.json"
+
 LATSAS_GH = """\
 #!/bin/sh
-# `gh run download <id> --name matt --dir <katalog>`, som misslyckas utan MATTEN_FINNS.
-[ "$1 $2" = "run download" ] && [ -n "$MATTEN_FINNS" ] || exit 1
+# `gh run download <id> --name matt --dir <katalog>`, som misslyckas utan ARTEFAKTEN.
+[ "$1 $2" = "run download" ] && [ -n "$ARTEFAKTEN" ] || exit 1
 katalogen=.
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -175,31 +194,82 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-mkdir -p "$katalogen" && echo '{}' > "$katalogen/matt.json"
+mkdir -p "$katalogen" && printf '%s' "$ARTEFAKTEN" > "$katalogen/matt.json"
 """
 
+SPECEN = """### User Story 1 - Boka (Priority: P1)
 
-def _hamtningen() -> list[Steg]:
-    """Stegen som bara körs vid en dokumentändring, utom `make check-dok`: de hämtar måtten från
-    den gröna körningen eller säger att de saknas."""
-    stegen = [steg for steg in _stegen() if KORNINGEN in str(steg) or "::notice::" in str(steg)]
-    utan_dok = [steg for steg in stegen if steg.get("name") != "make check-dok"]
-    return [steg for steg in utan_dok if _kors(steg, "ja") and not _kors(steg, "nej")]
+**Acceptance Scenarios**:
+
+1. **Given** en besökare, **When** hen bokar, **Then** kommer ett mejl.
+"""
+
+GRONA_MATT = {
+    "tackning": 81.5,
+    "tackning_alla": 90.0,
+    "scenarier_med_test": 7,
+    "luckor": 8,
+    "avvikelser": 9,
+    "cykler": 1,
+    "beroenden": 4,
+    "par": 2,
+    "dubbletter": 3,
+}
+# Kravmatrisens mått i projektet nedan: ett scenario och inga tester.
+OMRAKNADE_MATT = {**GRONA_MATT, "scenarier_med_test": 0, "luckor": 1, "avvikelser": 0}
 
 
-def _kor_steget(steget: Steg, katalogen: Path, matten_finns: bool) -> str:
-    """Stegets utskrift. En action hämtar artefakten till `path` eller misslyckas."""
+class Utfallet(NamedTuple):
+    """Stegens utskrift, om något av dem fällde jobbet och filen som laddas upp som `matt`."""
+
+    utskriften: str
+    misslyckat: bool
+    sparat: str | None
+
+
+def _skriv_korbar(rot: Path, sokvagen: str, text: str) -> None:
+    skriv(rot, sokvagen, text).chmod(0o755)
+
+
+def _projektet(rot: Path) -> Path:
+    """Ett projekt med kravmatris, mallens skript och ett låtsas-`gh` först i PATH."""
+    skriv(rot, "Makefile", "check:\n\ttrue\ncheck-dok:\n\ttrue\n")
+    skriv(rot, "specs/001-boka/spec.md", SPECEN)
+    adaptern = adapter_som_skriver(rot, "tester", {"tester": [], "fel": []})
+    installningen(rot, kravmatris={"tester": adaptern})
+    (rot / "scripts").symlink_to(ROT / "scripts")
+    _skriv_korbar(rot, "bin/gh", LATSAS_GH)
+    _skriv_korbar(rot, "bin/python3", f'#!/bin/sh\nexec "{sys.executable}" "$@"\n')
+    return rot
+
+
+def _uppladdningen() -> Steg:
+    [uppladdningen] = _med_texten("actions/upload-artifact@")
+    return uppladdningen
+
+
+def _mattens_steg() -> list[Steg]:
+    """Stegen som kan hämta måtten, räkna om dem eller säga att de saknas."""
+    texterna = (KORNINGEN, INSAMLINGEN, "::notice::")
+    stegen = [steg for steg in _stegen() if any(texten in str(steg) for texten in texterna)]
+    return [steg for steg in stegen if steg.get("name") != "make check-dok"]
+
+
+def _kor_en_action(steget: Steg, katalogen: Path, artefakten: str) -> tuple[str, bool]:
+    """En action hämtar artefakten till `path` eller misslyckas."""
+    assert "download-artifact" in steget["uses"]
+    if artefakten:
+        skriv(katalogen, f"{steget['with'].get('path', '.')}/matt.json", artefakten)
+    return "", bool(artefakten)
+
+
+def _kor_steget(steget: Steg, katalogen: Path, artefakten: str) -> tuple[str, bool]:
+    """Stegets utskrift och om det lyckades. En tom artefakt är en som saknas."""
     if "uses" in steget:
-        assert "download-artifact" in steget["uses"]
-        assert matten_finns or steget.get("continue-on-error") is True
-        malet = katalogen / steget["with"].get("path", ".")
-        if matten_finns:
-            malet.mkdir(exist_ok=True)
-            (malet / "matt.json").write_text("{}\n", encoding="utf-8")
-        return ""
+        return _kor_en_action(steget, katalogen, artefakten)
     miljon = {
         "PATH": f"{katalogen / 'bin'}{os.pathsep}{os.environ['PATH']}",
-        "MATTEN_FINNS": "ja" if matten_finns else "",
+        "ARTEFAKTEN": artefakten,
         "GITHUB_REPOSITORY": "Exempel/projektet",
         "GITHUB_STEP_SUMMARY": str(katalogen / "sammanfattningen"),
         **{namnet: "9000" for namnet in steget.get("env", {})},
@@ -212,46 +282,45 @@ def _kor_steget(steget: Steg, katalogen: Path, matten_finns: bool) -> str:
         text=True,
         check=False,
     )
-    assert svaret.returncode == 0, svaret.stdout + svaret.stderr
-    return svaret.stdout
+    return svaret.stdout + svaret.stderr, svaret.returncode == 0
+
+
+def _det_sparade(katalogen: Path, misslyckat: bool) -> str | None:
+    """Filen som laddas upp som artefakten `matt`, eller None när inget laddas upp."""
+    uppladdningen = _uppladdningen()
+    filen = katalogen / uppladdningen["with"]["path"]
+    laddas_upp = _kors(uppladdningen, "ja", katalogen, misslyckat) and filen.is_file()
+    return filen.read_text(encoding="utf-8") if laddas_upp else None
+
+
+def _kor_en_dokumentandring(katalogen: Path, artefakten: str) -> Utfallet:
+    """Kör måttens steg i ordning, som jobbet gör när beslutssteget svarade ja."""
+    utskriften, misslyckat = "", False
+    for steget in _mattens_steg():
+        if _kors(steget, "ja", katalogen, misslyckat):
+            texten, lyckades = _kor_steget(steget, katalogen, artefakten)
+            utskriften += texten
+            misslyckat |= not (lyckades or steget.get("continue-on-error") is True)
+    return Utfallet(utskriften, misslyckat, _det_sparade(katalogen, misslyckat))
 
 
 MED_GH = {
     "env": {"KORNING": "${{ steps.andring.outputs.korning }}"},
-    "run": 'gh run download "$KORNING" --name matt --dir . || echo "::notice::Måtten saknas"\n',
+    "run": 'gh run download "$KORNING" --name matt --dir matt-gron || echo "::notice::Saknas"\n',
 }
 MED_EN_ACTION = {
     "uses": "actions/download-artifact@v0",
     "continue-on-error": True,
-    "with": {"name": "matt"},
+    "with": {"name": "matt", "path": "matt-gron"},
 }
 
 
-@pytest.mark.parametrize("matten_finns", [True, False])
+@pytest.mark.parametrize("artefakten", ["{}", ""], ids=["finns", "saknas"])
 @pytest.mark.parametrize("steget", [MED_GH, MED_EN_ACTION], ids=["gh", "action"])
-def test_hamtningsprovet_godtar_bada_satten(
-    tmp_path: Path, steget: Steg, matten_finns: bool
-) -> None:
+def test_hamtningsprovet_godtar_bada_satten(tmp_path: Path, steget: Steg, artefakten: str) -> None:
     """Motprov: måtten får hämtas med `gh run download` eller med en action."""
-    _skriv_gh(tmp_path)
-    _kor_steget(steget, tmp_path, matten_finns)
-    assert (tmp_path / "matt.json").exists() == matten_finns
-
-
-def _skriv_gh(katalogen: Path) -> None:
-    gh = katalogen / "bin" / "gh"
-    gh.parent.mkdir()
-    gh.write_text(LATSAS_GH, encoding="utf-8")
-    gh.chmod(0o755)
-
-
-def _kor_hamtningen(katalogen: Path, matten_finns: bool) -> str:
-    _skriv_gh(katalogen)
-    utskriften = ""
-    for steget in _hamtningen():
-        if _kors(steget, "ja", (katalogen / "matt.json").exists()):
-            utskriften += _kor_steget(steget, katalogen, matten_finns)
-    return utskriften
+    _kor_steget(steget, _projektet(tmp_path), artefakten)
+    assert (tmp_path / HAMTADE).exists() == bool(artefakten)
 
 
 def test_matten_hamtas_bara_vid_en_dokumentandring() -> None:
@@ -262,26 +331,55 @@ def test_matten_hamtas_bara_vid_en_dokumentandring() -> None:
         assert [_kors(steget, svaret) for svaret in SVAREN] == [True, False, False]
 
 
-def test_matten_raknas_bara_nar_hela_kontrollen_kors() -> None:
-    [steget] = _med_texten("scripts/matt_insamling.py")
-    assert [_kors(steget, svaret) for svaret in SVAREN] == [False, True, True]
+def _insamlingarna(med_fran: bool) -> list[Steg]:
+    """Stegen som kör insamlingen med `--fran` och den hämtade filen, eller utan `--fran`."""
+    flaggan = rf"\s+--fran[ =]{re.escape(HAMTADE)}(\s|$)" if med_fran else r"(?!.*--fran)"
+    monstret = re.compile(rf"python3 {re.escape(INSAMLINGEN)}{flaggan}")
+    return [steg for steg in _stegen() if monstret.search(str(steg.get("run", "")))]
+
+
+@pytest.mark.parametrize(
+    ("med_fran", "vantat"),
+    [(False, [False, True, True]), (True, [True, False, False])],
+    ids=["alla_matt", "bara_kravmatrisens"],
+)
+def test_insamlingen_kors_med_fran_bara_vid_en_dokumentandring(
+    tmp_path: Path, med_fran: bool, vantat: list[bool]
+) -> None:
+    skriv(tmp_path, HAMTADE, "{}")
+    stegen = _insamlingarna(med_fran)
+    assert [[_kors(steg, svaret, tmp_path) for svaret in SVAREN] for steg in stegen] == [vantat]
 
 
 @pytest.mark.parametrize("dokument", SVAREN)
-def test_matten_sparas_pa_nytt_efter_hamtningen(dokument: str) -> None:
-    [uppladdningen] = _med_texten("actions/upload-artifact@")
+def test_matten_sparas_pa_nytt_efter_hamtningen(tmp_path: Path, dokument: str) -> None:
+    uppladdningen = _uppladdningen()
     assert uppladdningen["with"]["name"] == "matt"
-    assert _kors(uppladdningen, dokument, matten_finns=True)
+    skriv(tmp_path, uppladdningen["with"]["path"], "{}")
+    assert _kors(uppladdningen, dokument, tmp_path)
     hamtar = _med_texten(KORNINGEN)
     assert hamtar and all(_platsen(steg) < _platsen(uppladdningen) for steg in hamtar)
 
 
-def test_de_hamtade_matten_ligger_dar_uppladdningen_laser_dem(tmp_path: Path) -> None:
-    _kor_hamtningen(tmp_path, matten_finns=True)
-    [uppladdningen] = _med_texten("actions/upload-artifact@")
-    assert (tmp_path / uppladdningen["with"]["path"]).is_file()
+def test_de_hamtade_matten_sparas_med_kravmatrisens_matt_omraknade(tmp_path: Path) -> None:
+    utfallet = _kor_en_dokumentandring(_projektet(tmp_path), json.dumps(GRONA_MATT))
+    assert not utfallet.misslyckat, utfallet.utskriften
+    assert utfallet.sparat is not None, utfallet.utskriften
+    assert json.loads(utfallet.sparat) == OMRAKNADE_MATT
 
 
 def test_saknade_matt_ger_en_notis_och_inget_fel(tmp_path: Path) -> None:
-    assert "::notice::" in _kor_hamtningen(tmp_path, matten_finns=False)
-    assert not (tmp_path / "matt.json").exists()
+    utfallet = _kor_en_dokumentandring(_projektet(tmp_path), "")
+    assert "::notice::" in utfallet.utskriften
+    assert not utfallet.misslyckat, utfallet.utskriften
+    assert utfallet.sparat is None
+
+
+def test_inga_matt_sparas_nar_den_hamtade_filen_inte_gar_att_lasa(tmp_path: Path) -> None:
+    assert _kor_en_dokumentandring(_projektet(tmp_path), "{trasig").sparat is None
+
+
+def test_de_gamla_matten_sparas_inte_nar_omrakningen_misslyckas(tmp_path: Path) -> None:
+    rot = _projektet(tmp_path)
+    installningen(rot, kravmatris={"tester": adapter_som_misslyckas(rot, "tester")})
+    assert _kor_en_dokumentandring(rot, json.dumps(GRONA_MATT)).sparat is None
