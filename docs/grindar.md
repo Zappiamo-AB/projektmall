@@ -183,6 +183,71 @@ setup-uv och version som *Arbetssättets verktyg*, för `uv sync` och `uv run` i
 Där står versionssteget efter setup-uv, närmast före `make check`, så att det kontrollerar samma
 PATH som `make check` får (R1 punkt 4).
 
+## Tunga jobb i CI
+
+Mallen har inga end-to-end-tester, skärmbilder eller webbläsare. Ett projekt som får dem följer
+tre regler, oavsett teknikstack (R8 punkt 11). De är inte prövade i ett projekt än, så kontrollera
+exemplen mot GitHubs dokumentation när de tas in.
+
+**1. Tungt granskningsunderlag skapas först när PR:en är klar för granskning.** Skärmbilder och
+video är till för granskaren och behövs inte i utkast. En etikett startar jobbet tidigare.
+Kontrollerna som krävs för merge ligger i `ci.yml` och körs i utkast som vanligt. Jobbet med
+underlaget får inte vara en krävd kontroll. I ett eget arbetsflöde:
+
+```yaml
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, labeled]
+
+jobs:
+  skarmbilder:
+    if: >-
+      (github.event.action == 'labeled' && github.event.label.name == 'skärmbilder')
+      || (github.event.action != 'labeled' && !github.event.pull_request.draft)
+```
+
+Etiketten startar jobbet en gång. Ta bort den och sätt den igen för nya bilder i utkastet.
+
+**2. Det som hämtas i varje körning cachas per version, eller avbryts och försöks igen.** Annars
+beror CI på en annan servers hastighet. Cachen har verktygets version i nyckeln, så att en ny
+version hämtas en gång. Prova att cachen går fortare att hämta än originalet. Det som inte går
+att cacha får en kort gräns och ett nytt försök:
+
+```yaml
+- name: Systempaketen
+  run: |
+    for forsok in 1 2 3; do
+      python3 scripts/tidsgrans.py 120 -- <kommandot som hämtar> && exit 0
+    done
+    exit 1
+```
+
+Kommandot ska tåla att avbrytas och köras igen. `tidsgrans.py` kan inte avbryta processer som
+körs som en annan användare, till exempel med `sudo`. Kör då hela skriptet med `sudo`.
+
+**3. Samma tester körs en gång per push.** Behöver två jobb resultatet kör ett jobb testerna och
+sparar det som en artefakt, som det andra läser. Jobb som inte beror på varandra har inget
+`needs` mellan sig och körs parallellt. Jobbet som kör PR:ens kod får bara läsa, och jobbet som
+skriver i PR:en kör ingen kod från den:
+
+```yaml
+jobs:
+  e2e:
+    permissions:
+      contents: read
+    steps:
+      # … kör testerna och spara resultatet med actions/upload-artifact
+  underlag:
+    needs: e2e
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      # … checka ut main, hämta resultatet med actions/download-artifact och kommentera PR:en
+```
+
+Artefakten kommer från PR:ens kod, så `underlag` behandlar den som data och kör inget ur den.
+
 ## Måtten i varje PR
 
 Varje PR får en kommentar med måtten, värdet på `main` och skillnaden, och trendgrafer i

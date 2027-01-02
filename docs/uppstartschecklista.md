@@ -78,7 +78,8 @@ skapas samtidigt med `/speckit-specify` så att boarden visar vad som ska byggas
       `agentgranskning.yml`, så att granskaren kan läsa issuen (R9 punkt 7)
 - [ ] Automatisk borttagning av grenar efter merge
 - [ ] CodeScene kopplat, MCP installerad och sessionen omstartad. Kontrollera att CodeScene stöder projektets språk
-- [ ] `Makefile` med `install`, `check`, `test` och `e2e`, oavsett språk
+- [ ] `Makefile` med `install`, `check`, `check-dok`, `test` och `e2e`, oavsett språk. Utan
+      `check-dok` kör CI hela `make check` också för en ändring i bara dokument (R8 punkt 8)
 - [ ] `python3` finns för arbetssättets hookar, och `tests/unit/test_*skydd*.py` är gröna
 - [ ] `.claude/omraden.json` har testfilernas mönster för det valda språket
 - [ ] Projektboard med fälten Status, Spec, Prioritet och Framdrift, och platshållarna i `.claude/agents/efterarbetare.md` ifyllda
@@ -105,6 +106,12 @@ skapas samtidigt med `/speckit-specify` så att boarden visar vad som ska byggas
 - [ ] Testmiljö planerad (senast när riktiga personuppgifter eller mejl kommer in)
 - [ ] Arkitekturkontroll i CI med ett test som visar att den fångar brott
 - [ ] Granskningsjobb för PR-bilder med `paths-ignore`
+- [ ] När projektet får end-to-end-tester eller skärmbilder (`docs/grindar.md`, *Tunga jobb i CI*,
+      R8 punkt 11):
+  - Skapas skärmbilder och video först när PR:en är klar för granskning, och kan en etikett starta
+    dem tidigare?
+  - Cachas webbläsare och systempaket per version, eller avbryts hämtningen och försöks igen?
+  - Körs samma tester bara en gång per push, med resultatet delat som en artefakt?
 - [ ] Första PR:n har fått en agentgranskning i CI, inte kommentaren *Agentgranskning hoppades
       över* (R9 punkt 7), och `konflikter.yml` har kört utan fel
 - [ ] Första mergen med "Klara uppgifter" har bockats av i `tasks.md` och fått framdriften på
@@ -122,7 +129,7 @@ skapas samtidigt med `/speckit-specify` så att boarden visar vad som ska byggas
 - [ ] Arkitekturgrind med baslinje (cykler, dubbletter, filer som ändras ihop)
 - [ ] Täckning på alla testnivåer (LCOV per nivå) och scenariomärkning av tester, med
       täckningens och kravmatrisens baslinjer
-- [ ] Tidsgräns på varje testkommando
+- [ ] Tidsgräns på varje testkommando, med `scripts/tidsgrans.py` (R8 punkt 10)
 - [ ] Alla worktrees under en gemensam katalog som sessionerna har behörighet till
 - [ ] Ägarens skal och operativsystem i CLAUDE.md
 - [ ] Röktest i testmiljön genom hela kedjan, och provmejl till varje mottagaradress. Jobbet för
