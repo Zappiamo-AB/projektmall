@@ -282,7 +282,8 @@ Sessionen får sluta på ett av tre sätt:
 
 1. **Grön**: `make check` går igenom.
 2. **Fråga till ägaren**: sessionen har kört kommandot nedan. Då körs inte `make check`.
-3. **Tiden är slut**: 30 minuter har gått. En `make check` som pågår då avbryts.
+3. **Tiden är slut**: 30 minuter har gått. En `make check` som pågår då avbryts med SIGTERM,
+   och det som lever kvar efter högst 3 sekunder med SIGKILL.
 
 Är `make check` röd får sessionen beskedet "Stoppat av agentskyddet: make check är röd" med
 slutet av utskriften, och fortsätter.

@@ -14,6 +14,13 @@ lägger till i historiken. Nycklarna är de i `matt.MATTEN`:
 En grind utan avsnitt i `config/grindar.json` ger mått som är `None`.
 
     python3 scripts/matt_insamling.py [--rot KATALOG] [--data KATALOG] > matt.json
+
+Med `--fran` räknas bara kravmatrisens mått, och de andra tas ur en fil med måtten från en
+tidigare körning. CI använder det vid en ändring i bara dokument, som kan ändra `spec.md` men inte
+täckningen eller arkitekturen (beslut R8 punkt 8). Ett mått som saknas i filen blir `None`. Går
+filen inte att läsa misslyckas skriptet utan att skriva några mått.
+
+    python3 scripts/matt_insamling.py [--rot KATALOG] --fran matt-gron/matt.json > matt.json
 """
 
 # Grindarna kräver lägst Pythonversionen i .python-version (beslut R1).
@@ -30,6 +37,7 @@ import grindinstallning
 import kravmatris
 import tackning
 from kravmatris_data import las_specarna, samla_testerna
+from matt import las_matten
 
 TACKNINGENS_MATT = ("tackning", "tackning_alla")
 KRAVMATRISENS_MATT = ("scenarier_med_test", "luckor", "avvikelser")
@@ -99,9 +107,24 @@ def matten(rot: Path, data: Path | None) -> dict[str, Any]:
     return {**tackningens_matt(rot, data), **kravmatrisens_matt(rot), **arkitekturens_matt(rot)}
 
 
+def matten_fran(rot: Path, fran: Path) -> dict[str, Any]:
+    """Täckningens och arkitekturens mått ur filen, och kravmatrisens mått räknade på nytt."""
+    tidigare = las_matten(fran)
+    hamtade = {namn: tidigare.get(namn) for namn in (*TACKNINGENS_MATT, *ARKITEKTURENS_MATT)}
+    return {**hamtade, **kravmatrisens_matt(rot)}
+
+
 def main() -> None:
-    args = tackning.tolken("Skriver måtten i varje PR som JSON (beslut R8).").parse_args()
-    sys.stdout.write(json.dumps(matten(args.rot, args.data), indent=2) + "\n")
+    tolk = tackning.tolken("Skriver måtten i varje PR som JSON (beslut R8).")
+    tolk.add_argument(
+        "--fran",
+        type=Path,
+        default=None,
+        help="filen med måtten från en tidigare körning; bara kravmatrisens mått räknas om",
+    )
+    args = tolk.parse_args()
+    resultatet = matten_fran(args.rot, args.fran) if args.fran else matten(args.rot, args.data)
+    sys.stdout.write(json.dumps(resultatet, indent=2) + "\n")
 
 
 if __name__ == "__main__":

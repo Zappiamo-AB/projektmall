@@ -2,7 +2,8 @@
 #
 # Två jobb med fasta namn, så att rulesetet kan kräva dem:
 # - "Arbetssättets verktyg" kör proven för hookarna och skripten i scripts/ med golvet i
-#   .python-version, som uv läser, oavsett projektets språk (beslut R1). Proven kontrollerar också
+#   .python-version, som uv läser, oavsett projektets språk (beslut R1), parallellt med
+#   pytest-xdist och ett fast antal arbetare (beslut R1 punkt 8). Proven kontrollerar också
 #   att uppgifts-id:na är unika i alla specs/*/tasks.md (beslut R5). Jobbet kör också ruff check
 #   och ruff format --check med reglerna i ruff.toml och den fasta versionen (beslut R1 punkt 5),
 #   och shellcheck på skalskripten med en fast version (beslut R1 punkt 6).
@@ -12,6 +13,11 @@
 #   också grindarnas mått och sparar dem som artefakten matt (beslut R8). Jobbet installerar
 #   tolken ur .python-version med setup-python, fäller sig om python3 har en annan version, och
 #   installerar uv som "Arbetssättets verktyg" (beslut R1 punkt 4).
+#   Har bara dokument ändrats sedan PR:en senast var grön körs `make check-dok` i stället för
+#   `make check`. Måtten hämtas då från den gröna körningen, och kravmatrisens mått räknas om,
+#   eftersom de läser spec.md (beslut R8 punkt 8). scripts/dokumentandring.py avgör det. Jobbet
+#   körs ändå, så att den krävda kontrollen får ett svar. "Arbetssättets verktyg" körs alltid
+#   helt, eftersom proven läser dokument.
 #
 # Jobbet "Måtten i PR:en" skriver måtten som en kommentar på PR:en, med skripten från main och
 # tolken ur .python-version på main, som setup-python installerar (beslut R1 punkt 4).
@@ -46,7 +52,8 @@ jobs:
       - name: Proven för hookarna och skripten
         run: >-
           uv run --no-project --with pytest==8.4.2 --with pyyaml==6.0.4
-          python -m pytest -q -p no:cacheprovider tests/unit
+          --with pytest-xdist==3.9.0
+          python -m pytest -q -p no:cacheprovider -n 4 tests/unit
       - name: Lint och formatering med ruff
         run: |
           uv run --no-project --with ruff==0.17.8 ruff check .
@@ -58,14 +65,19 @@ jobs:
     name: Projektets kontroller
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # actions: read för att läsa PR:ens tidigare körningar och hämta deras mått (beslut R8 punkt 8).
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Hela gitloggen och origin/main, som arkitekturgrindens historik läser (beslut R8).
+          # Hela gitloggen och origin/main, som arkitekturgrindens historik läser, och PR:ens
+          # commits, som scripts/dokumentandring.py jämför (beslut R8).
           fetch-depth: 0
       # Tolken ur .python-version först i PATH för make check och måtten, och uv som i
-      # Arbetssättets verktyg, för Makefile-exemplets uv sync och uv run. Närmast före make check
+      # Arbetssättets verktyg, för Makefile-exemplets uv sync och uv run. Efter installationerna
       # fäller ett steg jobbet om python3 inte har versionen i filen, så att det kontrollerar
       # samma PATH som make check får (beslut R1 punkt 4).
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -83,17 +95,30 @@ jobs:
           tolkens = "%d.%d" % sys.version_info[:2];
           print("python3 är", sys.version.split()[0], "och .python-version har", filens);
           tolkens == filens or sys.exit("python3 har inte versionen i .python-version (R1 punkt 4)")'
+      # Utan svaret ja körs allt. PR:ens författare väljer grenens namn, så det går genom env.
+      - name: Har bara dokument ändrats sedan den senaste gröna commiten?
+        id: andring
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BAS_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_GREN: ${{ github.head_ref }}
+        run: python3 scripts/dokumentandring.py
       - name: make check
+        if: steps.andring.outputs.dokument != 'ja'
         run: |
           if [ -f Makefile ] && grep -q '^check:' Makefile; then
             make check
           else
             echo "::notice::Ingen Makefile med målet check. Lägg till den innan första PR:en med kod."
           fi
+      - name: make check-dok
+        if: steps.andring.outputs.dokument == 'ja'
+        run: make check-dok
       # Måtten och rapporterna, också när make check fallerar, så att kommentaren visar dem.
       # Jobbet har bara läsrätt, eftersom det kör PR:ens kod (beslut R7 punkt 5, R8).
       - name: Måtten och rapporterna
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.andring.outputs.dokument != 'ja' }}
         run: |
           if [ ! -f Makefile ] || ! grep -q '^check:' Makefile || [ ! -f config/grindar.json ]; then
             echo "::notice::Inga mått: projektet har ingen Makefile med check eller ingen config/grindar.json."
@@ -113,6 +138,27 @@ jobs:
             python3 scripts/kravmatris.py || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      # Vid en dokumentändring gäller täckningens och arkitekturens mått från den gröna körningen.
+      # De hämtas till en egen katalog, så att de inte sparas om omräkningen nedan misslyckas.
+      - name: Hämta måtten från den gröna körningen
+        if: ${{ !cancelled() && steps.andring.outputs.dokument == 'ja' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KORNING: ${{ steps.andring.outputs.korning }}
+        run: |
+          gh run download "$KORNING" --repo "$GITHUB_REPOSITORY" --name matt --dir matt-gron \
+            || echo "::notice::Måtten saknas: körningen $KORNING har ingen artefakt matt att hämta."
+      # Kravmatrisens mått läser spec.md, som är ett dokument, så de räknas om. Resultatet sparas
+      # nedan, så att kommentaren och Bocka av hittar det i den här körningen.
+      - name: Räkna om kravmatrisens mått
+        if: >-
+          ${{ !cancelled() && steps.andring.outputs.dokument == 'ja'
+          && hashFiles('matt-gron/matt.json') != '' }}
+        run: |
+          # Till en temporär fil, så att ingen tom matt.json laddas upp när insamlingen fallerar.
+          python3 scripts/matt_insamling.py --fran matt-gron/matt.json > matt.tmp
+          mv matt.tmp matt.json
+          cat matt.json
       - name: Spara måtten för kommentaren och historiken
         if: ${{ !cancelled() && hashFiles('matt.json') != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -15,7 +15,8 @@ versionen i `.python-version` (R1). Det som beror på domänkodens språk lämna
 kommando som skriver JSON på stdout, och av testverktygets LCOV-fil. Inställningen står i
 `config/grindar.json`. Grindarna, inställningen, baslinjerna och `scripts/adaptrar/` hör till
 kärnans skydd, liksom måtten i varje PR (`scripts/matt.py`, `scripts/matt_insamling.py` och
-`docs/matt/historik.json`), så en autonom session kan inte sänka ribban.
+`docs/matt/historik.json`), `scripts/dokumentandring.py` och `scripts/tidsgrans.py`, så en autonom
+session kan inte sänka ribban.
 
 ## Inställningen
 
@@ -104,6 +105,11 @@ en för gammal `python3` stoppar med ett fel som säger vilken version som kräv
 `make -j` körs målen parallellt, och då kan ett annat fel komma först:
 
 ```make
+# Den totala tidsgränsen i sekunder för varje testkommando (R8 punkt 10)
+TIDSGRANS ?= 600
+# Antalet parallella arbetare i pytest-xdist, som i CI (R1 punkt 8). 0 kör testerna i följd
+ARBETARE ?= 4
+
 pythonversion:  ## Arbetssättets skript och grindarna kräver golvet i .python-version eller nyare (R1)
 	@test -f .python-version || { echo ".python-version saknas (R1)" >&2; exit 1; }
 	@python3 -c 'import sys; golv = tuple(map(int, open(".python-version").read().split(".")[:2])); sys.version_info[:2] >= golv or sys.exit("Python %d.%d eller nyare krävs (.python-version, R1), python3 är " % golv + sys.version.split()[0])'
@@ -119,7 +125,8 @@ lint:  ## ruff med reglerna i ruff.toml och shellcheck, med fasta versioner som 
 test:  ## Testerna med täckning per nivå i .tackning/
 	mkdir -p .tackning
 	for niva in unit integration; do \
-	  COVERAGE_FILE=.tackning/$$niva.coverage uv run pytest tests/$$niva --cov --cov-branch -q && \
+	  COVERAGE_FILE=.tackning/$$niva.coverage python3 scripts/tidsgrans.py $(TIDSGRANS) -- \
+	    uv run --with pytest-xdist==3.9.0 python -m pytest tests/$$niva -n $(ARBETARE) --cov --cov-branch -q && \
 	  COVERAGE_FILE=.tackning/$$niva.coverage uv run coverage lcov -o .tackning/$$niva.lcov || exit 1; \
 	done
 
@@ -133,6 +140,11 @@ kravmatrisgrind:  ## Luckorna och avvikelserna i kravmatrisen mot baslinjen
 	python3 scripts/kravmatrisgrind.py
 
 check: pythonversion lint arkitekturgrind kravmatrisgrind tackningsgrind
+
+check-dok: lint kravmatrisgrind  ## Det som en ändring i bara dokument kan fälla (R8 punkt 9)
+	python3 scripts/tidsgrans.py $(TIDSGRANS) -- uv run python -m pytest -q \
+	  tests/unit/test_uppgifter.py::test_uppgifts_id_ar_unika_i_alla_specar \
+	  tests/unit/test_researchnummer.py::test_researchnummer_ar_unika_i_alla_specar
 
 # Rapporterna och baslinjerna. En ny baslinje motiveras i PR:en.
 arkitekturmatt:
@@ -148,6 +160,26 @@ tackningsbaslinje:
 kravmatrisbaslinje:
 	python3 scripts/kravmatris.py --skriv-baslinjen
 ```
+
+Testerna körs parallellt med `pytest-xdist` (R1 punkt 8). Projektet behöver inte lägga till det i
+`pyproject.toml`: `uv run --with pytest-xdist==3.9.0` lägger det ovanpå projektets miljö, och
+`python -m pytest` gör att pytest hittar det där. pytest och pytest-cov kommer från projektets
+utvecklingsberoenden. Versionen och antalet arbetare är desamma som i steget i jobbet
+*Arbetssättets verktyg*, och ett prov håller `ci.yml` och exemplet lika. Det läser inte projektets
+`Makefile`, så ändra alla tre samtidigt. `make test ARBETARE=2` ändrar antalet för en körning,
+och `ARBETARE=0` kör testerna i följd, till exempel vid felsökning.
+
+Varje testkommando har en total tidsgräns med `scripts/tidsgrans.py`, eftersom macOS saknar GNU
+`timeout` (R8 punkt 10). Överskrids gränsen avbryts kommandot och dess barnprocesser, och
+slutkoden är 124. I exemplet gäller gränsen varje testnivå för sig. Sätt `TIDSGRANS` så att den
+rymmer en normal körning med marginal, men är kortare än jobbets `timeout-minutes` i `ci.yml`.
+Skriv också ett nytt testkommando, till exempel för e2e, efter `tidsgrans.py`.
+
+`make check-dok` är den korta kontrollen för en ändring i bara dokument (R8 punkt 9): `lint`,
+`kravmatrisgrind` och proven att uppgifts-id:na och beslutsnumren är unika. Kör den lokalt när du
+bara har ändrat dokument. CI kör den enligt *Dokumentändringar i CI* nedan. Har projektet egna
+tester som läser en `.md`-fil i `specs/` eller `docs/`, till exempel i `tests/integration`, läggs
+de till i målet. Annars hoppas de över vid en dokumentändring.
 
 Målet `lint` kör ruff med `ruff.toml` i roten, som är den enda ruffkonfigurationen för både
 arbetssättets skript och projektets kod. Lägg projektets ruffregler där, inte under
@@ -180,8 +212,93 @@ Jobben *Projektets kontroller* och *Måtten i PR:en* installerar tolken med
 stämmer med .python-version* fäller jobbet om `python3` har en annan `3.NN`. *Måtten i PR:en*
 läser filen från `main`, som skripten. *Projektets kontroller* installerar också uv med samma
 setup-uv och version som *Arbetssättets verktyg*, för `uv sync` och `uv run` i exemplet ovan.
-Där står versionssteget efter setup-uv, närmast före `make check`, så att det kontrollerar samma
-PATH som `make check` får (R1 punkt 4).
+Där står versionssteget efter installationerna och före de första stegen som kör `python3` eller
+`make`, så att det kontrollerar samma PATH som `make check` får (R1 punkt 4).
+
+### Dokumentändringar i CI
+
+Har bara dokument ändrats sedan PR:en senast var grön kör *Projektets kontroller* steget
+`make check-dok` i stället för `make check` (R8 punkt 8). Jobbet körs ändå, så att den krävda
+kontrollen får ett svar. *Arbetssättets verktyg* körs alltid helt, eftersom proven läser dokument.
+
+`scripts/dokumentandring.py` avgör det i ett steg i jobbet. Det jämför PR:ens senaste commit med
+den senaste tidigare commiten i PR:en där jobbet blev grönt och `make check` kördes och blev grönt.
+Vilka filer som är dokument står bara i skriptet. Är något annat ändrat, eller går det inte att
+avgöra, körs hela kontrollen, till exempel efter en ombasering, efter en merge av `main` och när
+`Makefile` saknar målet `check-dok`. Vid push till `main` körs alltid allt. Jobbets sammanfattning
+säger vilken grön commit resultatet bygger på, eller varför allt körs.
+
+Skriptet ser inte att `main` har fått ny kod sedan den gröna körningen. Den risken är accepterad:
+en krock utan textkonflikt syns i den hela kontrollen på `main` efter mergen (R8 punkt 8). Är du
+osäker, ombasera grenen på `main`, så körs allt.
+
+Skriptet känner igen jobbet och steget på namnen *Projektets kontroller* och `make check`. Byter de
+namn i `ci.yml` ska de bytas i skriptet också, annars körs alltid hela kontrollen.
+
+## Tunga jobb i CI
+
+Mallen har inga end-to-end-tester, skärmbilder eller webbläsare. Ett projekt som får dem följer
+tre regler, oavsett teknikstack (R8 punkt 11). De är inte prövade i ett projekt än, så kontrollera
+exemplen mot GitHubs dokumentation när de tas in.
+
+**1. Tungt granskningsunderlag skapas först när PR:en är klar för granskning.** Skärmbilder och
+video är till för granskaren och behövs inte i utkast. En etikett startar jobbet tidigare.
+Kontrollerna som krävs för merge ligger i `ci.yml` och körs i utkast som vanligt. Jobbet med
+underlaget får inte vara en krävd kontroll. I ett eget arbetsflöde:
+
+```yaml
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, labeled]
+
+jobs:
+  skarmbilder:
+    if: >-
+      (github.event.action == 'labeled' && github.event.label.name == 'skärmbilder')
+      || (github.event.action != 'labeled' && !github.event.pull_request.draft)
+```
+
+Etiketten startar jobbet en gång. Ta bort den och sätt den igen för nya bilder i utkastet.
+
+**2. Det som hämtas i varje körning cachas per version, eller avbryts och försöks igen.** Annars
+beror CI på en annan servers hastighet. Cachen har verktygets version i nyckeln, så att en ny
+version hämtas en gång. Prova att cachen går fortare att hämta än originalet. Det som inte går
+att cacha får en kort gräns och ett nytt försök:
+
+```yaml
+- name: Systempaketen
+  run: |
+    for forsok in 1 2 3; do
+      python3 scripts/tidsgrans.py 120 -- <kommandot som hämtar> && exit 0
+    done
+    exit 1
+```
+
+Kommandot ska tåla att avbrytas och köras igen. `tidsgrans.py` kan inte avbryta processer som
+körs som en annan användare, till exempel med `sudo`. Kör då hela skriptet med `sudo`.
+
+**3. Samma tester körs en gång per push.** Behöver två jobb resultatet kör ett jobb testerna och
+sparar det som en artefakt, som det andra läser. Jobb som inte beror på varandra har inget
+`needs` mellan sig och körs parallellt. Jobbet som kör PR:ens kod får bara läsa, och jobbet som
+skriver i PR:en kör ingen kod från den:
+
+```yaml
+jobs:
+  e2e:
+    permissions:
+      contents: read
+    steps:
+      # … kör testerna och spara resultatet med actions/upload-artifact
+  underlag:
+    needs: e2e
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      # … checka ut main, hämta resultatet med actions/download-artifact och kommentera PR:en
+```
+
+Artefakten kommer från PR:ens kod, så `underlag` behandlar den som data och kör inget ur den.
 
 ## Måtten i varje PR
 
@@ -194,8 +311,14 @@ saknas.
 
 - Jobbet *Projektets kontroller* kör `scripts/matt_insamling.py` efter `make check`, också när
   den fallerar, och sparar måtten som artefakten `matt`. Rapporterna för täckningen och
-  kravmatrisen står i jobbets sammanfattning. Jobbet har bara läsrätt, eftersom det kör PR:ens
-  kod.
+  kravmatrisen står i jobbets sammanfattning. Jobbet har bara läsrätt (`contents` och
+  `actions`), eftersom det kör PR:ens kod.
+- Körs `make check-dok` i stället för `make check` hämtar jobbet artefakten `matt` från den gröna
+  körningen till `matt-gron/`. Täckningens och arkitekturens mått tas därifrån. Kravmatrisens mått
+  räknas om med `scripts/matt_insamling.py --fran matt-gron/matt.json`, eftersom de läser
+  `spec.md`. Resultatet sparas som en ny artefakt `matt`, så att kommentaren och *Bocka av* hittar
+  det. Saknas artefakten skrivs en notis, och inga mått sparas. Misslyckas omräkningen blir jobbet
+  rött, och inga mått sparas (R8 punkt 8).
 - Jobbet *Måtten i PR:en* checkar ut `main` (PR:ens bas), läser artefakten och skriver eller
   uppdaterar kommentaren med `scripts/matt.py`. Det har rätt att skriva på PR:er men kör ingen
   kod från PR:en, och `matt.py` tar bara emot tal för de kända måtten. Bara en kommentar från

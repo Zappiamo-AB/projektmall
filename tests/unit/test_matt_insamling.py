@@ -7,7 +7,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from grindprojekt import adapter_som_skriver, installningen, kor, skriv
+import pytest
+from grindprojekt import adapter_som_skriver, installningen, kor, skriv, skriv_json
 
 SPECEN = """### User Story 1 - Boka (Priority: P1)
 
@@ -62,8 +63,8 @@ def _lcov(rot: Path, niva: str, korda: int, alla: int) -> None:
     skriv(rot, f".tackning/{niva}.lcov", "\n".join(["SF:x.go", *rader, "end_of_record", ""]))
 
 
-def _matten(rot: Path) -> dict[str, Any]:
-    resultat = kor("matt_insamling.py", rot)
+def _matten(rot: Path, *argument: str) -> dict[str, Any]:
+    resultat = kor("matt_insamling.py", rot, *argument)
     assert resultat.returncode == 0, resultat.stderr
     matten: dict[str, Any] = json.loads(resultat.stdout)
     return matten
@@ -129,3 +130,54 @@ def test_tomma_lcov_filer_ger_tackning_som_saknas(tmp_path: Path) -> None:
     matten = _matten(rot)
     assert matten["tackning"] is None
     assert matten["tackning_alla"] is None
+
+
+# --- Måtten från den gröna körningen (--fran, beslut R8 punkt 8) --------------------------
+
+GRONA_MATT = {
+    "tackning": 81.5,
+    "tackning_alla": 90.0,
+    "scenarier_med_test": 7,
+    "luckor": 8,
+    "avvikelser": 9,
+    "cykler": 5,
+    "beroenden": 6,
+    "par": 2,
+    "dubbletter": 3,
+}
+KRAVMATRISENS_MATT = {"scenarier_med_test": 1, "luckor": 2, "avvikelser": 1}
+
+
+def _matten_fran(rot: Path, grona: dict[str, Any]) -> dict[str, Any]:
+    return _matten(rot, "--fran", str(skriv_json(rot, "matt-gron/matt.json", grona)))
+
+
+def test_med_fran_raknas_bara_kravmatrisens_matt_om(tmp_path: Path) -> None:
+    rot = _projekt(tmp_path)
+    _lcov(rot, "unit", 3, 4)
+    _lcov(rot, "e2e", 4, 4)
+    assert _matten_fran(rot, GRONA_MATT) == {**GRONA_MATT, **KRAVMATRISENS_MATT}
+
+
+def test_ett_matt_som_saknas_i_filen_blir_null(tmp_path: Path) -> None:
+    rot = _projekt(tmp_path)
+    _lcov(rot, "unit", 3, 4)
+    _lcov(rot, "e2e", 4, 4)
+    grona = {"tackning_alla": 90.0, "cykler": 5}
+    vantat = {**dict.fromkeys(GRONA_MATT), **grona, **KRAVMATRISENS_MATT}
+    assert _matten_fran(rot, grona) == vantat
+
+
+@pytest.mark.parametrize("innehallet", [None, "", "{trasig"], ids=["saknas", "tom", "trasig"])
+def test_en_fil_som_inte_gar_att_lasa_faller_insamlingen(
+    tmp_path: Path, innehallet: str | None
+) -> None:
+    rot = _projekt(tmp_path)
+    _matten_fran(rot, GRONA_MATT)  # samma kommando med en fil som går att läsa
+    filen = rot / "matt-gron" / "matt.json"
+    filen.unlink()
+    if innehallet is not None:
+        filen.write_text(innehallet, encoding="utf-8")
+    resultat = kor("matt_insamling.py", rot, "--fran", str(filen))
+    assert resultat.returncode != 0
+    assert resultat.stdout == ""

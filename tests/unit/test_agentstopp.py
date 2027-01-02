@@ -2,10 +2,12 @@
 
 import io
 import json
+import os
 import shlex
 import subprocess
 import sys
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -133,6 +135,76 @@ def test_make_check_avbryts_nar_tiden_tar_slut(
     assert not efterat.exists(), "hooken väntade inte på kontrollen"
     time.sleep(1.2)
     assert not efterat.exists(), "det kontrollen startade stoppades också"
+
+
+# --- Testkommandot lämnas inte kvar (beslut R8 punkt 10) -------------------------------------
+
+TIDSGRANS = Path(skript.__file__).resolve().with_name("tidsgrans.py")
+# Tiden som är kvar av sessionen, provad i tur och ordning tills testkommandot har hunnit
+# starta, så att en belastad dator inte fäller provet.
+VAXANDE_TIDER = (0.5, 2.0, 8.0)
+# Kör tills provet tar bort filen `far-leva`, så att inget lever kvar när provet är rött. Efter
+# minst 30 sekunder slutar det av sig självt och lämnar filen `avbrots-aldrig`.
+TESTKOMMANDOT = """\
+echo $$ > pid.ny && mv pid.ny pid
+varv=0
+while test -e far-leva && test $varv -lt 300; do sleep 0.1; varv=$((varv + 1)); done
+if test -e far-leva; then touch avbrots-aldrig; fi
+"""
+GENOM_TIDSGRANS = shlex.join([sys.executable, str(TIDSGRANS), "60", "--", "sh", "testkommandot.sh"])
+IGNORERAR_SIGTERM = "trap '' TERM; sh testkommandot.sh"
+BARNET_IGNORERAR_SIGTERM = "(trap '' TERM; sh testkommandot.sh) & wait"
+
+
+@pytest.fixture
+def med_testkommando(projekt: Path) -> Iterator[Path]:
+    """Worktreen med testkommandot, som slutar när provet är klart, också när det är rött."""
+    (projekt / "testkommandot.sh").write_text(TESTKOMMANDOT, encoding="utf-8")
+    far_leva = projekt / "far-leva"
+    far_leva.touch()
+    yield projekt
+    far_leva.unlink()
+
+
+def _stopp_nar_testkommandot_har_startat(projekt: Path, monkeypatch: pytest.MonkeyPatch) -> int:
+    """Stop-hookens svar med den kortaste av tiderna där testkommandot hann starta."""
+    for sekunder in VAXANDE_TIDER:
+        svar = _stopp(projekt, monkeypatch, skript.KONTROLL, minuter=30 - sekunder / MINUT)
+        if (projekt / "pid").exists():
+            return svar
+    pytest.fail(f"testkommandot hann inte starta inom {VAXANDE_TIDER[-1]} s")
+
+
+def _lever(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+def _lever_kvar(pid: int) -> bool:
+    """Om processen lever efter en frist, som operativsystemet kan behöva för att städa."""
+    sista = time.monotonic() + 3
+    while _lever(pid) and time.monotonic() < sista:
+        time.sleep(0.05)
+    return _lever(pid)
+
+
+@pytest.mark.parametrize(
+    "receptet",
+    [GENOM_TIDSGRANS, IGNORERAR_SIGTERM, BARNET_IGNORERAR_SIGTERM],
+    ids=["genom-tidsgrans", "ignorerar-sigterm", "barnet-ignorerar-sigterm"],
+)
+def test_testkommandot_lever_inte_kvar_nar_tiden_tar_slut(
+    receptet: str, med_testkommando: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (med_testkommando / "Makefile").write_text(f"check:\n\t{receptet}\n", encoding="utf-8")
+    assert _stopp_nar_testkommandot_har_startat(med_testkommando, monkeypatch) == 0
+    assert _rader(med_testkommando)[-1]["regel"] == "tiden är slut"
+    pid = int((med_testkommando / "pid").read_text(encoding="utf-8"))
+    assert not _lever_kvar(pid), "testkommandot lämnades kvar"
+    assert not (med_testkommando / "avbrots-aldrig").exists(), "hooken väntade ut testkommandot"
 
 
 @pytest.mark.parametrize("start", ["", "nyss"])

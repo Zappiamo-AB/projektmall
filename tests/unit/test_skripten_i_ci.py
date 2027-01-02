@@ -42,6 +42,7 @@ SKRIPTET = re.compile(r"(?<![\w-])scripts/[\w/-]+\.(?:py|sh)\b")
 KANDA_SKRIPT = {
     "scripts/agarens_godkannande.py",
     "scripts/betrodd_text.py",
+    "scripts/dokumentandring.py",
     "scripts/granskarens_kommandon.py",
     "scripts/konflikter.py",
     "scripts/kontrollera_main.py",

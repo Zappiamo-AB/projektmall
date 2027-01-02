@@ -26,7 +26,8 @@ def _texten(jobbet: dict[str, Any]) -> str:
 
 def test_projektets_kontroller_sparar_matten_utan_skrivratt() -> None:
     jobbet = _arbetsflodet("ci.yml")["jobs"]["projekt"]
-    assert "permissions" not in jobbet or jobbet["permissions"] == {"contents": "read"}
+    # actions: read för att läsa tidigare körningar och hämta deras mått (beslut R8 punkt 8).
+    assert jobbet["permissions"] == {"contents": "read", "actions": "read"}
     assert "scripts/matt_insamling.py" in _texten(jobbet)
     uppladdningar = [s for s in jobbet["steps"] if "upload-artifact" in str(s.get("uses"))]
     assert uppladdningar and uppladdningar[0]["with"]["name"] == "matt"

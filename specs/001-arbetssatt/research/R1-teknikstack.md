@@ -187,6 +187,15 @@ brutet i ett projekt.
    - Valdes bort: att behålla spärren och leta efter nya huvudversioner för hand, eftersom
      inget påminner om det.
 
+8. **Proven körs parallellt med `pytest-xdist`** (ägarens beslut 2027-01-02, issue #63).
+   - Versionen är fast, 3.9.0, med fyra arbetare (`-n 4`), både i steget i jobbet *Arbetssättets
+     verktyg* och i Makefile-exemplet. Antalet är begränsat så att parallella sessioner får plats
+     på samma dator. I Makefile-exemplet ändras det med `ARBETARE`. Ett prov håller versionen
+     och antalet lika på båda ställena.
+   - Uppmätt 2027-01-02 på ägarens dator, 5 339 prov: 137 s i följd och 55 s med fyra arbetare.
+     I CI tog proven 66 s i följd.
+   - Valdes bort: `-n auto`, som tar alla kärnor från parallella sessioner.
+
 Underlag, kontrollerat 2026-12-26: nono 0.84.0 med basen `python-dev` nekade skrivförsök på
 `/opt/homebrew/.nono-prov`, `/opt/homebrew/lib/python3.12/site-packages/nono-prov.pth` och
 `/opt/homebrew/Cellar/python@3.12/nono-prov` (`Operation not permitted`), medan arbetskatalogen

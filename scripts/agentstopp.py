@@ -38,6 +38,8 @@ from agentsession import (
 
 KONTROLL: tuple[str, ...] = ("make", "check")
 SISTA_RADER = 40
+FRIST = 3.0  # sekunder mellan SIGTERM och SIGKILL
+PAUS = 0.05  # sekunder mellan kontrollerna av om gruppen är tom
 TIDEN_SLUT = "tiden är slut"
 HAR_FRAGAT = "fråga till ägaren"
 GRON = "make check är grön"
@@ -62,12 +64,39 @@ class Slut:
     utskrift: str = ""  # slutet av utskriften från `make check` när den är röd
 
 
+def nar_gruppen(grupp: int, signalen: int) -> bool:
+    """Skickar signalen till processgruppen (0 bara prövar). Svarar om någon process nåddes."""
+    try:
+        os.killpg(grupp, signalen)
+    except (ProcessLookupError, PermissionError):
+        # Gruppen är tom. macOS svarar PermissionError när allt i den redan är klart.
+        return False
+    return True
+
+
+def avbryt_kontrollen(kontroll: subprocess.Popen[bytes]) -> None:
+    """Avbryter processgruppen: SIGTERM, högst FRIST sekunders väntan och sedan SIGKILL.
+
+    `scripts/tidsgrans.py` kör testkommandot i en egen grupp och hinner avbryta den efter
+    SIGTERM. Väntan gäller hela gruppen, eftersom make kan sluta före det som den har startat.
+    """
+    nar_gruppen(kontroll.pid, signal.SIGTERM)
+    sista = time.monotonic() + FRIST
+    while time.monotonic() < sista:
+        kontroll.poll()  # en avslutad make räknas annars kvar i gruppen
+        if not nar_gruppen(kontroll.pid, 0):
+            break
+        time.sleep(PAUS)
+    nar_gruppen(kontroll.pid, signal.SIGKILL)
+    kontroll.wait()
+
+
 def kor_kontrollen(worktree: str, sekunder: float) -> tuple[int | None, str]:
     """Kör `make check` i worktreen. Svarar med slutkoden och slutet av utskriften, eller
     med None som slutkod om kontrollen inte hann klart på den tid som är kvar.
 
     Utskriften går till en fil och inte till ett rör, och kontrollen får en egen
-    processgrupp. Då går den att avbryta tillsammans med allt den har startat.
+    processgrupp. Då går den att avbryta tillsammans med det den har startat.
     """
     with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as utskrift:
         kontroll = subprocess.Popen(
@@ -81,8 +110,7 @@ def kor_kontrollen(worktree: str, sekunder: float) -> tuple[int | None, str]:
         try:
             slutkod = kontroll.wait(timeout=sekunder)
         except subprocess.TimeoutExpired:
-            os.killpg(kontroll.pid, signal.SIGKILL)
-            kontroll.wait()
+            avbryt_kontrollen(kontroll)
             return None, ""
         utskrift.seek(0)
         return slutkod, "".join(utskrift.readlines()[-SISTA_RADER:])

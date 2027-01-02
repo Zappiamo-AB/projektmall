@@ -1194,6 +1194,8 @@ KARNANS_HANDLISTA = (
     "scripts/matt.py",
     "scripts/matt_insamling.py",
     "docs/matt/historik.json",
+    "scripts/dokumentandring.py",
+    "scripts/tidsgrans.py",
     "scripts/agarens_godkannande.py",
     "scripts/granskarens_kommandon.py",
     "scripts/konflikter.py",

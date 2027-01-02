@@ -57,6 +57,8 @@ den här filen. Lägg projektets egna regler under "Projektet" längst ner.
 
 - Efter push: bevaka CI och agentgranskningen, rätta fynden och avsluta med en statusrad:
   pushad, CI, kodhälsa, granskning åtgärdad ja/nej.
+- Samla rättelser av dokument i samma push som andra rättelser. En push med bara dokument på en
+  grön PR kör `make check-dok` i stället för `make check` i CI (beslut R8 punkt 8).
 - Efter merge: vänta på driftsättningen och kontrollera det driftsatta (sida, konfiguration) innan
   du ber ägaren testa.
 - Efter merge: säg om det är säkert att köra `/clear` och ge en färdig prompt för nästa uppgift i
@@ -67,6 +69,8 @@ den här filen. Lägg projektets egna regler under "Projektet" längst ner.
 - Efter installation av en MCP-server: be ägaren starta om sessionen och bekräfta att verktygen
   finns innan implementationen börjar.
 - Kör hela kodhälsogranskningen (CodeScene) på ändrade filer innan commit.
+- `make check-dok` räcker före push när bara dokument har ändrats. Vad som räknas som dokument
+  står i `scripts/dokumentandring.py` (beslut R8 punkt 8 och 9).
 - I en ny worktree: kör `make install` och `make check` och kontrollera att `main` är grön innan
   du börjar. Använd `npx --no-install`, aldrig `npx` som kan hämta okända paket.
 - Subagenter: uppdraget pekar ut task-id och fil:rad, verktygen följer behovet och svaret börjar
