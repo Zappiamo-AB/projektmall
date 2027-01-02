@@ -14,9 +14,10 @@
 #   tolken ur .python-version med setup-python, fäller sig om python3 har en annan version, och
 #   installerar uv som "Arbetssättets verktyg" (beslut R1 punkt 4).
 #   Har bara dokument ändrats sedan PR:en senast var grön körs `make check-dok` i stället för
-#   `make check`, och måtten hämtas från den gröna körningen (beslut R8 punkt 8).
-#   scripts/dokumentandring.py avgör det. Jobbet körs ändå, så att den krävda kontrollen får ett
-#   svar. "Arbetssättets verktyg" körs alltid helt, eftersom proven läser dokument.
+#   `make check`. Måtten hämtas då från den gröna körningen, och kravmatrisens mått räknas om,
+#   eftersom de läser spec.md (beslut R8 punkt 8). scripts/dokumentandring.py avgör det. Jobbet
+#   körs ändå, så att den krävda kontrollen får ett svar. "Arbetssättets verktyg" körs alltid
+#   helt, eftersom proven läser dokument.
 #
 # Jobbet "Måtten i PR:en" skriver måtten som en kommentar på PR:en, med skripten från main och
 # tolken ur .python-version på main, som setup-python installerar (beslut R1 punkt 4).
@@ -137,16 +138,27 @@ jobs:
             python3 scripts/kravmatris.py || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-      # Vid en dokumentändring gäller måtten från den gröna körningen. De sparas på nytt nedan, så
-      # att kommentaren och Bocka av hittar dem i den här körningen.
+      # Vid en dokumentändring gäller täckningens och arkitekturens mått från den gröna körningen.
+      # De hämtas till en egen katalog, så att de inte sparas om omräkningen nedan misslyckas.
       - name: Hämta måtten från den gröna körningen
         if: ${{ !cancelled() && steps.andring.outputs.dokument == 'ja' }}
         env:
           GH_TOKEN: ${{ github.token }}
           KORNING: ${{ steps.andring.outputs.korning }}
         run: |
-          gh run download "$KORNING" --repo "$GITHUB_REPOSITORY" --name matt --dir . \
+          gh run download "$KORNING" --repo "$GITHUB_REPOSITORY" --name matt --dir matt-gron \
             || echo "::notice::Måtten saknas: körningen $KORNING har ingen artefakt matt att hämta."
+      # Kravmatrisens mått läser spec.md, som är ett dokument, så de räknas om. Resultatet sparas
+      # nedan, så att kommentaren och Bocka av hittar det i den här körningen.
+      - name: Räkna om kravmatrisens mått
+        if: >-
+          ${{ !cancelled() && steps.andring.outputs.dokument == 'ja'
+          && hashFiles('matt-gron/matt.json') != '' }}
+        run: |
+          # Till en temporär fil, så att ingen tom matt.json laddas upp när insamlingen fallerar.
+          python3 scripts/matt_insamling.py --fran matt-gron/matt.json > matt.tmp
+          mv matt.tmp matt.json
+          cat matt.json
       - name: Spara måtten för kommentaren och historiken
         if: ${{ !cancelled() && hashFiles('matt.json') != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

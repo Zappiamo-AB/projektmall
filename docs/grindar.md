@@ -313,9 +313,12 @@ saknas.
   den fallerar, och sparar måtten som artefakten `matt`. Rapporterna för täckningen och
   kravmatrisen står i jobbets sammanfattning. Jobbet har bara läsrätt (`contents` och
   `actions`), eftersom det kör PR:ens kod.
-- Körs `make check-dok` i stället för `make check` räknas måtten inte om. Jobbet hämtar artefakten
-  `matt` från den gröna körningen och sparar den på nytt, så att kommentaren och *Bocka av* hittar
-  den. Saknas den skrivs en notis (R8 punkt 8).
+- Körs `make check-dok` i stället för `make check` hämtar jobbet artefakten `matt` från den gröna
+  körningen till `matt-gron/`. Täckningens och arkitekturens mått tas därifrån. Kravmatrisens mått
+  räknas om med `scripts/matt_insamling.py --fran matt-gron/matt.json`, eftersom de läser
+  `spec.md`. Resultatet sparas som en ny artefakt `matt`, så att kommentaren och *Bocka av* hittar
+  det. Saknas artefakten skrivs en notis, och inga mått sparas. Misslyckas omräkningen blir jobbet
+  rött, och inga mått sparas (R8 punkt 8).
 - Jobbet *Måtten i PR:en* checkar ut `main` (PR:ens bas), läser artefakten och skriver eller
   uppdaterar kommentaren med `scripts/matt.py`. Det har rätt att skriva på PR:er men kör ingen
   kod från PR:en, och `matt.py` tar bara emot tal för de kända måtten. Bara en kommentar från
