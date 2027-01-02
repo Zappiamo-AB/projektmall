@@ -425,6 +425,48 @@ def test_en_gron_commit_pa_main_raknas_inte(pren: Pren) -> None:
     _allt_kors(pren)
 
 
+# --- Flera körningar av samma commit ----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "senaste",
+    [ROD, AVBRUTEN, PAGAR, HOPPAD],
+    ids=["rod", "avbruten", "pagar", "hoppad"],
+)
+def test_en_gron_korning_raknas_inte_nar_commitens_senaste_inte_ar_gron(
+    pren: Pren, senaste: dict[str, Any]
+) -> None:
+    gron, _ = _gron_kod_och_sedan(pren, Commit({DOK: "ny\n"}))
+    pren.korning(gron, senaste)
+    _allt_kors(pren)
+
+
+@pytest.mark.parametrize("forsta", [ROD, GRON], ids=["rod_forst", "gron_forst"])
+def test_commitens_senaste_grona_korning_galler(pren: Pren, forsta: dict[str, Any]) -> None:
+    koden = pren.skapa(Commit({KOD: "ny\n"}), Commit({DOK: "ny\n"}))[1]
+    pren.korning(koden, forsta)
+    _bara_dokument(pren, koden, pren.korning(koden, GRON))
+
+
+def test_en_commit_vars_senaste_korning_ar_rod_hoppas_over_i_sokningen(pren: Pren) -> None:
+    forsta, (dokumentet, _), _ = _skapa_kedjan(pren, [(KOD, GRON), (DOK, GRON), SIST_DOK])
+    pren.korning(dokumentet, ROD)
+    _bara_dokument(pren, *forsta)
+
+
+def test_en_gron_korning_av_den_senaste_commiten_racker_inte(pren: Pren) -> None:
+    """PR:en har öppnats igen, så den senaste commiten körs en gång till."""
+    _skapa_kedjan(pren, [(KOD, ROD), (DOK, GRON)])
+    pren.korning(pren.senaste, PAGAR)
+    _allt_kors(pren)
+
+
+def test_den_senaste_commiten_jamfors_med_en_tidigare_nar_pren_oppnas_igen(pren: Pren) -> None:
+    forsta, _ = _skapa_kedjan(pren, [(KOD, GRON), (DOK, GRON)])
+    pren.korning(pren.senaste, PAGAR)
+    _bara_dokument(pren, *forsta)
+
+
 # --- Vad som är ett dokument ------------------------------------------------------------
 
 DOKUMENTEN = (
@@ -536,6 +578,25 @@ def test_en_ombaserad_gren_kor_allt(pren: Pren, finns_i_repot: bool) -> None:
         Commit({DOK: "ny\n"}),
     )
     pren.korning(gammal if finns_i_repot else OKAND_SHA, GRON)
+    _allt_kors(pren)
+
+
+def _force_push_bakat(pren: Pren, ny: Commit) -> tuple[str, str]:
+    """Grenen hade två gröna commits. Den andra är borta, och den nya följer på den första.
+    Ger den första och dess körning."""
+    _, kvar, borta, _ = pren.skapa(Commit({KOD: "1\n"}), Commit({KOD: "2\n"}), ny)
+    korningen = pren.korning(kvar, GRON)
+    pren.korning(borta, GRON)
+    return kvar, korningen
+
+
+def test_efter_en_force_push_bakat_raknas_commiten_som_finns_kvar(pren: Pren) -> None:
+    _bara_dokument(pren, *_force_push_bakat(pren, Commit({DOK: "ny\n"}, foraldrar=(1,))))
+
+
+def test_koden_i_en_bortpushad_gron_commit_raknas_inte_som_provad(pren: Pren) -> None:
+    """Mot den bortpushade commiten skiljer bara dokument, men mot den som finns kvar också kod."""
+    _force_push_bakat(pren, Commit({KOD: "2\n", DOK: "ny\n"}, foraldrar=(1,)))
     _allt_kors(pren)
 
 
